@@ -1,0 +1,182 @@
+# Muteify architecture
+
+Muteify is a native, local-first Android app. It has no backend, no account and no remote
+database.
+
+## Stack
+
+| Item | Version | Why |
+| --- | --- | --- |
+| AGP | 9.5.3 | Built-in Kotlin support (no `kotlin-android` plugin) |
+| Kotlin (KGP) | 2.4.21 | Pinned in the root `build.gradle.kts` |
+| Gradle | 9.9.3 | Wrapper; runs on JDK 17 to 25 |
+| compileSdk / targetSdk / minSdk | 37.2 / 36 / 26 | Current AndroidX libraries need 37.1 or newer |
+| Compose BOM | 2026.12.00 | UI |
+| Room | 2.8.5 (KSP 2.3.15) | Local library |
+| DataStore Preferences | 1.3.0 | Preferences |
+| Navigation Compose | 2.10.2 | Type-safe routes with kotlinx.serialization |
+| core-splashscreen | 1.2.0 | Splash screen |
+
+Also in use: OkHttp 5.5.1 (network), Coil 3.6.3 (remote covers) and
+android-youtube-player core 13.1.0 (YouTube's official IFrame player in a WebView).
+Media3 is not used, because there is no audio stream of our own to play.
+
+There is no Hilt. The dependency graph is small, so a hand-written `AppContainer`
+(`MuteifyApplication.kt`) avoids code generation and build time.
+
+## Layout
+
+```
+app/src/main/java/com/muteify/app/
+├── MuteifyApplication.kt     AppContainer + appViewModel()
+├── MainActivity.kt           splash, onboarding or the app
+├── core/
+│   ├── common/               textKey(), durations, songCount(), playlist covers
+│   ├── network/Http.kt       shared OkHttp client (importers and Coil)
+│   ├── database/             Room: entities, DAOs, MuteifyDatabase
+│   ├── design/               colors, type, theme, components, generated artwork
+│   └── playback/             queue and player state (PlayerController)
+├── data/
+│   ├── charts/               Spotify charts shown on Home
+│   ├── importer/             ImportLinkParser, LinkImporter, spotify/, youtube/
+│   ├── matching/             TrackMatcher, MatchingService
+│   ├── sync/                 PlaylistSyncService
+│   ├── youtube/              YouTube Music web client and parser
+│   ├── local/                DataStore (UserPreferencesRepository)
+│   └── repository/           LibraryRepository
+├── domain/model/             models used by the UI
+├── feature/                  home, search, library, playlists, importer, player,
+│                             settings, onboarding, common
+└── navigation/               routes, NavHost, bottom bar
+```
+
+## Importing by link
+
+`ImportLinkParser` reduces the pasted text to `ImportLink.Spotify(kind, id)` or
+`ImportLink.YouTube(playlistId, videoId, music)`. `LinkImporter` calls the provider's
+importer, which returns an `ImportedPlaylist` for the preview. Nothing is written until
+the user confirms; then `LibraryRepository` saves it.
+
+- **Spotify:** reads the JSON in the page `open.spotify.com/embed/{type}/{id}`
+  (`__NEXT_DATA__`, with the base64 `initial-state` and `resource` blocks as fallbacks).
+  At most 100 tracks; the total comes from `music:song_count` on the public page.
+- **YouTube and YouTube Music:** the YouTube Music web client (`youtubei/v1`,
+  `WEB_REMIX`, no key): `browse VL{id}` with continuations, and `next` for a single
+  video. The parser is in `data/youtube/YtMusicParser.kt`. Metadata only, no audio.
+- **Matching** (`data/matching/`): `TrackMatcher` scores YouTube Music search candidates
+  (title 45%, artist 30%, duration 25%; any of them can veto) and `MatchingService` runs
+  in the background, four searches at a time, caching each result in `provider_sources`.
+
+## Data
+
+Room database `muteify.db`, schemas exported to `app/schemas/`.
+
+- `artists`, `albums`: deduplicated by a normalized key (`textKey`: lower case, without
+  accents or punctuation).
+- `tracks`: display names and foreign keys. `source_provider` and `source_external_id`
+  keep the source id (for example Spotify's) so the same track is not duplicated across
+  imports.
+- `playlists` and `playlist_tracks`: keyed by `(playlist_id, position)`, which **keeps
+  order and duplicates**.
+- `favorites`, `playback_history`, `provider_sources` (the resolved source per provider,
+  with `expires_at` for signed URLs).
+
+An import is written in one transaction (`LibraryRepository.saveImportedPlaylist`).
+Android cloud backup is off (`data_extraction_rules.xml`).
+
+### Own playlists
+
+Playlists created in the app have `source_provider = local` and no source URL, so they
+never sync. Only they accept songs added by hand: the next sync of an imported playlist
+would undo such changes.
+
+`LibraryRepository` adds, removes and moves entries by rewriting the playlist's rows in
+one transaction. After each change, `refreshOwnCover` rebuilds the cover:
+`playlistCoverFrom` (`core/common/Cover.kt`) turns the first four distinct track covers
+into a `mosaic:` value, or uses the first cover when there are fewer, and
+`GeneratedArtwork` draws a mosaic as a 2×2 grid.
+
+Reordering (`feature/common/DragReorder.kt`) starts on a long press. While dragging, rows
+are reordered in memory only; on release the move is saved once, and the new order stays
+on screen until the database sends it back.
+
+## Playlist sync
+
+- `PlaylistSyncService` (in the `AppContainer`) reads the playlist's `source_url` again
+  with the same `LinkImporter` used for imports, and calls
+  `LibraryRepository.resyncPlaylist`. In one transaction, that replaces the entries
+  (keeping the source's order and duplicates), fills in missing covers, and only touches
+  `updated_at` when something changed. Matching then runs again for new tracks.
+- Opening a playlist syncs it at most every 15 minutes (tracked in memory only, without a
+  schema change); the refresh button forces a sync. An empty response never deletes
+  anything.
+- The result (`SyncStatus`) is shown below the play buttons.
+
+## Charts and search
+
+- `ChartsRepository` (`data/charts/`) lists five Spotify playlists (Top 50 Brazil, Top
+  Brazil, Top 50 Global, Top 50 USA, Today's Top Hits). Covers come from the public embed
+  and are cached for one hour. Opening a chart reuses the saved copy if there is one, or
+  imports it.
+- `SearchViewModel` searches the library and, after a 450 ms pause in typing, YouTube
+  Music (songs only, up to 20 results). Playing a result adds it to the library first.
+
+## Images
+
+`MuteifyApplication` implements `SingletonImageLoader.Factory`: Coil uses the app's
+`OkHttpClient`, a memory cache (20%) and a disk cache in `cacheDir/covers` (256 MB).
+
+## Player
+
+- `PlayerController` (in the `AppContainer`) holds the queue (one `QueueItem` per track)
+  and the state. A track's video is resolved only when its turn comes
+  (`MatchingService.videoFor`), skipping videos that refused to be embedded.
+- There is one `YouTubePlayerView` per activity (`rememberYouTubePlayerView`), hosted by
+  `HiddenPlayerHost` at a fixed place in the tree (the first child of `MuteifyApp`). It is
+  200 × 200 dp and offset outside the window: it never changes parent, so the music does
+  not restart, and it receives no touches. It observes the activity lifecycle and pauses
+  in `onStop`, so there is no background playback, as YouTube's terms require.
+  `layoutParams` are `MATCH_PARENT`; otherwise the view forces 16:9.
+- "Play" can arrive before the player is ready. The request is kept, and `attach()` calls
+  `loadVideo` when the WebView reports `onReady`.
+- Errors 101 and 150 (embedding blocked) and 100 (video removed) try the next match, up to
+  three times.
+- The WebView gets a `WebViewClient` whose `onRenderProcessGone` returns `true`. If the
+  renderer crashes, the view is dropped and a new one is created, instead of Android
+  closing the app. If it was playing, the new view resumes from the saved position (once
+  per track).
+- Shuffle only shuffles what comes after the current track, and keeps the original order
+  to undo it. Repeat cycles off, queue, track.
+- On a track change, `currentStarted` stays false until the new video reports PLAYING.
+  Until then `onSecond` and `onDuration` are ignored, so the next song does not inherit
+  the previous one's position.
+- `PlaybackState` carries `sourceId` (the playlist that started the queue) and `session`
+  (incremented on each `play`, which opens Now Playing). A playlist uses `sourceId` to
+  decide whether its button plays or pauses, and the current track id to highlight its
+  row.
+- `PlayerBar` is the mini player: a 60 dp card above the bottom navigation
+  (`BottomBarClearance` is 84 dp in lists), with cover, title, favorite, play/pause and a
+  progress line. At 600 dp and wider it also has previous, next and stop. Shared controls
+  (`Controls`, `SeekBar`) are in `PlayerControls.kt`. The full screen is
+  `NowPlayingScreen.kt`: a blurred cover behind, the sharp cover in the middle, and the
+  controls anchored at the bottom.
+- The player uses Muteify's own controls (`controls=0`), no related videos from other
+  channels (`rel=0`) and no annotations.
+
+## Visual identity
+
+Near-black background `#07060B`, violet `#8B4DFF`, magenta `#D94FD0`, lavender `#C9A3F5`,
+and lime `#C6F24E` for actions and active states. Typeface: Plus Jakarta Sans (OFL,
+bundled). A standard full-width bottom bar with the active item in lime. Covers without an
+image are gradients from the palette, with a stable seed (the playlist id). Content is at
+most 760 dp wide on tablets and desktop windows.
+
+Logo: a music note in a circle with a gradient stroke ([`docs/logo.png`](logo.png)). It
+produces `drawable-nodpi/ic_launcher_logo.png` (adaptive icon foreground and splash) and
+`drawable-nodpi/muteify_logo.png` (onboarding).
+
+## Research
+
+[RESEARCH-IMPORT.md](RESEARCH-IMPORT.md) (in Portuguese) records how the import methods
+were chosen: what each source exposes without login, and the libraries that were
+evaluated.

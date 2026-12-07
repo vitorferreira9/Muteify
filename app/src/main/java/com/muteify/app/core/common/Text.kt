@@ -1,0 +1,44 @@
+package com.muteify.app.core.common
+
+import java.text.Normalizer
+import java.util.Locale
+
+private val DIACRITICS = Regex("\\p{Mn}+")
+private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
+
+/**
+ * Normalized key for matching names: lower case, no accents, punctuation collapsed to
+ * single spaces. "Beyoncé - Halo!" and "beyonce halo" give the same key.
+ */
+fun textKey(value: String): String =
+    Normalizer.normalize(value, Normalizer.Form.NFD)
+        .replace(DIACRITICS, "")
+        .lowercase(Locale.ROOT)
+        .replace(NON_ALNUM, " ")
+        .trim()
+
+/** 3:05, or 1:02:09 past one hour. */
+fun formatDuration(millis: Long): String {
+    val totalSeconds = millis / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%d:%02d".format(minutes, seconds)
+    }
+}
+
+/** Parses "3:45", "03:45" or "1:02:09" into milliseconds; null when not a duration. */
+fun parseDuration(text: String): Long? {
+    val parts = text.trim().split(':')
+    if (parts.size !in 2..3 || parts.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
+    val numbers = parts.map { it.toLong() }
+    if (numbers.drop(1).any { it >= 60 }) return null
+    val seconds = numbers.fold(0L) { acc, n -> acc * 60 + n }
+    return seconds * 1000
+}
+
+/** "1 música", "12 músicas". */
+fun songCount(count: Int): String = if (count == 1) "1 música" else "$count músicas"

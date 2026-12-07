@@ -1,0 +1,87 @@
+package com.muteify.app.feature.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.muteify.app.data.charts.Chart
+import com.muteify.app.data.charts.ChartCard
+import com.muteify.app.data.charts.ChartsRepository
+import com.muteify.app.data.importer.ImportException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import com.muteify.app.data.local.UserPreferencesRepository
+import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.domain.model.AlbumSummary
+import com.muteify.app.domain.model.PlaylistSummary
+import com.muteify.app.domain.model.Track
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+enum class HomeFilter(val label: String) { ALL("Tudo"), PLAYLISTS("Playlists"), ALBUMS("Álbuns"), TRACKS("Músicas") }
+
+data class HomeUiState(
+    val loading: Boolean = true,
+    val displayName: String = "",
+    val filter: HomeFilter = HomeFilter.ALL,
+    val playlists: List<PlaylistSummary> = emptyList(),
+    val albums: List<AlbumSummary> = emptyList(),
+    val recentTracks: List<Track> = emptyList(),
+) {
+    val isLibraryEmpty: Boolean get() = !loading && playlists.isEmpty() && recentTracks.isEmpty()
+    fun shows(section: HomeFilter) = filter == HomeFilter.ALL || filter == section
+}
+
+class HomeViewModel(
+    library: LibraryRepository,
+    preferences: UserPreferencesRepository,
+    private val charts: ChartsRepository,
+) : ViewModel() {
+    private val filter = MutableStateFlow(HomeFilter.ALL)
+
+    val chartCards: StateFlow<List<ChartCard>> = charts.cards
+    /** Chart being imported right now, to show a spinner on its card. */
+    private val _opening = MutableStateFlow<String?>(null)
+    val opening: StateFlow<String?> = _opening.asStateFlow()
+    private val _chartError = MutableStateFlow<String?>(null)
+    val chartError: StateFlow<String?> = _chartError.asStateFlow()
+
+    init {
+        viewModelScope.launch { charts.refresh() }
+    }
+
+    /** Opens the saved copy of a chart, importing it the first time. */
+    fun openChart(chart: Chart, onOpened: (Long) -> Unit) {
+        if (_opening.value != null) return
+        _opening.value = chart.playlistId
+        _chartError.value = null
+        viewModelScope.launch {
+            try {
+                onOpened(charts.open(chart))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _chartError.value = (e as? ImportException)?.message ?: "Não foi possível abrir ${chart.title} agora."
+            } finally {
+                _opening.value = null
+            }
+        }
+    }
+
+    val state: StateFlow<HomeUiState> = combine(
+        preferences.preferences.map { it.displayName },
+        filter,
+        library.observePlaylists(limit = 12),
+        library.observeAlbums().map { it.take(12) },
+        library.observeRecentTracks(limit = 8),
+    ) { name, filter, playlists, albums, tracks ->
+        HomeUiState(false, name, filter, playlists, albums, tracks)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    fun setFilter(value: HomeFilter) {
+        filter.value = value
+    }
+}

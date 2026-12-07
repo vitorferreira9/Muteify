@@ -1,0 +1,90 @@
+package com.muteify.app
+
+import android.app.Application
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.muteify.app.core.database.MuteifyDatabase
+import com.muteify.app.core.network.createHttpClient
+import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.data.charts.ChartsRepository
+import com.muteify.app.data.importer.LinkImporter
+import com.muteify.app.data.importer.spotify.SpotifyImporter
+import com.muteify.app.data.importer.youtube.YouTubeImporter
+import com.muteify.app.data.matching.MatchingService
+import com.muteify.app.data.sync.PlaylistSyncService
+import com.muteify.app.data.youtube.YouTubeMusicClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import com.muteify.app.data.local.UserPreferencesRepository
+import com.muteify.app.data.repository.LibraryRepository
+import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
+
+/** Room for covers on disk; once loaded they show offline and are not downloaded again. */
+private const val COVER_CACHE_BYTES = 256L * 1024 * 1024
+
+/**
+ * Manual dependency container. The graph is small, so a DI framework would add build
+ * time and code generation without paying for itself yet.
+ */
+class AppContainer(application: Application) {
+    val database: MuteifyDatabase by lazy { MuteifyDatabase.create(application) }
+    val library: LibraryRepository by lazy { LibraryRepository(database) }
+    val preferences: UserPreferencesRepository by lazy { UserPreferencesRepository(application) }
+    val http: OkHttpClient by lazy { createHttpClient() }
+    /** Work that must outlive a screen, such as matching a playlist after it is saved. */
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val youTubeMusic: YouTubeMusicClient by lazy { YouTubeMusicClient(http) }
+    val spotify: SpotifyImporter by lazy { SpotifyImporter(http) }
+    val linkImporter: LinkImporter by lazy {
+        LinkImporter(spotify = spotify, youtube = YouTubeImporter(youTubeMusic))
+    }
+    val charts: ChartsRepository by lazy { ChartsRepository(spotify, linkImporter, library) }
+    val matching: MatchingService by lazy {
+        MatchingService(database.providerSourceDao(), database.trackDao(), youTubeMusic, applicationScope)
+    }
+    val playlistSync: PlaylistSyncService by lazy {
+        PlaylistSyncService(library, linkImporter, matching, applicationScope)
+    }
+    val player: PlayerController by lazy { PlayerController(matching) }
+}
+
+class MuteifyApplication : Application(), SingletonImageLoader.Factory {
+    val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun newImageLoader(context: Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.http })) }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.2).build() }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(context.cacheDir.resolve("covers").toOkioPath())
+                    .maxSizeBytes(COVER_CACHE_BYTES)
+                    .build()
+            }
+            .build()
+}
+
+@Composable
+fun appContainer(): AppContainer = (LocalContext.current.applicationContext as MuteifyApplication).container
+
+/** Creates a ViewModel with access to the [AppContainer]. */
+@Composable
+inline fun <reified VM : ViewModel> appViewModel(
+    key: String? = null,
+    crossinline create: (AppContainer) -> VM,
+): VM {
+    val container = (LocalContext.current.applicationContext as MuteifyApplication).container
+    return viewModel(key = key, factory = viewModelFactory { initializer { create(container) } })
+}

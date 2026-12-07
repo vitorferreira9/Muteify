@@ -1,0 +1,276 @@
+package com.muteify.app.data.repository
+
+import androidx.room.withTransaction
+import com.muteify.app.core.common.textKey
+import com.muteify.app.core.common.playlistCoverFrom
+import com.muteify.app.core.database.MuteifyDatabase
+import com.muteify.app.core.database.dao.PlaylistSummaryRow
+import com.muteify.app.core.database.dao.TrackRow
+import com.muteify.app.core.database.entity.AlbumEntity
+import com.muteify.app.core.database.entity.ArtistEntity
+import com.muteify.app.core.database.entity.FavoriteEntity
+import com.muteify.app.core.database.entity.PlaylistEntity
+import com.muteify.app.core.database.entity.PlaylistTrackEntity
+import com.muteify.app.core.database.entity.TrackEntity
+import com.muteify.app.domain.model.AlbumSummary
+import com.muteify.app.domain.model.ArtistSummary
+import com.muteify.app.domain.model.ImportedTrack
+import com.muteify.app.domain.model.MusicProvider
+import com.muteify.app.domain.model.PlaylistEntry
+import com.muteify.app.domain.model.PlaylistSummary
+import com.muteify.app.domain.model.Track
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/** Single entry point to the on-device library. All data lives in the local Room database. */
+class LibraryRepository(
+    private val database: MuteifyDatabase,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val tracks = database.trackDao()
+    private val playlists = database.playlistDao()
+
+    fun observePlaylists(limit: Int = Int.MAX_VALUE): Flow<List<PlaylistSummary>> =
+        playlists.observeSummaries(limit).map { rows -> rows.map { it.toModel() } }
+
+    /** Playlists made in Muteify, the ones search results can be added to. */
+    fun observeLocalPlaylists(): Flow<List<PlaylistSummary>> =
+        observePlaylists().map { list -> list.filter { it.isLocal } }
+
+    fun observePlaylist(id: Long): Flow<PlaylistSummary?> =
+        playlists.observeSummary(id).map { it?.toModel() }
+
+    fun observePlaylistEntries(id: Long): Flow<List<PlaylistEntry>> =
+        playlists.observeTracks(id).map { rows ->
+            rows.map { PlaylistEntry(it.position, it.track.toModel(it.isFavorite)) }
+        }
+
+    fun observeRecentTracks(limit: Int): Flow<List<Track>> = tracks.observeRecent(limit).map(::toTracks)
+
+    fun observeFavorites(): Flow<List<Track>> = tracks.observeFavorites().map(::toTracks)
+
+    fun observeArtistTracks(artistId: Long): Flow<List<Track>> = tracks.observeByArtist(artistId).map(::toTracks)
+
+    fun observeAlbumTracks(albumId: Long): Flow<List<Track>> = tracks.observeByAlbum(albumId).map(::toTracks)
+
+    fun observeArtists(): Flow<List<ArtistSummary>> =
+        tracks.observeArtists().map { rows -> rows.map { ArtistSummary(it.id, it.name, it.trackCount) } }
+
+    fun observeAlbums(): Flow<List<AlbumSummary>> =
+        tracks.observeAlbums().map { rows -> rows.map { AlbumSummary(it.id, it.title, it.artistName, it.trackCount, it.artworkUri) } }
+
+    fun searchTracks(query: String, limit: Int = 50): Flow<List<Track>> =
+        tracks.search(textKey(query), limit).map(::toTracks)
+
+    fun searchPlaylists(query: String): Flow<List<PlaylistSummary>> =
+        playlists.search(query.trim()).map { rows -> rows.map { it.toModel() } }
+
+    fun observeIsFavorite(trackId: Long): Flow<Boolean> = tracks.observeIsFavorite(trackId)
+
+    suspend fun setFavorite(trackId: Long, favorite: Boolean) {
+        if (favorite) tracks.addFavorite(FavoriteEntity(trackId, clock())) else tracks.removeFavorite(trackId)
+    }
+
+    /** Creates an empty playlist of the user's own. */
+    suspend fun createPlaylist(name: String): Long {
+        val now = clock()
+        return playlists.insertPlaylist(
+            PlaylistEntity(name = name.trim(), sourceProvider = LOCAL_SOURCE, sourceUrl = "", createdAt = now, updatedAt = now),
+        )
+    }
+
+    /** Appends a track (found or added to the library) to the end of a playlist. */
+    suspend fun addToPlaylist(playlistId: Long, item: ImportedTrack) = database.withTransaction {
+        val now = clock()
+        val trackId = findOrInsertTrack(item, now)
+        playlists.insertEntries(listOf(PlaylistTrackEntity(playlistId, playlists.nextPosition(playlistId), trackId)))
+        playlists.touch(playlistId, now)
+        refreshOwnCover(playlistId)
+    }
+
+    /** Removes the entry at [index] (playlist order); later entries move up one place. */
+    suspend fun removeFromPlaylist(playlistId: Long, index: Int) = rewriteEntries(playlistId) { ids ->
+        if (index in ids.indices) ids.removeAt(index)
+    }
+
+    /** Moves the entry at [from] to [to] (both in playlist order). */
+    suspend fun moveInPlaylist(playlistId: Long, from: Int, to: Int) = rewriteEntries(playlistId) { ids ->
+        if (from in ids.indices && to in ids.indices && from != to) ids.add(to, ids.removeAt(from))
+    }
+
+    /** Applies [change] to the ordered track ids and stores them again with positions 0..n-1. */
+    private suspend fun rewriteEntries(playlistId: Long, change: (MutableList<Long>) -> Unit) = database.withTransaction {
+        val ids = playlists.trackIds(playlistId).toMutableList()
+        val before = ids.toList()
+        change(ids)
+        if (ids == before) return@withTransaction
+        playlists.clearEntries(playlistId)
+        playlists.insertEntries(ids.mapIndexed { i, trackId -> PlaylistTrackEntity(playlistId, i, trackId) })
+        playlists.touch(playlistId, clock())
+        refreshOwnCover(playlistId)
+    }
+
+    /**
+     * A playlist of one's own has no cover of its own: it shows a mosaic of its first four
+     * distinct track covers (or the first one). Imported playlists keep their source's cover.
+     */
+    suspend fun refreshOwnCover(playlistId: Long) {
+        val playlist = playlists.findById(playlistId) ?: return
+        if (playlist.sourceProvider != LOCAL_SOURCE) return
+        val cover = playlistCoverFrom(playlists.trackCovers(playlistId, limit = 4))
+        if (cover != playlist.artworkUri) playlists.replaceArtwork(playlistId, cover)
+    }
+
+    /** Library id for a track from a provider, adding it to the library when new. */
+    suspend fun trackIdFor(item: ImportedTrack): Long = database.withTransaction { findOrInsertTrack(item, clock()) }
+
+    /** Saved playlist imported from [url], if any. */
+    suspend fun playlistIdBySource(url: String): Long? = playlists.idBySourceUrl(url)
+
+    suspend fun renamePlaylist(id: Long, name: String) = playlists.rename(id, name.trim(), clock())
+
+    suspend fun deletePlaylist(id: Long) = playlists.delete(id)
+
+    /**
+     * Saves an imported playlist in one transaction. Tracks already in the library (same
+     * provider id, or same normalized title and artist) are reused instead of duplicated;
+     * playlist order and repeated entries are kept as given.
+     */
+    suspend fun saveImportedPlaylist(
+        name: String,
+        provider: MusicProvider,
+        sourceUrl: String,
+        items: List<ImportedTrack>,
+        description: String? = null,
+        artworkUrl: String? = null,
+    ): Long = database.withTransaction {
+        val now = clock()
+        val playlistId = playlists.insertPlaylist(
+            PlaylistEntity(
+                name = name.trim(),
+                description = description,
+                artworkUri = artworkUrl,
+                sourceProvider = provider.id,
+                sourceUrl = sourceUrl,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        val entries = items.mapIndexed { index, item ->
+            PlaylistTrackEntity(playlistId = playlistId, position = index, trackId = findOrInsertTrack(item, now))
+        }
+        playlists.insertEntries(entries)
+        playlistId
+    }
+
+    /** Source URL of a saved playlist, or null when it no longer exists. */
+    suspend fun playlistSourceUrl(id: Long): String? = playlists.findById(id)?.sourceUrl
+
+    /**
+     * Makes a playlist match what its source lists now, in one transaction. Order and
+     * duplicates follow the source; tracks that left the playlist stay in the library.
+     * Returns how many tracks came in and went out, or null when nothing changed.
+     */
+    suspend fun resyncPlaylist(id: Long, items: List<ImportedTrack>, artworkUrl: String?): SyncChange? =
+        database.withTransaction {
+            val now = clock()
+            // The cover may change without the tracks changing; the name is left alone,
+            // since the user may have renamed the playlist.
+            artworkUrl?.let { playlists.setArtwork(id, it) }
+            val before = playlists.trackIds(id)
+            val after = items.map { findOrInsertTrack(it, now) }
+            if (after == before) return@withTransaction null
+            playlists.clearEntries(id)
+            playlists.insertEntries(after.mapIndexed { i, trackId -> PlaylistTrackEntity(id, i, trackId) })
+            playlists.touch(id, now)
+            SyncChange.between(before, after)
+        }
+
+    private suspend fun findOrInsertTrack(item: ImportedTrack, now: Long): Long {
+        val titleKey = textKey(item.title)
+        val artistKey = textKey(item.artist)
+        val existing = item.provider?.let { provider ->
+            item.externalId?.let { tracks.trackIdBySource(provider, it) }
+        } ?: tracks.trackIdByKeys(titleKey, artistKey)
+        if (existing != null) {
+            item.artworkUrl?.let { tracks.fillArtwork(existing, it) }
+            return existing
+        }
+
+        val artistId = artistIdFor(item.artist, artistKey)
+        val albumId = item.album?.takeIf { it.isNotBlank() }?.let { albumIdFor(it, artistId) }
+        return tracks.insertTrack(
+            TrackEntity(
+                title = item.title,
+                titleKey = titleKey,
+                artistName = item.artist,
+                artistKey = artistKey,
+                albumTitle = item.album,
+                artistId = artistId,
+                albumId = albumId,
+                durationMs = item.durationMs,
+                isrc = item.isrc,
+                artworkUri = item.artworkUrl,
+                localUri = null,
+                sourceProvider = item.provider,
+                sourceExternalId = item.externalId,
+                addedAt = now,
+            ),
+        )
+    }
+
+    private suspend fun artistIdFor(name: String, key: String): Long? {
+        if (key.isEmpty()) return null
+        tracks.artistIdByKey(key)?.let { return it }
+        val inserted = tracks.insertArtist(ArtistEntity(name = name.trim(), nameKey = key))
+        return if (inserted > 0) inserted else tracks.artistIdByKey(key)
+    }
+
+    private suspend fun albumIdFor(title: String, artistId: Long?): Long? {
+        val key = textKey(title)
+        if (key.isEmpty()) return null
+        tracks.albumIdByKey(key, artistId)?.let { return it }
+        val inserted = tracks.insertAlbum(AlbumEntity(title = title.trim(), titleKey = key, artistId = artistId))
+        return if (inserted > 0) inserted else tracks.albumIdByKey(key, artistId)
+    }
+}
+
+/** `source_provider` of playlists made in Muteify. */
+const val LOCAL_SOURCE = "local"
+
+/** Result of a resync that changed the playlist; [added]/[removed] count tracks, not positions. */
+data class SyncChange(val added: Int, val removed: Int) {
+    companion object {
+        /** Distinct tracks that appear only in [after] (added) or only in [before] (removed). */
+        fun between(before: List<Long>, after: List<Long>): SyncChange {
+            val old = before.toSet()
+            val new = after.toSet()
+            return SyncChange(added = (new - old).size, removed = (old - new).size)
+        }
+    }
+}
+
+private fun toTracks(rows: List<TrackRow>): List<Track> = rows.map { it.track.toModel(it.isFavorite) }
+
+private fun TrackEntity.toModel(isFavorite: Boolean) = Track(
+    id = id,
+    title = title,
+    artist = artistName,
+    album = albumTitle,
+    durationMs = durationMs,
+    artworkUrl = artworkUri,
+    isFavorite = isFavorite,
+)
+
+private fun PlaylistSummaryRow.toModel() = PlaylistSummary(
+    id = playlist.id,
+    name = playlist.name,
+    description = playlist.description,
+    sourceLabel = if (playlist.sourceProvider == LOCAL_SOURCE) "Muteify"
+    else MusicProvider.fromId(playlist.sourceProvider)?.label ?: playlist.sourceProvider,
+    artworkUrl = playlist.artworkUri,
+    trackCount = trackCount,
+    totalDurationMs = totalDurationMs ?: 0L,
+    updatedAt = playlist.updatedAt,
+    isLocal = playlist.sourceProvider == LOCAL_SOURCE,
+)

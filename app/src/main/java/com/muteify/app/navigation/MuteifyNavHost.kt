@@ -1,0 +1,171 @@
+package com.muteify.app.navigation
+
+import com.muteify.app.feature.player.PlayerBar
+import com.muteify.app.feature.player.HiddenPlayerHost
+import androidx.compose.foundation.layout.Column
+import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.core.playback.PlaybackState
+import androidx.compose.foundation.layout.fillMaxWidth
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.appContainer
+import com.muteify.app.feature.player.NowPlayingScreen
+import com.muteify.app.feature.player.rememberYouTubePlayerView
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.muteify.app.core.design.ambientGlow
+import com.muteify.app.feature.home.HomeScreen
+import com.muteify.app.feature.importer.ImportScreen
+import com.muteify.app.feature.library.CollectionScreen
+import com.muteify.app.feature.library.LibraryScreen
+import com.muteify.app.feature.playlists.PlaylistDetailScreen
+import com.muteify.app.feature.search.SearchScreen
+import com.muteify.app.feature.settings.SettingsScreen
+
+/** Room left at the bottom of every screen so content can scroll clear of the bar. */
+val BottomBarClearance = PaddingValues(bottom = 84.dp)
+
+@Composable
+fun MuteifyApp(navController: NavHostController = rememberNavController()) {
+    val backStack by navController.currentBackStackEntryAsState()
+    val current = TopLevelDestination.entries.firstOrNull { destination ->
+        backStack?.destination?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
+    }
+
+    val controller = appContainer().player
+    val playback by controller.state.collectAsStateWithLifecycle()
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    // A new queue opens Now Playing; shuffling or skipping inside it does not.
+    LaunchedEffect(playback.session) { if (playback.session > 0) expanded = true }
+    val video = if (playback.current != null) rememberYouTubePlayerView(controller) else null
+
+    Box(Modifier.fillMaxSize().ambientGlow()) {
+        // Off screen, first so nothing in the UI ever sits under it; it only supplies audio.
+        if (video != null) HiddenPlayerHost(video)
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Phone-width column on tablets and desktop-mode windows keeps lines readable.
+                NavHost(
+                    navController = navController,
+                    startDestination = HomeRoute,
+                    modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize(),
+                ) {
+                    composable<HomeRoute> {
+                        HomeScreen(
+                            onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                            onOpenSearch = { navController.navigateTopLevel(TopLevelDestination.SEARCH) },
+                            onOpenFavorites = { navController.navigate(LibraryRoute(LibraryTab.FAVORITES)) },
+                            onOpenLibrary = { tab -> navController.navigate(LibraryRoute(tab)) },
+                            onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
+                            onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
+                        )
+                    }
+                    composable<SearchRoute> {
+                        SearchScreen(onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) })
+                    }
+                    composable<LibraryRoute> { entry ->
+                        LibraryScreen(
+                            initialTab = entry.toRoute<LibraryRoute>().tab,
+                            onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                            onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
+                            onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
+                        )
+                    }
+                    composable<ImportRoute> {
+                        ImportScreen(
+                            onSaved = { playlistId ->
+                                navController.navigate(PlaylistRoute(playlistId)) {
+                                    popUpTo<ImportRoute> { inclusive = true }
+                                }
+                            },
+                        )
+                    }
+                    composable<SettingsRoute> { SettingsScreen() }
+                    composable<PlaylistRoute> { entry ->
+                        PlaylistDetailScreen(
+                            playlistId = entry.toRoute<PlaylistRoute>().playlistId,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable<CollectionRoute> { entry ->
+                        val route = entry.toRoute<CollectionRoute>()
+                        CollectionScreen(
+                            kind = route.kind,
+                            id = route.id,
+                            title = route.title,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                }
+
+                // Mini player floats just above the bottom navigation, like mobile music apps.
+                if (video != null && !expanded) {
+                    PlayerDock(
+                        playback,
+                        controller,
+                        onExpand = { expanded = true },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                    )
+                }
+            }
+            MuteifyBottomBar(current = current, onSelect = { navController.navigateTopLevel(it) })
+        }
+        if (video != null && expanded) {
+            NowPlayingPage(playback, controller, onCollapse = { expanded = false })
+        }
+    }
+}
+
+
+private fun NavHostController.navigateTopLevel(destination: TopLevelDestination) {
+    navigate(destination.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun favoriteState(trackId: Long): Pair<Boolean, () -> Unit> {
+    val library = appContainer().library
+    val favorite by remember(trackId) { library.observeIsFavorite(trackId) }.collectAsStateWithLifecycle(false)
+    val scope = rememberCoroutineScope()
+    return favorite to { scope.launch { library.setFavorite(trackId, !favorite) } }
+}
+
+@Composable
+private fun PlayerDock(state: PlaybackState, controller: PlayerController, onExpand: () -> Unit, modifier: Modifier) {
+    val (favorite, toggle) = favoriteState(state.current!!.trackId)
+    PlayerBar(state, controller, favorite, toggle, onExpand, modifier)
+}
+
+@Composable
+private fun NowPlayingPage(state: PlaybackState, controller: PlayerController, onCollapse: () -> Unit) {
+    val (favorite, toggle) = favoriteState(state.current!!.trackId)
+    NowPlayingScreen(state, controller, favorite, toggle, onCollapse)
+}

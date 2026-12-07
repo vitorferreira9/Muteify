@@ -1,0 +1,243 @@
+package com.muteify.app.feature.player
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.muteify.app.core.common.formatDuration
+import com.muteify.app.core.design.GeneratedArtwork
+import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.Spacing
+import com.muteify.app.core.playback.PlaybackState
+import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.core.playback.RepeatMode
+
+private val MaxDetailsWidth = 560.dp
+private val MaxCoverSide = 360.dp
+private val HeaderHeight = 48.dp
+
+/**
+ * Full-screen player: the track's cover, blurred, fills the background; the cover sits
+ * centered and the controls are anchored near the bottom. The YouTube player itself is kept
+ * off screen by the app shell (see [HiddenPlayerHost]).
+ */
+@Composable
+fun NowPlayingScreen(
+    state: PlaybackState,
+    controller: PlayerController,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onCollapse: () -> Unit,
+) {
+    val item = state.current ?: return
+    BackHandler(onBack = onCollapse)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MuteifyColors.Background)
+            .clickable(enabled = false) {},
+    ) {
+        CoverBackdrop(item.artworkUrl)
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        ) {
+            val wide = maxWidth > maxHeight
+            Column(Modifier.fillMaxSize()) {
+                NowPlayingHeader(state, onCollapse)
+                if (wide) {
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xl),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { Cover(item) }
+                        NowPlayingDetails(
+                            state, item, controller, isFavorite, onToggleFavorite,
+                            Modifier.weight(1f).widthIn(max = MaxDetailsWidth).verticalScroll(rememberScrollState()),
+                        )
+                    }
+                } else {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(item) }
+                    NowPlayingDetails(
+                        state, item, controller, isFavorite, onToggleFavorite,
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .widthIn(max = MaxDetailsWidth)
+                            .padding(bottom = Spacing.xl),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Cover(item: QueueItem) {
+    GeneratedArtwork(
+        seed = item.artist,
+        label = item.title,
+        modifier = Modifier
+            .fillMaxSize(0.92f)
+            .widthIn(max = MaxCoverSide)
+            .heightIn(max = MaxCoverSide)
+            .aspectRatio(1f),
+        cornerRadius = 12.dp,
+        showLabel = false,
+        imageUrl = item.artworkUrl,
+    )
+}
+
+/** Blurred cover under a dark scrim; blur needs Android 12+, older versions get the scrim only. */
+@Composable
+private fun CoverBackdrop(artworkUrl: String?) {
+    if (artworkUrl != null) {
+        AsyncImage(
+            model = artworkUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(48.dp),
+        )
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xCC2A1450),
+                        MuteifyColors.Background.copy(alpha = 0.55f),
+                        MuteifyColors.Background.copy(alpha = 0.92f),
+                    ),
+                ),
+            ),
+    )
+}
+
+@Composable
+private fun NowPlayingHeader(state: PlaybackState, onCollapse: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onCollapse) {
+            Icon(Icons.Filled.KeyboardArrowDown, "Minimizar player", tint = Color.White)
+        }
+        Text(
+            "Tocando agora",
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White.copy(alpha = 0.8f),
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = Color.White.copy(alpha = 0.6f))
+        Spacer(Modifier.width(Spacing.xs))
+        Text(
+            "${state.index + 1} de ${state.queue.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.6f),
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingDetails(
+    state: PlaybackState,
+    item: QueueItem,
+    controller: PlayerController,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    item.artist,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Remover dos favoritos" else "Favoritar",
+                    tint = if (isFavorite) MuteifyColors.Magenta else Color.White,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        SeekBar(state, controller)
+        Controls(state, controller)
+    }
+}
+

@@ -1,0 +1,113 @@
+package com.muteify.app.core.database.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "playlists")
+data class PlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String? = null,
+    @ColumnInfo(name = "artwork_uri") val artworkUri: String? = null,
+    /** Provider id the playlist was imported from, see MusicProvider. */
+    @ColumnInfo(name = "source_provider") val sourceProvider: String,
+    @ColumnInfo(name = "source_url") val sourceUrl: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+/**
+ * Ordered membership. The key is (playlist, position) rather than (playlist, track) so the
+ * same track can appear more than once, as imported playlists often do.
+ */
+@Entity(
+    tableName = "playlist_tracks",
+    primaryKeys = ["playlist_id", "position"],
+    foreignKeys = [
+        ForeignKey(
+            entity = PlaylistEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["playlist_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = TrackEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["track_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("track_id")],
+)
+data class PlaylistTrackEntity(
+    @ColumnInfo(name = "playlist_id") val playlistId: Long,
+    val position: Int,
+    @ColumnInfo(name = "track_id") val trackId: Long,
+)
+
+@Entity(
+    tableName = "favorites",
+    foreignKeys = [
+        ForeignKey(
+            entity = TrackEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["track_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class FavoriteEntity(
+    @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
+    @ColumnInfo(name = "added_at") val addedAt: Long,
+)
+
+@Entity(
+    tableName = "playback_history",
+    foreignKeys = [
+        ForeignKey(
+            entity = TrackEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["track_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("track_id"), Index("played_at")],
+)
+data class PlaybackHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "track_id") val trackId: Long,
+    @ColumnInfo(name = "played_at") val playedAt: Long,
+    @ColumnInfo(name = "position_ms") val positionMs: Long,
+    val completed: Boolean,
+)
+
+/**
+ * A playable source resolved for a track by a provider (local file, Audius, ...).
+ * [playbackUri] may expire ([expiresAt]); the player resolves again when it does.
+ */
+@Entity(
+    tableName = "provider_sources",
+    foreignKeys = [
+        ForeignKey(
+            entity = TrackEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["track_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["track_id", "provider", "external_id"], unique = true)],
+)
+data class ProviderSourceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "track_id") val trackId: Long,
+    val provider: String,
+    @ColumnInfo(name = "external_id") val externalId: String,
+    @ColumnInfo(name = "playback_uri") val playbackUri: String?,
+    @ColumnInfo(name = "match_score") val matchScore: Float,
+    val status: String,
+    @ColumnInfo(name = "resolved_at") val resolvedAt: Long,
+    @ColumnInfo(name = "expires_at") val expiresAt: Long?,
+)

@@ -1,0 +1,169 @@
+<div align="center">
+
+<img src="docs/logo.png" alt="Muteify logo" width="120" />
+
+# Muteify
+
+**Bring your playlists from Spotify and YouTube Music, and play them in one ad-free library. No account, no server.**
+
+[![CI](https://github.com/vitorferreira9/Muteify/actions/workflows/ci.yml/badge.svg)](https://github.com/vitorferreira9/Muteify/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/vitorferreira9/Muteify?include_prereleases&sort=semver)](https://github.com/vitorferreira9/Muteify/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
+
+[Download](#download) · [Features](#features) · [Build](#building-from-source) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Home with Spotify charts and your library" width="200" />
+  <img src="docs/screenshots/playlist.png" alt="Playlist with a 2×2 mosaic cover" width="200" />
+  <img src="docs/screenshots/search.png" alt="YouTube Music search" width="200" />
+  <img src="docs/screenshots/now-playing.png" alt="Now Playing" width="200" />
+</p>
+
+## About
+
+Muteify is a local-first music player and organizer for Android. Paste a link to a
+Spotify or YouTube Music playlist, album or song, and Muteify copies its track list into a
+library that lives on your phone. Each track is matched to its official recording on
+YouTube Music and played through YouTube's official embedded player.
+
+There is no sign-up, no backend and no tracking. Your playlists, favorites and history
+stay in a local database on the device.
+
+> [!NOTE]
+> The app's interface is currently in Brazilian Portuguese.
+
+## Features
+
+**Import by link, no login or API key**
+- Spotify playlists, albums and tracks, with per-track covers.
+- YouTube and YouTube Music playlists, albums and videos.
+- A preview before saving shows the cover, owner, track list and any warning about a
+  partial list, and lets you rename the playlist.
+
+**Library**
+- Playlists keep their source order and duplicates; albums, artists and favorites are
+  collected as you import.
+- Imported playlists sync with their source when you open them (at most every 15
+  minutes, or on demand): new, removed and reordered tracks are applied.
+- Create your own playlists, add songs from search, remove them, and reorder by
+  long-pressing and dragging.
+- Covers for your own playlists are a 2×2 mosaic of the first four distinct track
+  covers, updated as the order changes.
+
+**Discover**
+- Home shows Spotify's charts: Top 50 Brazil, Top Brazil, Top 50 Global, Top 50 USA and
+  Today's Top Hits. Opening one imports it.
+- Search covers your library and YouTube Music. Play a result right away, or add it to a
+  playlist.
+
+**Playback**
+- Automatic matching scores YouTube Music candidates by title, artist and duration, and
+  avoids live, remix and cover versions you did not ask for.
+- Spotify-style mini player and a full-screen Now Playing view with a blurred cover
+  backdrop, seek bar, shuffle and repeat (queue or track).
+- If a video cannot be embedded, the next best match is tried automatically.
+
+**Design**
+- Dark theme with a violet, magenta and lime palette, and the Plus Jakarta Sans typeface.
+- Layouts adapt to phones, tablets and desktop-sized windows.
+
+## Download
+
+Get the latest signed APK from the
+[**Releases**](https://github.com/vitorferreira9/Muteify/releases/latest) page and install
+it on a device running Android 8.0 or newer. Your browser or file manager may ask you to
+allow installs from unknown sources.
+
+Each release lists a SHA-256 checksum next to the APK.
+
+## How it works
+
+1. **Import.** Muteify reads the track list from Spotify's public embed page or from the
+   YouTube Music web client. Only metadata is stored: titles, artists, albums, durations
+   and cover URLs.
+2. **Match.** Each track is searched on YouTube Music. Candidates are scored on title
+   (45%), artist (30%) and duration (25%); a bad score on any of them vetoes the match.
+   Results are cached per track.
+3. **Play.** The matched video plays in YouTube's official IFrame player, through
+   [android-youtube-player](https://github.com/PierfrancescoSoffritti/android-youtube-player).
+   No audio is downloaded, stored or extracted.
+
+For the details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Known limitations
+
+- **No background playback.** Music pauses when Muteify leaves the screen, as YouTube's
+  embed terms require.
+- **Spotify:** without login, the public page lists at most 100 tracks; Muteify warns when
+  a playlist has more. Private playlists and `spotify.link` short links do not work.
+- **YouTube:** only public and unlisted lists. Mixes (`RD…`), Liked videos and Watch later
+  are personal and are refused. Up to about 1,000 videos per import.
+- Ads, when YouTube serves them, play as audio. Muteify does not block them.
+- The YouTube Music web client is not a documented API and may change without notice.
+
+## Building from source
+
+Requirements: JDK 17 or newer, and the Android SDK with platform **37.2** and build tools
+37.
+
+```sh
+git clone https://github.com/vitorferreira9/Muteify.git
+cd Muteify
+./gradlew testDebugUnitTest assembleDebug
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. On Windows, use
+`gradlew.bat`. [`scripts/device.ps1`](scripts/device.ps1) has PowerShell helpers to build,
+install, launch and screenshot the app over ADB.
+
+> [!WARNING]
+> `connectedDebugAndroidTest` uninstalls the app when it finishes, which deletes the
+> library on that device.
+
+### Tech stack
+
+| Area | Library |
+| --- | --- |
+| UI | Jetpack Compose, Material 3, Navigation Compose |
+| Storage | Room, DataStore |
+| Network and images | OkHttp, Coil 3 |
+| Playback | android-youtube-player (YouTube IFrame API) |
+| Build | AGP 9, Kotlin 2.4, KSP, Gradle version catalog |
+
+Dependency injection is a small hand-written container, with no code generation.
+
+## Releases
+
+Releases are automated. Pushing a tag such as `v1.2.0` runs
+[`release.yml`](.github/workflows/release.yml), which runs the tests, builds and signs the
+APK, and publishes a GitHub release with notes generated from the merged pull requests.
+Tags with a suffix, such as `v1.3.0-beta.1`, are published as pre-releases. See
+[CONTRIBUTING.md](CONTRIBUTING.md#releases) for the details.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+before you start.
+
+## Disclaimer
+
+Muteify is an independent project. It is not affiliated with, endorsed by or sponsored by
+Spotify, YouTube or Google. All trademarks belong to their owners.
+
+Muteify does not download, store or redistribute audio. Playback goes through YouTube's
+official embedded player, which Muteify keeps off-screen so that only the cover art is
+shown. This goes against YouTube's embed guidelines and is a deliberate choice of this
+project; YouTube may refuse or limit this use at any time. Track lists are read from
+public pages and undocumented web clients that can change or stop working. Use Muteify
+in line with the terms of the services involved.
+
+## License
+
+Muteify is free software, released under the [GNU General Public License v3.0](LICENSE).
+
+The bundled Plus Jakarta Sans typeface is licensed under the
+[SIL Open Font License 1.1](docs/licenses/PlusJakartaSans-OFL.txt).
