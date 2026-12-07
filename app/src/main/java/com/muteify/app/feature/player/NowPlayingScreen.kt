@@ -2,8 +2,6 @@ package com.muteify.app.feature.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -160,20 +158,20 @@ fun NowPlayingScreen(
     }
 }
 
+/** A square as large as the free space allows: in a short window it shrinks with the height. */
 @Composable
 private fun Cover(item: QueueItem) {
-    GeneratedArtwork(
-        seed = item.artist,
-        label = item.title,
-        modifier = Modifier
-            .fillMaxSize(0.92f)
-            .widthIn(max = MaxCoverSide)
-            .heightIn(max = MaxCoverSide)
-            .aspectRatio(1f),
-        cornerRadius = 12.dp,
-        showLabel = false,
-        imageUrl = item.artworkUrl,
-    )
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val side = (minOf(maxWidth, maxHeight) * 0.92f).coerceAtMost(MaxCoverSide)
+        GeneratedArtwork(
+            seed = item.artist,
+            label = item.title,
+            modifier = Modifier.size(side),
+            cornerRadius = 12.dp,
+            showLabel = false,
+            imageUrl = item.artworkUrl,
+        )
+    }
 }
 
 /** Blurred cover under a dark scrim; blur needs Android 12+, older versions get the scrim only. */
@@ -269,7 +267,12 @@ private fun NowPlayingDetails(
         }
         SeekBar(state, controller)
         Controls(state, controller)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DevicesButton()
             IconButton(onClick = onOpenQueue) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, "Fila", tint = Color.White.copy(alpha = 0.85f))
             }

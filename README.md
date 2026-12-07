@@ -72,6 +72,9 @@ stay in a local database on the device.
 - Keeps playing with the screen off or the app in the background, with a media
   notification and lock-screen controls: cover, seek bar, previous, play/pause, next,
   shuffle and favorite. Headphones unplugged pause the music.
+- Devices: see where the music is playing (this phone, headphones, a speaker or the
+  car) and move it to another connected device through Android's output switcher. With the
+  "Nearby devices" permission, paired Bluetooth devices are listed by name.
 - Queue: see what plays next, tap a song to jump to it, drag to reorder, or remove it.
 - Synced lyrics below the player: scroll down in Now Playing and the line being sung is
   highlighted; tap a line to jump there. Lyrics come from [LRCLIB](https://lrclib.net).

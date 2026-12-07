@@ -165,6 +165,15 @@ on screen until the database sends it back.
 - Each `QueueItem` has a `uid`, so the same track twice is two entries. `QueueSheet`
   lists what comes next; `moveInQueue` and `removeFromQueue` edit it, and with shuffle
   off the original order follows the edits.
+- Devices (`core/playback/AudioOutputs.kt`, `feature/player/DevicesSheet.kt`):
+  `AudioManager.getDevices` and an `AudioDeviceCallback` give the connected media outputs
+  (Bluetooth, BLE, wired, USB, HDMI, else the phone); the active one is shown next to the
+  queue button. Apps cannot route another app's or a WebView's audio, nor connect a
+  Bluetooth device, so choosing a device opens Android's output switcher
+  (`SystemOutputSwitcherDialogController` from `androidx.mediarouter`, which uses the
+  `MediaSession` of `PlaybackService`), and a paired device that is not connected opens the
+  Bluetooth settings. Paired devices are listed only with `BLUETOOTH_CONNECT`, asked on the
+  first tap; after a permanent refusal the button opens the app's settings.
 - Lyrics (`data/lyrics/`): `LyricsRepository` searches LRCLIB (`/api/search`, by track
   and artist, then free text) with a cleaned title ("(part. …)", "- Ao Vivo" removed) and
   the first artist. It picks the result within 8 s of the track's length, preferring
