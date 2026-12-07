@@ -129,6 +129,17 @@ on screen until the database sends it back.
 `MuteifyApplication` implements `SingletonImageLoader.Factory`: Coil uses the app's
 `OkHttpClient`, a memory cache (20%) and a disk cache in `cacheDir/covers` (256 MB).
 
+## Network
+
+`createHttpClient` (core/network/Http.kt) builds the one client every feature shares:
+
+- `getText`/`postJson` enqueue the call and suspend. Cancelling the coroutine, or 25 s
+  passing, cancels the call and releases the caller at once, even while the call is stuck
+  in a DNS lookup or a socket; the failure becomes an `ImportException`.
+- HTTP/2 pings every 20 s detect connections the network dropped silently.
+- A `ConnectivityManager` callback empties the connection pool when the default network
+  changes or is lost, so requests do not reuse sockets from the old network.
+
 ## Player
 
 - `PlayerController` (in the `AppContainer`) holds the queue (one `QueueItem` per track)
@@ -210,10 +221,14 @@ on screen until the database sends it back.
 - On a track change, `currentStarted` stays false until the new video reports PLAYING.
   Until then `onSecond` and `onDuration` are ignored, so the next song does not inherit
   the previous one's position.
-- `PlaybackState` carries `sourceId` (the playlist that started the queue) and `session`
-  (incremented on each `play`, which opens Now Playing). A playlist uses `sourceId` to
-  decide whether its button plays or pauses, and the current track id to highlight its
-  row.
+- `PlaybackState` carries `source` (a `PlaybackSource` key: the playlist, album, artist,
+  popular songs, mix, recents or search that started the queue) and `session`
+  (incremented on each `play`, which opens Now Playing). Only the list the queue came
+  from marks its playing song (`isCurrent`), so the same song in another playlist is not
+  marked; Library and search mark the playlist, album or artist that is playing
+  (`isFrom`), and a playlist uses it to decide whether its button plays or pauses.
+  Tapping the song already playing from the same source does not restart it: `play`
+  resumes it if paused and bumps `expandRequest`, which opens Now Playing.
 - `PlayerBar` is the mini player: a 60 dp card drawn over the bottom navigation's fade
   (`BottomBarClearance` leaves 88 dp in lists), with cover, title, devices, favorite,
   play/pause and a progress line, on the cover's color. At 600 dp and wider it also has
@@ -234,8 +249,9 @@ on screen until the database sends it back.
 ## Updates
 
 `AppUpdater` (`data/update/`, in the `AppContainer`) reads
-`api.github.com/repos/vitorferreira9/Muteify/releases/latest` on launch, at most every six
-hours and only while "Atualizar automaticamente" is on (Settings can check at any time).
+`api.github.com/repos/vitorferreira9/Muteify/releases/latest` each time the app comes to
+the foreground (`MainActivity.onStart`, since playback keeps the process alive for days),
+at most every 30 minutes and only while "Atualizar automaticamente" is on (Settings can check at any time).
 Drafts, pre-releases and releases without an APK yet are ignored; the tag gives the
 `versionCode` with the release workflow's formula.
 
@@ -246,10 +262,12 @@ result and opens Android's confirmation when one is needed. Android itself refus
 signed with another key.
 
 The session asks for `USER_ACTION_NOT_REQUIRED` (Android 12+), which Android honors when
-Muteify installed the running version itself. In that case the update is installed from
-`MainActivity.onStop` when nothing is playing, since installing restarts the app.
-Otherwise `UpdateDialog` offers it, first sending the user to the "install unknown apps"
-permission if needed.
+Muteify installed the running version itself. In that case the update is also installed
+from `MainActivity.onStop` when nothing is playing, since installing restarts the app.
+`UpdateDialog` offers every downloaded update over the open screen either way ("Depois"
+hides it until the next app start), first sending the user to the "install unknown apps"
+permission if needed. A downloaded update does not stop later checks, so a newer release
+replaces it.
 
 Release builds always use the updater. Debug builds use it only with
 `-PupdateApi=<url>`, and allow cleartext HTTP so they can be tested against a local
