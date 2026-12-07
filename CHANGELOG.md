@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/vitorferreira9/Muteify/compare/v0.10.0...v0.11.0) (2026-12-07)
+
+
+### Features
+
+* artist pages from search and no Artists tab in the Library ([d50952b](https://github.com/vitorferreira9/Muteify/commit/d50952b794661b204049a8e26679f11148bdbcf9))
+
 ## [0.10.0](https://github.com/vitorferreira9/Muteify/compare/v0.9.1...v0.10.0) (2026-12-07)
 
 
