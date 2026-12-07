@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/vitorferreira9/Muteify/compare/v0.8.0...v0.9.0) (2026-12-07)
+
+
+### Features
+
+* search by a snippet of the lyrics and a redesigned Search page ([86350c1](https://github.com/vitorferreira9/Muteify/commit/86350c1a32727857b50f868c025c226a9409e972))
+
+
+### Bug Fixes
+
+* do not flash loading on short stalls mid-song ([0f8e5a6](https://github.com/vitorferreira9/Muteify/commit/0f8e5a65bdbb59aba1c5a20042f74a8788a72d7a))
+
 ## [0.8.0](https://github.com/vitorferreira9/Muteify/compare/v0.7.0...v0.8.0) (2026-12-07)
 
 
