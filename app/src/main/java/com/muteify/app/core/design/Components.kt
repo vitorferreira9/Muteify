@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.unit.dp
 
 /** Soft violet glow at the top of a screen, as in the brand references. */
@@ -255,6 +258,10 @@ fun TrackRow(
      * there is one, otherwise after the text (a playlist row).
      */
     highlighted: Boolean = false,
+    /** Shows a lime pin before the subtitle: the row is pinned to the top of its list. */
+    pinned: Boolean = false,
+    /** Drawn in place of the generated cover (a folder icon). */
+    artwork: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -277,14 +284,18 @@ fun TrackRow(
                 modifier = Modifier.size(width = 24.dp, height = 16.dp),
             )
         }
-        GeneratedArtwork(
-            seed = artworkSeed,
-            label = title,
-            modifier = Modifier.size(52.dp),
-            cornerRadius = 12.dp,
-            showLabel = false,
-            imageUrl = artworkUrl,
-        )
+        if (artwork != null) {
+            artwork()
+        } else {
+            GeneratedArtwork(
+                seed = artworkSeed,
+                label = title,
+                modifier = Modifier.size(52.dp),
+                cornerRadius = 12.dp,
+                showLabel = false,
+                imageUrl = artworkUrl,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 title,
@@ -293,13 +304,23 @@ fun TrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MuteifyColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pinned) {
+                    Icon(
+                        Icons.Filled.PushPin,
+                        contentDescription = "Fixada",
+                        tint = MuteifyColors.Lime,
+                        modifier = Modifier.padding(end = 4.dp).size(14.dp),
+                    )
+                }
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MuteifyColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (leadingIndex == null && highlighted) PlayingIndicator()
         trailing()
@@ -388,4 +409,28 @@ fun SheetTitle(text: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.Bold,
         modifier = modifier.padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md, bottom = Spacing.xs),
     )
+}
+
+/** Round avatar with the user's initials on the brand gradient; a person icon when there is no name. */
+@Composable
+fun ProfileAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, onClick: (() -> Unit)? = null) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MuteifyColors.BrandGradient)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (name.isBlank()) {
+            Icon(Icons.Filled.Person, contentDescription = null, tint = MuteifyColors.Background, modifier = Modifier.size(size * 0.55f))
+        } else {
+            Text(
+                initialsOf(name),
+                color = MuteifyColors.Background,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = (size.value * 0.38f).sp,
+            )
+        }
+    }
 }

@@ -112,7 +112,7 @@ class PlayerController(private val matching: MatchingService) {
      * Called once per queue entry that was really listened to: after [PLAYED_AFTER_MS], or
      * at its end when shorter. Feeds the play history.
      */
-    var onPlayed: (trackId: Long, positionMs: Long, completed: Boolean) -> Unit = { _, _, _ -> }
+    var onPlayed: (trackId: Long, positionMs: Long, completed: Boolean, source: String?) -> Unit = { _, _, _, _ -> }
     /** Queue entry already counted by [onPlayed]. */
     private var countedUid: Long? = null
 
@@ -635,7 +635,8 @@ class PlayerController(private val matching: MatchingService) {
         val item = _state.value.current ?: return
         if (!item.isSaved || countedUid == item.uid) return
         countedUid = item.uid
-        onPlayed(item.trackId, positionMs, completed)
+        // Songs autoplay added after the list are not plays of that list.
+        onPlayed(item.trackId, positionMs, completed, _state.value.source.takeUnless { item.suggested })
     }
 
     fun onDuration(seconds: Float) {

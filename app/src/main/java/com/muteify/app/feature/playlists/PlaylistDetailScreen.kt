@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.sync.SyncStatus
@@ -149,6 +150,10 @@ class PlaylistDetailViewModel(
         viewModelScope.launch { library.moveInPlaylist(playlistId, from, to) }
     }
 
+    fun setPinned(pinned: Boolean) {
+        viewModelScope.launch { library.setPlaylistPinned(playlistId, pinned) }
+    }
+
     fun rename(name: String) {
         if (name.isNotBlank()) viewModelScope.launch { library.renamePlaylist(playlistId, name) }
     }
@@ -218,7 +223,12 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                             Icon(Icons.Outlined.Refresh, "Atualizar com o ${playlist.sourceLabel}", tint = MuteifyColors.TextSecondary)
                         }
                     }
-                    PlaylistMenu(onRename = { renaming = true }, onDelete = { confirmingDelete = true })
+                    PlaylistMenu(
+                        pinned = playlist.pinned,
+                        onPin = { viewModel.setPinned(!playlist.pinned) },
+                        onRename = { renaming = true },
+                        onDelete = { confirmingDelete = true },
+                    )
                 }
                 if (!playlist.isLocal) SyncStatusLine(syncStatus, playlist.sourceLabel)
                 // Progress matters only while searching, or when something was not found.
@@ -291,13 +301,18 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (Str
 
 /** Overflow menu for the less frequent playlist actions. */
 @Composable
-private fun PlaylistMenu(onRename: () -> Unit, onDelete: () -> Unit) {
+private fun PlaylistMenu(pinned: Boolean, onPin: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, "Mais opções", tint = MuteifyColors.TextSecondary)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MuteifyColors.SurfaceHigh) {
+            DropdownMenuItem(
+                text = { Text(if (pinned) "Desafixar da biblioteca" else "Fixar na biblioteca") },
+                leadingIcon = { Icon(Icons.Outlined.PushPin, null, tint = if (pinned) MuteifyColors.Lime else MuteifyColors.TextPrimary) },
+                onClick = { open = false; onPin() },
+            )
             DropdownMenuItem(
                 text = { Text("Renomear") },
                 leadingIcon = { Icon(Icons.Outlined.Edit, null) },

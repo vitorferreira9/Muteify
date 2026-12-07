@@ -68,8 +68,8 @@ class AppContainer(application: Application) {
         PlayerController(matching).apply {
             onActive = { PlaybackService.start(application) }
             autoplay = radio
-            onPlayed = { trackId, positionMs, completed ->
-                applicationScope.launch { library.recordPlay(trackId, positionMs, completed) }
+            onPlayed = { trackId, positionMs, completed, source ->
+                applicationScope.launch { library.recordPlay(trackId, positionMs, completed, source) }
             }
         }
     }

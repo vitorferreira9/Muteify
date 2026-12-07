@@ -3,12 +3,18 @@ package com.muteify.app.core.database.dao
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import com.muteify.app.core.database.entity.PlaylistEntity
+import com.muteify.app.core.database.entity.PlaylistFolderEntity
 import com.muteify.app.core.database.entity.TrackEntity
 
 data class PlaylistSummaryRow(
     @Embedded val playlist: PlaylistEntity,
     @ColumnInfo(name = "track_count") val trackCount: Int,
     @ColumnInfo(name = "total_duration_ms") val totalDurationMs: Long?,
+)
+
+data class FolderRow(
+    @Embedded val folder: PlaylistFolderEntity,
+    @ColumnInfo(name = "playlist_count") val playlistCount: Int,
 )
 
 data class TrackRow(

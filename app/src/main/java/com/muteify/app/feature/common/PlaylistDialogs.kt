@@ -38,14 +38,26 @@ import com.muteify.app.domain.model.PlaylistSummary
 
 /** Asks for the name of a new playlist of the user's own. */
 @Composable
-fun NewPlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
-    val name = rememberTextFieldState()
+fun NewPlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) =
+    NameDialog("Nova playlist", "Nome da playlist", "Criar", onDismiss = onDismiss, onConfirm = onCreate)
+
+/** Asks for a name (a new folder, a rename); [initial] fills the field. */
+@Composable
+fun NameDialog(
+    title: String,
+    placeholder: String,
+    confirmLabel: String,
+    initial: String = "",
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val name = rememberTextFieldState(initial)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nova playlist") },
-        text = { MuteifyTextField(name, "Nome da playlist", Modifier.fillMaxWidth(), maxLength = 80) },
+        title = { Text(title) },
+        text = { MuteifyTextField(name, placeholder, Modifier.fillMaxWidth(), maxLength = 80) },
         confirmButton = {
-            TextButton(onClick = { onCreate(name.text.toString().trim()) }, enabled = name.text.isNotBlank()) { Text("Criar") }
+            TextButton(onClick = { onConfirm(name.text.toString().trim()) }, enabled = name.text.isNotBlank()) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
         containerColor = MuteifyColors.SurfaceHigh,
@@ -116,7 +128,7 @@ fun AddToPlaylistDialog(
 }
 
 @Composable
-private fun PickRow(onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun PickRow(onClick: () -> Unit, content: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(Corners.Compact).clickable(onClick = onClick).padding(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,

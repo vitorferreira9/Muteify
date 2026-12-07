@@ -12,6 +12,7 @@ import com.muteify.app.core.database.entity.ArtistEntity
 import com.muteify.app.core.database.entity.FavoriteEntity
 import com.muteify.app.core.database.entity.PlaybackHistoryEntity
 import com.muteify.app.core.database.entity.PlaylistEntity
+import com.muteify.app.core.database.entity.PlaylistFolderEntity
 import com.muteify.app.core.database.entity.PlaylistTrackEntity
 import com.muteify.app.core.database.entity.TrackEntity
 import com.muteify.app.domain.model.MixSeed
@@ -20,9 +21,11 @@ import com.muteify.app.domain.model.ArtistSummary
 import com.muteify.app.domain.model.ImportedTrack
 import com.muteify.app.domain.model.MusicProvider
 import com.muteify.app.domain.model.PlaylistEntry
+import com.muteify.app.domain.model.PlaylistFolder
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.domain.model.Track
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** Single entry point to the on-device library. All data lives in the local Room database. */
@@ -66,8 +69,38 @@ class LibraryRepository(
         }
 
     /** Records a listen: the history behind "Recently played" and, later, the mixes. */
-    suspend fun recordPlay(trackId: Long, positionMs: Long, completed: Boolean) =
-        tracks.insertPlay(PlaybackHistoryEntity(trackId = trackId, playedAt = clock(), positionMs = positionMs, completed = completed))
+    suspend fun recordPlay(trackId: Long, positionMs: Long, completed: Boolean, source: String? = null) =
+        tracks.insertPlay(
+            PlaybackHistoryEntity(trackId = trackId, playedAt = clock(), positionMs = positionMs, completed = completed, source = source),
+        )
+
+    /**
+     * [count] playlists for the Home grid: the most played in the last [days] days first, then
+     * the most recently updated, so the grid is full even before anything was played.
+     */
+    fun observeMostPlayedPlaylists(count: Int = 8, days: Int = 30): Flow<List<PlaylistSummary>> =
+        combine(playlists.observeMostPlayedIds(clock() - days * 86_400_000L, count), observePlaylists()) { ids, all ->
+            mostPlayedFirst(ids, all, count)
+        }
+
+    fun observeFolders(): Flow<List<PlaylistFolder>> =
+        playlists.observeFolders().map { rows ->
+            rows.map { PlaylistFolder(it.folder.id, it.folder.name, it.playlistCount, it.folder.pinnedAt != null) }
+        }
+
+    suspend fun createFolder(name: String): Long =
+        playlists.insertFolder(PlaylistFolderEntity(name = name.trim(), createdAt = clock()))
+
+    suspend fun renameFolder(id: Long, name: String) = playlists.renameFolder(id, name.trim())
+
+    suspend fun deleteFolder(id: Long) = playlists.deleteFolder(id)
+
+    suspend fun setFolderPinned(id: Long, pinned: Boolean) = playlists.setFolderPinned(id, clock().takeIf { pinned })
+
+    suspend fun setPlaylistPinned(id: Long, pinned: Boolean) = playlists.setPinned(id, clock().takeIf { pinned })
+
+    /** Puts the playlist in [folderId], or back at the top level when null. */
+    suspend fun moveToFolder(playlistId: Long, folderId: Long?) = playlists.moveToFolder(playlistId, folderId)
 
     fun observeFavorites(): Flow<List<Track>> = tracks.observeFavorites().map(::toTracks)
 
@@ -303,4 +336,14 @@ private fun PlaylistSummaryRow.toModel() = PlaylistSummary(
     totalDurationMs = totalDurationMs ?: 0L,
     updatedAt = playlist.updatedAt,
     isLocal = playlist.sourceProvider == LOCAL_SOURCE,
+    pinned = playlist.pinnedAt != null,
+    folderId = playlist.folderId,
 )
+
+/** [mostPlayedIds] in order, then the rest of [all] (already latest first), [count] at most. */
+internal fun mostPlayedFirst(mostPlayedIds: List<Long>, all: List<PlaylistSummary>, count: Int): List<PlaylistSummary> {
+    val byId = all.associateBy { it.id }
+    val played = mostPlayedIds.mapNotNull(byId::get)
+    val playedIds = played.mapTo(HashSet()) { it.id }
+    return (played + all.filterNot { it.id in playedIds }).take(count)
+}

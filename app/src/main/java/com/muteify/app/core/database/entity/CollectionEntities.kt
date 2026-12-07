@@ -17,6 +17,19 @@ data class PlaylistEntity(
     @ColumnInfo(name = "source_url") val sourceUrl: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /** When the user pinned it to the top of the library; null when not pinned. */
+    @ColumnInfo(name = "pinned_at") val pinnedAt: Long? = null,
+    /** [PlaylistFolderEntity] it sits in; null at the top level of the library. */
+    @ColumnInfo(name = "folder_id") val folderId: Long? = null,
+)
+
+/** A folder of playlists in the library. Deleting it moves its playlists back to the top level. */
+@Entity(tableName = "playlist_folders")
+data class PlaylistFolderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(name = "pinned_at") val pinnedAt: Long? = null,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
 /**
@@ -82,6 +95,8 @@ data class PlaybackHistoryEntity(
     @ColumnInfo(name = "played_at") val playedAt: Long,
     @ColumnInfo(name = "position_ms") val positionMs: Long,
     val completed: Boolean,
+    /** Where the queue was started from ([com.muteify.app.core.playback.PlaybackSource]); feeds "most played playlists". */
+    val source: String? = null,
 )
 
 /**

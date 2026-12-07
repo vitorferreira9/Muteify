@@ -3,7 +3,9 @@ package com.muteify.app.core.database.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import com.muteify.app.core.database.entity.PlaylistEntity
+import com.muteify.app.core.database.entity.PlaylistFolderEntity
 import com.muteify.app.core.database.entity.PlaylistTrackEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -75,4 +77,46 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun delete(playlistId: Long)
+
+    /** Playlists whose queues were played most since [since], most played first ("playlist:<id>" sources). */
+    @Query(
+        "SELECT CAST(substr(source, 10) AS INTEGER) FROM playback_history " +
+            "WHERE source LIKE 'playlist:%' AND played_at >= :since " +
+            "GROUP BY source ORDER BY COUNT(*) DESC, MAX(played_at) DESC LIMIT :limit",
+    )
+    fun observeMostPlayedIds(since: Long, limit: Int): Flow<List<Long>>
+
+    @Query("UPDATE playlists SET pinned_at = :pinnedAt WHERE id = :playlistId")
+    suspend fun setPinned(playlistId: Long, pinnedAt: Long?)
+
+    @Query("UPDATE playlists SET folder_id = :folderId WHERE id = :playlistId")
+    suspend fun moveToFolder(playlistId: Long, folderId: Long?)
+
+    @Insert
+    suspend fun insertFolder(folder: PlaylistFolderEntity): Long
+
+    @Query(
+        "SELECT f.*, (SELECT COUNT(*) FROM playlists p WHERE p.folder_id = f.id) AS playlist_count " +
+            "FROM playlist_folders f ORDER BY f.created_at DESC",
+    )
+    fun observeFolders(): Flow<List<FolderRow>>
+
+    @Query("UPDATE playlist_folders SET name = :name WHERE id = :folderId")
+    suspend fun renameFolder(folderId: Long, name: String)
+
+    @Query("UPDATE playlist_folders SET pinned_at = :pinnedAt WHERE id = :folderId")
+    suspend fun setFolderPinned(folderId: Long, pinnedAt: Long?)
+
+    @Query("UPDATE playlists SET folder_id = NULL WHERE folder_id = :folderId")
+    suspend fun emptyFolder(folderId: Long)
+
+    @Query("DELETE FROM playlist_folders WHERE id = :folderId")
+    suspend fun deleteFolderRow(folderId: Long)
+
+    /** Deletes the folder; its playlists go back to the top level. */
+    @Transaction
+    suspend fun deleteFolder(folderId: Long) {
+        emptyFolder(folderId)
+        deleteFolderRow(folderId)
+    }
 }

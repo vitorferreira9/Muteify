@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,11 +34,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
+import com.muteify.app.core.playback.PlaybackSource
+import com.muteify.app.core.design.PlayingIndicator
 import com.muteify.app.core.common.VARIOUS_ARTISTS
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
-import com.muteify.app.core.design.CircleIconButton
+import com.muteify.app.core.design.ProfileAvatar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.ErrorText
@@ -62,11 +67,11 @@ import com.muteify.app.navigation.LibraryTab
 @Composable
 fun HomeScreen(
     onOpenPlaylist: (Long) -> Unit,
-    onOpenSearch: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenLibrary: (tab: String) -> Unit,
     onImport: () -> Unit,
     onOpenCollection: (kind: String, id: Long, title: String) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val viewModel = appViewModel { HomeViewModel(it.library, it.preferences, it.charts, it.player, it.radio) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,6 +81,8 @@ fun HomeScreen(
     val mixes by viewModel.mixes.collectAsStateWithLifecycle()
     val openingMix by viewModel.openingMix.collectAsStateWithLifecycle()
     val mixError by viewModel.mixError.collectAsStateWithLifecycle()
+    val topPlaylists by viewModel.topPlaylists.collectAsStateWithLifecycle()
+    val playback by appContainer().player.state.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -85,7 +92,7 @@ fun HomeScreen(
         item {
             Header(
                 name = state.displayName,
-                onOpenSearch = onOpenSearch,
+                onOpenProfile = onOpenSettings,
                 onOpenFavorites = onOpenFavorites,
             )
         }
@@ -97,6 +104,15 @@ fun HomeScreen(
                 items(HomeFilter.entries) { filter ->
                     MuteifyChip(filter.label, selected = filter == state.filter, onClick = { viewModel.setFilter(filter) })
                 }
+            }
+        }
+        if (topPlaylists.size >= 2 && state.shows(HomeFilter.PLAYLISTS)) {
+            item {
+                TopPlaylistsGrid(
+                    topPlaylists,
+                    playingId = topPlaylists.firstOrNull { playback.isFrom(PlaybackSource.playlist(it.id)) }?.id,
+                    onOpen = onOpenPlaylist,
+                )
             }
         }
         if (state.recentlyPlayed.isNotEmpty() && state.shows(HomeFilter.TRACKS)) {
@@ -174,24 +190,93 @@ fun HomeScreen(
     }
 }
 
+/** Two columns of compact tiles: cover on the left, name beside it. Even count only, so no hole is left. */
 @Composable
-private fun Header(name: String, onOpenSearch: () -> Unit, onOpenFavorites: () -> Unit) {
+private fun TopPlaylistsGrid(playlists: List<PlaylistSummary>, playingId: Long?, onOpen: (Long) -> Unit) {
+    Column(
+        Modifier.padding(horizontal = Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        playlists.take(playlists.size / 2 * 2).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                pair.forEach { playlist ->
+                    PlaylistTile(
+                        playlist,
+                        playing = playlist.id == playingId,
+                        onClick = { onOpen(playlist.id) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistTile(playlist: PlaylistSummary, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.statusBarsPadding().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        modifier = modifier
+            .height(TileHeight)
+            .clip(Corners.Small)
+            .background(MuteifyColors.SurfaceHigh)
+            .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        GeneratedArtwork(
+            seed = playlistArtworkSeed(playlist.id),
+            label = playlist.name,
+            modifier = Modifier.size(TileHeight),
+            cornerRadius = 0.dp,
+            showLabel = false,
+            imageUrl = playlist.artworkUrl,
+        )
         Text(
-            if (name.isBlank()) "Olá!" else "Olá, $name",
-            style = MaterialTheme.typography.headlineLarge,
+            playlist.name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (playing) MuteifyColors.Lime else MuteifyColors.TextPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = Spacing.sm),
+        )
+        if (playing) PlayingIndicator(Modifier.padding(end = Spacing.sm))
+    }
+}
+
+private val TileHeight = 56.dp
+
+/** Avatar (opens Ajustes), a greeting for the time of day, and the favorites heart. */
+@Composable
+private fun Header(name: String, onOpenProfile: () -> Unit, onOpenFavorites: () -> Unit) {
+    Row(
+        Modifier.statusBarsPadding().padding(start = Spacing.screen, end = Spacing.sm, top = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ProfileAvatar(name, onClick = onOpenProfile)
+        Spacer(Modifier.width(Spacing.md))
+        Text(
+            greeting(name),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(Spacing.md))
-        CircleIconButton(Icons.Outlined.Search, "Buscar", onOpenSearch)
-        Spacer(Modifier.width(Spacing.sm))
-        CircleIconButton(Icons.Outlined.FavoriteBorder, "Favoritos", onOpenFavorites)
+        IconButton(onClick = onOpenFavorites) {
+            Icon(Icons.Outlined.FavoriteBorder, "Favoritos", tint = MuteifyColors.TextPrimary)
+        }
     }
+}
+
+/** "Bom dia, Vitor" / "Boa tarde" / "Boa noite", by the phone's clock. */
+private fun greeting(name: String): String {
+    val hour = java.time.LocalTime.now().hour
+    val part = when (hour) {
+        in 5..11 -> "Bom dia"
+        in 12..17 -> "Boa tarde"
+        else -> "Boa noite"
+    }
+    return if (name.isBlank()) part else "$part, ${name.trim().substringBefore(' ')}"
 }
 
 @Composable

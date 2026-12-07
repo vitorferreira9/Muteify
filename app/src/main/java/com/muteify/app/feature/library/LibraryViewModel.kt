@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.ArtistSummary
+import com.muteify.app.domain.model.PlaylistFolder
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.domain.model.Track
 import com.muteify.app.navigation.CollectionKind
@@ -29,6 +30,7 @@ data class LibraryUiState(
     val albums: List<AlbumSummary> = emptyList(),
     val artists: List<ArtistSummary> = emptyList(),
     val favorites: List<Track> = emptyList(),
+    val folders: List<PlaylistFolder> = emptyList(),
 )
 
 class LibraryViewModel(private val library: LibraryRepository) : ViewModel() {
@@ -37,9 +39,39 @@ class LibraryViewModel(private val library: LibraryRepository) : ViewModel() {
         library.observeAlbums(),
         library.observeArtists(),
         library.observeFavorites(),
-    ) { playlists, albums, artists, favorites ->
-        LibraryUiState(false, playlists, albums, artists, favorites)
+        library.observeFolders(),
+    ) { playlists, albums, artists, favorites, folders ->
+        LibraryUiState(false, playlists, albums, artists, favorites, folders)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+
+    fun setPinned(playlist: PlaylistSummary, pinned: Boolean) {
+        viewModelScope.launch { library.setPlaylistPinned(playlist.id, pinned) }
+    }
+
+    fun setFolderPinned(folder: PlaylistFolder, pinned: Boolean) {
+        viewModelScope.launch { library.setFolderPinned(folder.id, pinned) }
+    }
+
+    /** Moves [playlist] into [folderId], or back to the top level when null. */
+    fun moveToFolder(playlist: PlaylistSummary, folderId: Long?) {
+        viewModelScope.launch { library.moveToFolder(playlist.id, folderId) }
+    }
+
+    /** Creates a folder; with [playlist], moves it into the new folder. */
+    fun createFolder(name: String, playlist: PlaylistSummary? = null) {
+        viewModelScope.launch {
+            val id = library.createFolder(name)
+            if (playlist != null) library.moveToFolder(playlist.id, id)
+        }
+    }
+
+    fun renameFolder(folder: PlaylistFolder, name: String) {
+        if (name.isNotBlank()) viewModelScope.launch { library.renameFolder(folder.id, name) }
+    }
+
+    fun deleteFolder(folder: PlaylistFolder) {
+        viewModelScope.launch { library.deleteFolder(folder.id) }
+    }
 
     /** Creates an empty playlist of the user's own and hands its id to [onCreated]. */
     fun createPlaylist(name: String, onCreated: (Long) -> Unit) {

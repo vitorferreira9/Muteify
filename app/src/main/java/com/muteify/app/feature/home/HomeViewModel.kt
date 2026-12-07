@@ -84,6 +84,10 @@ class HomeViewModel(
     }
     private val filter = MutableStateFlow(HomeFilter.ALL)
 
+    /** The 8 playlists of the grid at the top: the most played lately, then the latest. */
+    val topPlaylists: StateFlow<List<PlaylistSummary>> =
+        library.observeMostPlayedPlaylists(count = 8).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val chartCards: StateFlow<List<ChartCard>> = charts.cards
     /** Chart being imported right now, to show a spinner on its card. */
     private val _opening = MutableStateFlow<String?>(null)

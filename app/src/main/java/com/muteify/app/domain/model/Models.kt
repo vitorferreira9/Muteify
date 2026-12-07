@@ -24,7 +24,13 @@ data class PlaylistSummary(
     val updatedAt: Long,
     /** Made in Muteify, not imported: no source to sync, and tracks can be added to it. */
     val isLocal: Boolean = false,
+    /** Pinned to the top of the library. */
+    val pinned: Boolean = false,
+    /** [PlaylistFolder] it sits in; null at the top level of the library. */
+    val folderId: Long? = null,
 )
+
+data class PlaylistFolder(val id: Long, val name: String, val playlistCount: Int, val pinned: Boolean)
 
 data class ArtistSummary(val id: Long, val name: String, val trackCount: Int)
 
