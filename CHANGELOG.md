@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/vitorferreira9/Muteify/compare/v0.9.1...v0.10.0) (2026-12-07)
+
+
+### Features
+
+* move favorites into the Library as a pinned "Músicas curtidas" entry ([2370092](https://github.com/vitorferreira9/Muteify/commit/2370092f107fea3226be4e94783381c5810f1818))
+
 ## [0.9.1](https://github.com/vitorferreira9/Muteify/compare/v0.9.0...v0.9.1) (2026-12-07)
 
 
