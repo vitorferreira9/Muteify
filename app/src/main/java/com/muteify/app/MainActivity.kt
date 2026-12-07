@@ -37,7 +37,6 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as MuteifyApplication).container
         val preferencesRepository = container.preferences
-        if (savedInstanceState == null) container.updater.checkOnLaunch()
         var preferencesLoaded = false
         splash.setKeepOnScreenCondition { !preferencesLoaded }
 
@@ -60,6 +59,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Every return to the app, not only a cold start: playback keeps the process alive.
+        (application as MuteifyApplication).container.updater.checkIfDue()
     }
 
     override fun onStop() {

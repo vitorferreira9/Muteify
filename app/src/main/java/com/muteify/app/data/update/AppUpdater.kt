@@ -43,15 +43,15 @@ sealed interface UpdateState {
 }
 
 /**
- * Keeps the app up to date from GitHub releases. On launch (at most every
- * [CHECK_INTERVAL_MS]) it reads the latest release, downloads a newer APK to the cache and
+ * Keeps the app up to date from GitHub releases. When the app comes to the foreground (at
+ * most every [CHECK_INTERVAL_MS]) it reads the latest release, downloads a newer APK to the cache and
  * checks it against the published SHA-256. Android then refuses any APK not signed with the
  * same key as the installed app.
  *
  * Installing restarts the app, so it is never done in the middle of a song: when Android
  * allows it without asking (Android 12+, once Muteify installed the current version
- * itself), it happens when the app goes to the background with nothing playing.
- * Otherwise the user confirms from a dialog.
+ * itself), it also happens by itself when the app goes to the background with nothing
+ * playing. Either way a dialog offers it as soon as it is downloaded.
  */
 class AppUpdater(
     private val context: Context,
@@ -78,8 +78,12 @@ class AppUpdater(
             context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName == context.packageName
         }.getOrDefault(false)
 
-    /** Called on launch: checks when automatic updates are on and the last check is old. */
-    fun checkOnLaunch() {
+    /**
+     * Called each time the app comes to the foreground, not only on a cold start: a music
+     * app stays alive in the background for days. Checks when automatic updates are on and
+     * the last check is older than [CHECK_INTERVAL_MS].
+     */
+    fun checkIfDue() {
         if (!enabled) return
         scope.launch {
             val prefs = preferences.preferences.first()
@@ -97,9 +101,11 @@ class AppUpdater(
 
     private suspend fun check(manual: Boolean) {
         when (_state.value) {
-            UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Ready, is UpdateState.Installing -> return
+            // Ready is checked again: a newer release may have come out since that download.
+            UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> return
             else -> Unit
         }
+        val previous = _state.value
         _state.value = UpdateState.Checking
         val release = try {
             fetchLatest()
@@ -107,7 +113,8 @@ class AppUpdater(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "update check failed", e)
-            _state.value = if (manual) UpdateState.Failed("Não foi possível verificar agora.") else UpdateState.Idle
+            // A failed background check changes nothing, so a downloaded update stays offered.
+            _state.value = if (manual) UpdateState.Failed("Não foi possível verificar agora.") else previous
             return
         }
         preferences.setLastUpdateCheck(clock())
@@ -298,6 +305,7 @@ class AppUpdater(
 
     companion object {
         private const val TAG = "MuteifyUpdate"
-        private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        /** Well under GitHub's 60 unauthenticated requests an hour. */
+        private const val CHECK_INTERVAL_MS = 30 * 60 * 1000L
     }
 }

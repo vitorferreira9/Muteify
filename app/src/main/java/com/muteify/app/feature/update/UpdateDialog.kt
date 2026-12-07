@@ -26,8 +26,10 @@ import com.muteify.app.data.update.Release
 import com.muteify.app.data.update.UpdateState
 
 /**
- * Offers a downloaded update. Not shown when Android installs it silently: then it goes
- * in when the app is in the background with nothing playing.
+ * Offers a downloaded update over whatever screen is open. Also shown when Android could
+ * install it silently: that only happens with the app in the background and nothing
+ * playing, which may take days for someone who leaves the music on. "Depois" hides it
+ * until the app process starts again.
  */
 @Composable
 fun UpdateDialog() {
@@ -35,7 +37,7 @@ fun UpdateDialog() {
     val state by updater.state.collectAsStateWithLifecycle()
     val ready = state as? UpdateState.Ready ?: return
     var dismissed by rememberSaveable { mutableStateOf<String?>(null) }
-    if (dismissed == ready.release.version || updater.installsSilently) return
+    if (dismissed == ready.release.version) return
     // Re-read when the window gets focus back from the system page that grants the
     // install permission (in split or freeform windows the activity never pauses).
     val focused = LocalWindowInfo.current.isWindowFocused
