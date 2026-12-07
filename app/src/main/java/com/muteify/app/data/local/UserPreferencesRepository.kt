@@ -37,6 +37,32 @@ class UserPreferencesRepository(context: Context) {
         )
     }
 
+    /** Searches that led to a song, latest first. */
+    val recentSearches: Flow<List<String>> = store.data.map { prefs ->
+        prefs[RECENT_SEARCHES].orEmpty().split('\n').filter { it.isNotBlank() }
+    }
+
+    /** Puts [query] first in the recent searches, once, keeping [MAX_RECENT_SEARCHES]. */
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim().takeIf { it.isNotEmpty() } ?: return
+        store.edit { prefs ->
+            val current = prefs[RECENT_SEARCHES].orEmpty().split('\n').filter { it.isNotBlank() }
+            prefs[RECENT_SEARCHES] = (listOf(q) + current.filterNot { it.equals(q, ignoreCase = true) })
+                .take(MAX_RECENT_SEARCHES).joinToString("\n")
+        }
+    }
+
+    suspend fun removeRecentSearch(query: String) {
+        store.edit { prefs ->
+            prefs[RECENT_SEARCHES] = prefs[RECENT_SEARCHES].orEmpty().split('\n')
+                .filter { it.isNotBlank() && it != query }.joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        store.edit { it.remove(RECENT_SEARCHES) }
+    }
+
     /** When the app last asked GitHub for a new version, in epoch milliseconds. */
     val lastUpdateCheck: Flow<Long> = store.data.map { it[LAST_UPDATE_CHECK] ?: 0L }
 
@@ -74,5 +100,7 @@ class UserPreferencesRepository(context: Context) {
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val AUTOPLAY = booleanPreferencesKey("autoplay")
+        val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        const val MAX_RECENT_SEARCHES = 8
     }
 }

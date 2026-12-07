@@ -2,6 +2,7 @@ package com.muteify.app.data.lyrics
 
 import android.util.Log
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.textKey
 import com.muteify.app.core.network.getText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,26 @@ class LyricsRepository(
         val lyrics = record?.toLyrics()
         synchronized(memory) { memory[trackId] = lyrics }
         return lyrics
+    }
+
+    private val linesMemory = object : LinkedHashMap<String, List<String>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>?) = size > LINES_ENTRIES
+    }
+
+    /**
+     * Text lines of a song's lyrics, for matching a snippet the user typed; empty when there
+     * are none. Kept in memory per title and artist, so a refined search asks LRCLIB once.
+     */
+    suspend fun linesFor(title: String, artist: String, durationMs: Long?): List<String> {
+        val key = textKey("$artist|$title")
+        synchronized(linesMemory) { linesMemory[key]?.let { return it } }
+        val lines = when (val lyrics = fetch(title, artist, durationMs)?.toLyrics()) {
+            is Lyrics.Synced -> lyrics.lines.map { it.text }
+            is Lyrics.Plain -> lyrics.text.lines()
+            else -> emptyList()
+        }.filter { it.isNotBlank() }
+        synchronized(linesMemory) { linesMemory[key] = lines }
+        return lines
     }
 
     private suspend fun fetch(title: String, artist: String, durationMs: Long?): LrcRecord? {
@@ -84,6 +105,7 @@ class LyricsRepository(
         private const val TAG = "MuteifyLyrics"
         private const val BASE_URL = "https://lrclib.net/"
         private const val MEMORY_ENTRIES = 32
+        private const val LINES_ENTRIES = 64
         private const val MISS_TTL_MS = 24 * 60 * 60 * 1000L
     }
 }

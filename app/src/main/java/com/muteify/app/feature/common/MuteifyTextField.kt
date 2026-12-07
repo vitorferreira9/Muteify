@@ -38,6 +38,8 @@ fun MuteifyTextField(
     minLines: Int? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
+    /** Drawn at the end of a single-line field (a clear button). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val singleLine = minLines == null
     val shape = RoundedCornerShape(if (singleLine) 26.dp else 18.dp)
@@ -62,12 +64,13 @@ fun MuteifyTextField(
                     Icon(leadingIcon, contentDescription = null, tint = MuteifyColors.TextSecondary)
                     Spacer(Modifier.width(10.dp))
                 }
-                Box {
+                Box(if (trailing != null) Modifier.weight(1f) else Modifier) {
                     if (state.text.isEmpty()) {
                         Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = MuteifyColors.TextTertiary)
                     }
                     inner()
                 }
+                trailing?.invoke()
             }
         },
     )

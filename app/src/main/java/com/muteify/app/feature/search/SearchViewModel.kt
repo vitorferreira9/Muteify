@@ -1,0 +1,247 @@
+package com.muteify.app.feature.search
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.muteify.app.core.common.textKey
+import com.muteify.app.core.playback.PlaybackSource
+import com.muteify.app.core.playback.PlaybackState
+import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.core.playback.toQueueItem
+import com.muteify.app.data.importer.ImportException
+import com.muteify.app.data.importer.youtube.YouTubeImporter
+import com.muteify.app.data.local.UserPreferencesRepository
+import com.muteify.app.data.lyrics.LyricsRepository
+import com.muteify.app.data.lyrics.cleanTitle
+import com.muteify.app.data.lyrics.findLyric
+import com.muteify.app.data.lyrics.looksLikeLyrics
+import com.muteify.app.data.lyrics.lyricSnippet
+import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.data.youtube.YouTubeMusicClient
+import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.domain.model.MusicProvider
+import com.muteify.app.domain.model.PlaylistSummary
+import com.muteify.app.domain.model.Track
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+data class SearchUiState(
+    val query: String = "",
+    val tracks: List<Track> = emptyList(),
+    val playlists: List<PlaylistSummary> = emptyList(),
+)
+
+/** A YouTube Music song whose lyrics hold the typed snippet, with the line that does. */
+data class LyricResult(val item: YtMusicItem, val line: String)
+
+/** YouTube Music results for the current query. */
+sealed interface RemoteResults {
+    data object Idle : RemoteResults
+    data object Loading : RemoteResults
+
+    /**
+     * [lyricMatches] are songs whose lyrics confirm the snippet, best first; [items] the other
+     * results. [checkingLyrics] while LRCLIB is still being asked.
+     */
+    data class Loaded(
+        val items: List<YtMusicItem>,
+        val lyricMatches: List<LyricResult> = emptyList(),
+        val checkingLyrics: Boolean = false,
+    ) : RemoteResults
+
+    data class Failed(val message: String) : RemoteResults
+}
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+class SearchViewModel(
+    private val library: LibraryRepository,
+    private val youTubeMusic: YouTubeMusicClient,
+    private val lyrics: LyricsRepository,
+    private val preferences: UserPreferencesRepository,
+    private val player: PlayerController,
+) : ViewModel() {
+    val query = TextFieldState()
+    private val queryFlow = snapshotFlow { query.text.toString().trim() }
+
+    /** Library search: songs and playlists already saved on the device. */
+    val state: StateFlow<SearchUiState> = queryFlow
+        .debounce(150)
+        .distinctUntilChanged()
+        .flatMapLatest { q ->
+            if (q.isBlank()) {
+                flowOf(SearchUiState(query = q))
+            } else {
+                combine(library.searchTracks(q), library.searchPlaylists(q)) { tracks, playlists ->
+                    SearchUiState(q, tracks, playlists)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+
+    /**
+     * YouTube Music, searched once typing pauses; a newer query cancels the older one. A query
+     * that reads like a line of a song is searched as lyrics: YouTube Music finds candidates
+     * by the words, then LRCLIB's lyrics of the first few confirm which one has the line.
+     */
+    val remote: StateFlow<RemoteResults> = queryFlow
+        // Keys, so "Djavan" and "djavan " do not search twice.
+        .debounce(400)
+        .distinctUntilChanged { a, b -> textKey(a) == textKey(b) }
+        .transformLatest { q ->
+            if (q.length < 2) {
+                emit(RemoteResults.Idle)
+                return@transformLatest
+            }
+            emit(RemoteResults.Loading)
+            val lyricQuery = looksLikeLyrics(q)
+            val items = try {
+                youTubeMusic.search(if (lyricQuery) lyricSnippet(q) else q, YouTubeMusicClient.SearchFilter.SONGS).take(MAX_REMOTE)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emit(RemoteResults.Failed((e as? ImportException)?.message ?: SEARCH_ERROR))
+                return@transformLatest
+            }
+            if (!lyricQuery || items.isEmpty()) {
+                emit(RemoteResults.Loaded(items))
+                return@transformLatest
+            }
+            // Show the plain results right away, then move the confirmed ones up.
+            emit(RemoteResults.Loaded(items, checkingLyrics = true))
+            val matches = lyricMatches(q, items)
+            val matchedIds = matches.mapTo(HashSet()) { it.item.videoId }
+            // Other versions of a confirmed song stay in the list below.
+            emit(RemoteResults.Loaded(items.filterNot { it.videoId in matchedIds }, matches))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RemoteResults.Idle)
+
+    /**
+     * The first [LYRIC_CANDIDATES] results checked in parallel. One entry per song: covers and
+     * live takes of a confirmed song collapse into the first studio version YouTube Music lists.
+     */
+    private suspend fun lyricMatches(snippet: String, items: List<YtMusicItem>): List<LyricResult> = coroutineScope {
+        val hits = items.take(LYRIC_CANDIDATES).map { item ->
+            async {
+                val lines = withTimeoutOrNull(LYRIC_TIMEOUT_MS) {
+                    lyrics.linesFor(item.title, item.artists.joinToString(", "), item.durationMs)
+                }.orEmpty()
+                findLyric(lines, snippet)?.let { hit -> songKey(item) to hit }
+            }
+        }.awaitAll().filterNotNull()
+        hits.sortedByDescending { it.second.coverage }
+            .distinctBy { it.first }
+            .map { (key, hit) ->
+                val versions = items.filter { songKey(it) == key }
+                LyricResult(versions.firstOrNull { cleanTitle(it.title) == it.title } ?: versions.first(), hit.line)
+            }
+    }
+
+    /** "Amor de Índio" and "Amor De Índio (Ao Vivo)" are the same song. */
+    private fun songKey(item: YtMusicItem) = textKey(cleanTitle(item.title))
+
+    val recentSearches: StateFlow<List<String>> =
+        preferences.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val ownPlaylists: StateFlow<List<PlaylistSummary>> =
+        library.observeLocalPlaylists().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val playback: StateFlow<PlaybackState> = player.state
+
+    private val _notice = MutableStateFlow<String?>(null)
+    /** Short confirmation after adding a song, shown as a snackbar. */
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    fun noticeShown() {
+        _notice.value = null
+    }
+
+    /** Fills the field, from a recent search or a genre tile. */
+    fun search(text: String) {
+        query.setTextAndPlaceCursorAtEnd(text)
+    }
+
+    fun clear() {
+        query.setTextAndPlaceCursorAtEnd("")
+    }
+
+    fun removeRecent(text: String) {
+        viewModelScope.launch { preferences.removeRecentSearch(text) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { preferences.clearRecentSearches() }
+    }
+
+    /** Remembers the query once it led somewhere: a song played or a playlist opened. */
+    fun remember() {
+        val q = query.text.toString().trim()
+        if (q.isNotEmpty()) viewModelScope.launch { preferences.addRecentSearch(q) }
+    }
+
+    fun toggleFavorite(track: Track) {
+        viewModelScope.launch { library.setFavorite(track.id, !track.isFavorite) }
+    }
+
+    fun playLocal(track: Track) {
+        remember()
+        player.play(listOf(track.toQueueItem()), 0, PlaybackSource.SEARCH)
+    }
+
+    /** Plays a YouTube Music result; it joins the library so it can be played and favorited. */
+    fun playRemote(item: YtMusicItem) {
+        remember()
+        viewModelScope.launch { player.play(listOf(queueItemFor(item)), 0, PlaybackSource.SEARCH) }
+    }
+
+    /** A YouTube Music result as a queue entry, saved to the library first. */
+    suspend fun queueItemFor(item: YtMusicItem): QueueItem {
+        val track = item.toImported()
+        val id = library.trackIdFor(track)
+        return QueueItem(id, track.title, track.artist, track.artworkUrl, track.durationMs)
+    }
+
+    fun addTo(item: YtMusicItem, playlist: PlaylistSummary) {
+        viewModelScope.launch {
+            library.addToPlaylist(playlist.id, item.toImported())
+            _notice.value = "Adicionada a ${playlist.name}"
+        }
+    }
+
+    fun createAndAdd(name: String, item: YtMusicItem) {
+        viewModelScope.launch {
+            val id = library.createPlaylist(name)
+            library.addToPlaylist(id, item.toImported())
+            _notice.value = "Playlist \"$name\" criada"
+        }
+    }
+
+    private fun YtMusicItem.toImported() = YouTubeImporter.toTrack(this, MusicProvider.YOUTUBE_MUSIC, album)
+
+    private companion object {
+        const val MAX_REMOTE = 20
+        /** How many results have their lyrics checked: the right song is nearly always in the top few. */
+        const val LYRIC_CANDIDATES = 6
+        const val LYRIC_TIMEOUT_MS = 4_000L
+        const val SEARCH_ERROR = "Não foi possível buscar no YouTube Music agora."
+    }
+}
