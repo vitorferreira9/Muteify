@@ -98,6 +98,8 @@ class PlayerController(private val matching: MatchingService) {
     private var resolveJob: Job? = null
     private var prefetchJob: Job? = null
     private var startWatchJob: Job? = null
+    /** Shows a mid-song stall as loading only once it lasts; see [onStateChange]. */
+    private var stallJob: Job? = null
     /** Queue entry for which the stuck player was already rebuilt once. */
     private var rebuiltFor: Long? = null
 
@@ -345,6 +347,7 @@ class PlayerController(private val matching: MatchingService) {
         startWatchJob?.cancel()
         videoId = null
         currentStarted = false
+        stallJob?.cancel()
         loadStartedAt = SystemClock.elapsedRealtime()
         _state.update { it.copy(status = PlayerStatus.RESOLVING, positionMs = 0, durationMs = 0) }
         resolveJob = scope.launch {
@@ -589,13 +592,29 @@ class PlayerController(private val matching: MatchingService) {
         if (videoId == null) return
         when (state) {
             PlayerConstants.PlayerState.PLAYING -> {
+                stallJob?.cancel()
                 crashRetries = 0
                 if (!currentStarted) Log.d(TAG, "playing after ${SystemClock.elapsedRealtime() - loadStartedAt} ms")
                 currentStarted = true
                 _state.update { it.copy(status = PlayerStatus.PLAYING, message = null) }
             }
-            PlayerConstants.PlayerState.PAUSED -> _state.update { it.copy(status = PlayerStatus.PAUSED) }
-            PlayerConstants.PlayerState.BUFFERING -> _state.update { it.copy(status = PlayerStatus.BUFFERING) }
+            PlayerConstants.PlayerState.PAUSED -> {
+                stallJob?.cancel()
+                _state.update { it.copy(status = PlayerStatus.PAUSED) }
+            }
+            PlayerConstants.PlayerState.BUFFERING -> {
+                stallJob?.cancel()
+                if (currentStarted && _state.value.status == PlayerStatus.PLAYING) {
+                    // YouTube's stream often stalls for a fraction of a second mid-song. Keep
+                    // showing it as playing, so the UI does not flash a spinner each time.
+                    stallJob = scope.launch {
+                        delay(STALL_SHOWN_AFTER_MS)
+                        _state.update { if (it.status == PlayerStatus.PLAYING) it.copy(status = PlayerStatus.BUFFERING) else it }
+                    }
+                } else {
+                    _state.update { it.copy(status = PlayerStatus.BUFFERING) }
+                }
+            }
             PlayerConstants.PlayerState.ENDED -> {
                 if (currentStarted) countPlay(_state.value.durationMs, completed = true)
                 onEnded()
@@ -673,6 +692,8 @@ class PlayerController(private val matching: MatchingService) {
         const val RESOLVE_RETRY_DELAY_MS = 1_500L
         /** Time a loaded video has to start before the player is nudged. */
         const val START_TIMEOUT_MS = 15_000L
+        /** A stall shorter than this, once a song plays, is not shown as loading. */
+        const val STALL_SHOWN_AFTER_MS = 1_200L
         /** Listening this long counts as a play, as on Spotify. */
         const val PLAYED_AFTER_MS = 30_000L
         /** Songs left after the current one when autoplay adds more. */
