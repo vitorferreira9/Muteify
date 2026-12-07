@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/vitorferreira9/Muteify/compare/v0.4.0...v0.5.0) (2026-12-07)
+
+
+### Features
+
+* devices button in the mini player, drawn above the bar's fade ([1e3cf9f](https://github.com/vitorferreira9/Muteify/commit/1e3cf9f37cd84b16c1adf550ff05ec4dc51c5b83))
+* home mixes and artist page with popular songs ([6f288b0](https://github.com/vitorferreira9/Muteify/commit/6f288b0a3a980823f5663b55c0e2068e1226803a))
+* queue songs, sleep timer and recently played ([46475db](https://github.com/vitorferreira9/Muteify/commit/46475dbdabe31d4733d95dba8b91cd571e04fd2a))
+
 ## [0.4.0](https://github.com/vitorferreira9/Muteify/compare/v0.3.0...v0.4.0) (2026-12-07)
 
 
