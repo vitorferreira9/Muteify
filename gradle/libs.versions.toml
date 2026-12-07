@@ -16,6 +16,7 @@ junit = "4.13.2"
 okhttp = "5.5.1"
 coil = "3.6.3"
 youtubePlayer = "13.1.0"
+webkit = "1.18.0"
 mediarouter = "1.9.0"
 palette = "1.1.0"
 androidxTestRunner = "1.7.0"
@@ -52,6 +53,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 youtube-player-core = { group = "com.pierfrancescosoffritti.androidyoutubeplayer", name = "core", version.ref = "youtubePlayer" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }

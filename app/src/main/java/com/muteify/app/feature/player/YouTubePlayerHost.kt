@@ -1,6 +1,7 @@
 package com.muteify.app.feature.player
 
 import android.content.Context
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
@@ -16,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.muteify.app.core.playback.PlayerController
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
@@ -87,6 +90,7 @@ private class PlayerHolder(context: Context, controller: PlayerController, onRen
     val view = YouTubePlayerView(context).apply {
         enableAutomaticInitialization = false
         enableBackgroundPlayback(true)
+        findWebView()?.let(::preferLowestVideo)
         findWebView()?.webViewClient = object : WebViewClient() {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 onRendererGone()
@@ -108,6 +112,9 @@ private class PlayerHolder(context: Context, controller: PlayerController, onRen
                 override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) =
                     controller.onStateChange(state)
                 override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) = controller.onSecond(second)
+                override fun onPlaybackQualityChange(youTubePlayer: YouTubePlayer, playbackQuality: PlayerConstants.PlaybackQuality) {
+                    Log.d("MuteifyPlayer", "video quality $playbackQuality (UNKNOWN is tiny, 144p)")
+                }
                 override fun onVideoDuration(youTubePlayer: YouTubePlayer, duration: Float) = controller.onDuration(duration)
                 override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) =
                     controller.onError(error)
@@ -117,6 +124,37 @@ private class PlayerHolder(context: Context, controller: PlayerController, onRen
         )
     }
 }
+
+/**
+ * Only the audio is used, so the video should stream at the lowest quality: less data, and
+ * fewer stalls mid-song. The IFrame API has no say in quality any more (its
+ * setPlaybackQuality does nothing), but the player inside YouTube's frame still takes
+ * setPlaybackQualityRange. A document-start script reaches into that frame, which the page
+ * of the library cannot (it is another origin), and asks for 144p each time a video loads.
+ */
+private fun preferLowestVideo(webView: WebView) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+    WebViewCompat.addDocumentStartJavaScript(webView, LOWEST_QUALITY_JS, YouTubeOrigins)
+}
+
+private val YouTubeOrigins = setOf("https://www.youtube.com", "https://www.youtube-nocookie.com")
+
+private const val LOWEST_QUALITY_JS = """
+(function() {
+  if (!location.pathname.startsWith('/embed/')) return;
+  function lowest() {
+    var p = document.getElementById('movie_player');
+    if (!p || !p.setPlaybackQualityRange) return;
+    try {
+      if (p.getPlaybackQuality && p.getPlaybackQuality() === 'tiny') return;
+      p.setPlaybackQualityRange('tiny', 'tiny');
+    } catch (e) {}
+  }
+  ['loadstart', 'loadedmetadata', 'playing'].forEach(function(type) {
+    document.addEventListener(type, lowest, true);
+  });
+})();
+"""
 
 private fun View.findWebView(): WebView? = when (this) {
     is WebView -> this
@@ -141,3 +179,4 @@ fun HiddenPlayerHost(frame: PlayerFrame) {
             .size(MinPlayerSize),
     )
 }
+
