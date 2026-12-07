@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/vitorferreira9/Muteify/compare/v0.7.0...v0.8.0) (2026-12-07)
+
+
+### Features
+
+* most played playlists on Home, pinned playlists and folders ([583aaf1](https://github.com/vitorferreira9/Muteify/commit/583aaf1284aee7f001261723f678173ddeef0dfd))
+* redesign Settings with a profile card and grouped rows ([9e7fbe7](https://github.com/vitorferreira9/Muteify/commit/9e7fbe7e6f99b71454eafff45b642d8e77a3d91d))
+
 ## [0.7.0](https://github.com/vitorferreira9/Muteify/compare/v0.6.1...v0.7.0) (2026-12-07)
 
 
