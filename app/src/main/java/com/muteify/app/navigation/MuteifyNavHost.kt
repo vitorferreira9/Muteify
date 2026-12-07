@@ -58,7 +58,7 @@ val BottomBarClearance: PaddingValues
     )
 
 /** Mini player height plus the gap around it. */
-private val MiniPlayerSpace = 84.dp
+private val MiniPlayerSpace = 88.dp
 
 @Composable
 fun MuteifyApp(navController: NavHostController = rememberNavController()) {
@@ -147,21 +147,21 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                         )
                     }
                 }
-
-                // Mini player floats just above the bottom navigation, like mobile music apps.
-                if (active && !expanded) {
-                    PlayerDock(
-                        playback,
-                        controller,
-                        onExpand = { expanded = true },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 6.dp),
-                    )
-                }
             }
             MuteifyBottomBar(current = current, onSelect = onSelectTab, modifier = Modifier.align(Alignment.BottomCenter))
+            // Mini player floats just above the bottom navigation, like mobile music apps. It is
+            // drawn after the bar so the bar's fade never covers it.
+            if (active && !expanded) {
+                PlayerDock(
+                    playback,
+                    controller,
+                    onExpand = { expanded = true },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 10.dp),
+                )
+            }
         }
         if (active && expanded) {
             NowPlayingPage(playback, controller, onCollapse = { expanded = false })

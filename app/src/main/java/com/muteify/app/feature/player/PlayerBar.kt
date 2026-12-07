@@ -47,8 +47,8 @@ val MiniPlayerHeight = 60.dp
 private val MiniShape = RoundedCornerShape(10.dp)
 
 /**
- * Compact mini player in the style of mobile music apps: cover, title and artist, favorite
- * and play/pause, with a thin progress line along the bottom edge. Tapping it opens Now
+ * Compact mini player in the style of mobile music apps: cover, title and artist,
+ * devices, favorite and play/pause, with a thin progress line along the bottom edge. Tapping it opens Now
  * Playing. Wider windows also get previous, next and stop.
  */
 @Composable
@@ -101,6 +101,7 @@ fun PlayerBar(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    DevicesButton(compact = true)
                     IconButton(onClick = onToggleFavorite) {
                         Icon(
                             if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,

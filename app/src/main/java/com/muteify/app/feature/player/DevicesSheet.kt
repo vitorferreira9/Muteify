@@ -70,9 +70,10 @@ import com.muteify.app.core.playback.rememberAudioOutputs
  * "Where is it playing?" button under the controls: the phone icon when the music plays
  * here, the device name in lime when it goes to headphones, a speaker or a car. Opens
  * [DevicesSheet]; the first tap asks for the Bluetooth permission, as Spotify does.
+ * [compact] shows only the icon (lime when away from the phone), for the mini player.
  */
 @Composable
-fun DevicesButton(modifier: Modifier = Modifier) {
+fun DevicesButton(modifier: Modifier = Modifier, compact: Boolean = false) {
     val context = LocalContext.current
     var permissionVersion by rememberSaveable { mutableIntStateOf(0) }
     val outputs = rememberAudioOutputs(refreshKey = permissionVersion)
@@ -102,7 +103,7 @@ fun DevicesButton(modifier: Modifier = Modifier) {
                     open = true
                 }
             }
-            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+            .padding(if (compact) 10.dp else Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
@@ -110,9 +111,9 @@ fun DevicesButton(modifier: Modifier = Modifier) {
             if (external) active.kind.icon else Icons.Filled.DevicesOther,
             contentDescription = "Dispositivos: tocando em ${active.name}",
             tint = if (external) MuteifyColors.Lime else Color.White.copy(alpha = 0.85f),
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(if (compact) 20.dp else 22.dp),
         )
-        if (external) {
+        if (external && !compact) {
             Text(
                 active.name,
                 style = MaterialTheme.typography.labelLarge,
