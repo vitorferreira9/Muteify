@@ -246,9 +246,13 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     /** Restarts the song when past its first seconds, as most players do. */
-    fun previous() {
+    /**
+     * Previous song; past the first seconds the button restarts the current one instead.
+     * [restartFirst] false (the mini player's swipe) always goes back a song.
+     */
+    fun previous(restartFirst: Boolean = true) {
         val s = _state.value
-        if (s.positionMs > RESTART_THRESHOLD_MS || s.index == 0) {
+        if ((restartFirst && s.positionMs > RESTART_THRESHOLD_MS) || s.index == 0) {
             seekTo(0)
             return
         }

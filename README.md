@@ -72,8 +72,9 @@ stay in a local database on the device.
 **Playback**
 - Automatic matching scores YouTube Music candidates by title, artist and duration, and
   avoids live, remix and cover versions you did not ask for.
-- Spotify-style mini player and a full-screen Now Playing view with a blurred cover
-  backdrop, seek bar, shuffle and repeat (queue or track).
+- Spotify-style mini player and a full-screen Now Playing view tinted with the cover's
+  color, seek bar, shuffle and repeat (queue or track). Swipe the mini player left for the
+  next song, right for the previous one, or down to stop.
 - Keeps playing with the screen off or the app in the background, with a media
   notification and lock-screen controls: cover, seek bar, previous, play/pause, next,
   shuffle and favorite. Headphones unplugged pause the music.

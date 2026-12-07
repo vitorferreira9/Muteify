@@ -107,6 +107,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.youtube.player.core)
     implementation(libs.androidx.mediarouter)
+    implementation(libs.androidx.palette)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

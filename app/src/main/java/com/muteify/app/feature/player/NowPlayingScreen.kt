@@ -47,13 +47,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import com.muteify.app.core.design.DefaultCoverColor
+import com.muteify.app.core.design.rememberCoverColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -61,7 +64,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
@@ -77,7 +79,7 @@ private val HeaderHeight = 48.dp
 private val LyricsPeek = 56.dp
 
 /**
- * Full-screen player: the track's cover, blurred, fills the background; the cover sits
+ * Full-screen player: the cover's color tints the background; the cover sits
  * centered and the controls are anchored near the bottom. Scrolling down shows the lyrics;
  * the queue opens from the header or the button under the controls. The YouTube player
  * itself is kept off screen by the app shell (see [HiddenPlayerHost]).
@@ -174,27 +176,23 @@ private fun Cover(item: QueueItem) {
     }
 }
 
-/** Blurred cover under a dark scrim; blur needs Android 12+, older versions get the scrim only. */
+/**
+ * Spotify-style backdrop: the cover's main color (see [rememberCoverColor]) at the top,
+ * fading into the app background, so the controls stay on a dark base. The color eases
+ * from track to track.
+ */
 @Composable
 private fun CoverBackdrop(artworkUrl: String?) {
-    if (artworkUrl != null) {
-        AsyncImage(
-            model = artworkUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(48.dp),
-        )
-    }
+    val target = rememberCoverColor(artworkUrl) ?: DefaultCoverColor
+    val color by animateColorAsState(target, animationSpec = tween(600), label = "coverColor")
     Box(
         Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        Color(0xCC2A1450),
-                        MuteifyColors.Background.copy(alpha = 0.55f),
-                        MuteifyColors.Background.copy(alpha = 0.92f),
-                    ),
+                    0f to color,
+                    0.45f to lerp(color, MuteifyColors.Background, 0.45f),
+                    1f to MuteifyColors.Background,
                 ),
             ),
     )

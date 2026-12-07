@@ -1,5 +1,17 @@
 package com.muteify.app.feature.player
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +61,8 @@ private val MiniShape = RoundedCornerShape(10.dp)
 /**
  * Compact mini player in the style of mobile music apps: cover, title and artist,
  * devices, favorite and play/pause, with a thin progress line along the bottom edge. Tapping it opens Now
- * Playing. Wider windows also get previous, next and stop.
+ * Playing. Swipe it left for the next song, right for the previous one, and down to stop.
+ * Wider windows also get previous, next and stop buttons.
  */
 @Composable
 fun PlayerBar(
@@ -65,6 +78,12 @@ fun PlayerBar(
         val wide = maxWidth >= 600.dp
         Column(
             Modifier
+                .swipeGestures(
+                    hasNext = state.hasNext,
+                    onNext = controller::next,
+                    onPrevious = { controller.previous(restartFirst = false) },
+                    onDismiss = controller::stop,
+                )
                 .fillMaxWidth()
                 .clip(MiniShape)
                 .background(MuteifyColors.SurfaceHighest)
@@ -152,4 +171,97 @@ private fun ProgressLine(state: PlaybackState) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(Translucent)) {
         Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(Color.White))
     }
+}
+
+private enum class DragAxis { Horizontal, Vertical }
+
+/** Share of the card's width a sideways drag must cover to change the song. */
+private const val SKIP_THRESHOLD = 0.25f
+
+/** Share of the card's height a downward drag must cover to stop playback. */
+private const val DISMISS_THRESHOLD = 0.6f
+
+/**
+ * Drag gestures of the mini player. The first movement picks the axis: sideways the card
+ * follows the finger and, past [SKIP_THRESHOLD], slides out while the next (left) or
+ * previous (right) song slides in from the other side; downward it fades and, past
+ * [DISMISS_THRESHOLD], drops away and stops playback. Short drags spring back. Taps still
+ * reach the card and its buttons.
+ */
+@Composable
+private fun Modifier.swipeGestures(
+    hasNext: Boolean,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onDismiss: () -> Unit,
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val offsetX = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(0f) }
+    val canSkip by rememberUpdatedState(hasNext)
+    val next by rememberUpdatedState(onNext)
+    val previous by rememberUpdatedState(onPrevious)
+    val dismiss by rememberUpdatedState(onDismiss)
+    return this
+        .graphicsLayer {
+            translationX = offsetX.value
+            translationY = offsetY.value
+            val sideways = if (size.width > 0f) abs(offsetX.value) / size.width else 0f
+            val down = if (size.height > 0f) offsetY.value / (size.height * 2f) else 0f
+            alpha = (1f - sideways * 0.6f - down).coerceIn(0f, 1f)
+        }
+        .pointerInput(Unit) {
+            var axis: DragAxis? = null
+            detectDragGestures(
+                onDragStart = { axis = null },
+                onDragCancel = {
+                    scope.launch { offsetX.animateTo(0f) }
+                    scope.launch { offsetY.animateTo(0f) }
+                },
+                onDragEnd = {
+                    val width = size.width.toFloat()
+                    val height = size.height.toFloat()
+                    scope.launch {
+                        when (axis) {
+                            DragAxis.Horizontal -> {
+                                val x = offsetX.value
+                                val forward = x < -width * SKIP_THRESHOLD && canSkip
+                                val back = x > width * SKIP_THRESHOLD
+                                if (forward || back) {
+                                    val out = if (forward) -width else width
+                                    offsetX.animateTo(out, tween(150))
+                                    if (forward) next() else previous()
+                                    offsetX.snapTo(-out)
+                                    offsetX.animateTo(0f, tween(220))
+                                } else {
+                                    offsetX.animateTo(0f, spring())
+                                }
+                            }
+                            DragAxis.Vertical -> {
+                                if (offsetY.value > height * DISMISS_THRESHOLD) {
+                                    offsetY.animateTo(height * 2f, tween(150))
+                                    dismiss()
+                                    offsetY.snapTo(0f)
+                                } else {
+                                    offsetY.animateTo(0f, spring())
+                                }
+                            }
+                            null -> Unit
+                        }
+                    }
+                },
+            ) { change, amount ->
+                change.consume()
+                val current = axis
+                    ?: (if (abs(amount.x) >= abs(amount.y)) DragAxis.Horizontal else DragAxis.Vertical)
+                        .also { axis = it }
+                scope.launch {
+                    if (current == DragAxis.Horizontal) {
+                        offsetX.snapTo(offsetX.value + amount.x)
+                    } else {
+                        offsetY.snapTo((offsetY.value + amount.y).coerceAtLeast(0f))
+                    }
+                }
+            }
+        }
 }

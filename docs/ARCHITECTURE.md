@@ -214,12 +214,18 @@ on screen until the database sends it back.
   (incremented on each `play`, which opens Now Playing). A playlist uses `sourceId` to
   decide whether its button plays or pauses, and the current track id to highlight its
   row.
-- `PlayerBar` is the mini player: a 60 dp card above the bottom navigation
-  (`BottomBarClearance` is 84 dp in lists), with cover, title, favorite, play/pause and a
-  progress line. At 600 dp and wider it also has previous, next and stop. Shared controls
-  (`Controls`, `SeekBar`) are in `PlayerControls.kt`. The full screen is
-  `NowPlayingScreen.kt`: a blurred cover behind, the sharp cover in the middle, and the
-  controls anchored at the bottom.
+- `PlayerBar` is the mini player: a 60 dp card drawn over the bottom navigation's fade
+  (`BottomBarClearance` leaves 88 dp in lists), with cover, title, devices, favorite,
+  play/pause and a progress line. At 600 dp and wider it also has previous, next and stop.
+  Dragging it sideways skips (left: `next`, right: `previous(restartFirst = false)`, which
+  always goes back a song) once past a quarter of its width; dragging it down past 60 % of
+  its height calls `stop`. Shared controls (`Controls`, `SeekBar`) are in
+  `PlayerControls.kt`. The full screen is `NowPlayingScreen.kt`: the sharp cover in the
+  middle, the controls anchored at the bottom, and behind them a gradient from the cover's
+  color to the app background. `core/design/CoverColor.kt` reads that color with Palette
+  (vibrant, else dominant, else muted swatch of a 128 px copy), caps its saturation and
+  keeps its lightness between 16 and 34 % so white text stays readable, and caches it per
+  cover URL.
 - The player uses Muteify's own controls (`controls=0`), no related videos from other
   channels (`rel=0`) and no annotations.
 
