@@ -1,54 +1,88 @@
 package com.muteify.app.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.BuildConfig
-import com.muteify.app.navigation.BottomBarClearance
 import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
-import com.muteify.app.data.update.UpdateState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.muteify.app.core.AppInfo
+import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
-import com.muteify.app.core.design.PrimaryButton
+import com.muteify.app.core.design.ProfileAvatar
 import com.muteify.app.core.design.ScreenTitle
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.data.local.UserPreferences
 import com.muteify.app.data.local.UserPreferencesRepository
+import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.data.update.UpdateState
 import com.muteify.app.domain.model.PlaybackProvider
-import com.muteify.app.feature.common.MuteifyTextField
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.Role
+import com.muteify.app.feature.common.NameDialog
+import com.muteify.app.navigation.BottomBarClearance
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val preferences: UserPreferencesRepository) : ViewModel() {
+class SettingsViewModel(private val preferences: UserPreferencesRepository, library: LibraryRepository) : ViewModel() {
+    /** "6 playlists · 12 favoritas", under the name on the profile card. */
+    val stats: StateFlow<String> = combine(library.observePlaylists(), library.observeFavorites()) { playlists, favorites ->
+        val p = if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"
+        val f = if (favorites.size == 1) "1 favorita" else "${favorites.size} favoritas"
+        "$p · $f"
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
     fun setAutoplay(enabled: Boolean) {
         viewModelScope.launch { preferences.setAutoplay(enabled) }
     }
@@ -65,16 +99,31 @@ class SettingsViewModel(private val preferences: UserPreferencesRepository) : Vi
         preferences.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun saveName(name: String) {
-        viewModelScope.launch { preferences.setDisplayName(name) }
+        viewModelScope.launch { preferences.setDisplayName(name.trim()) }
     }
 }
 
 @Composable
 fun SettingsScreen() {
-    val viewModel = appViewModel { SettingsViewModel(it.preferences) }
+    val viewModel = appViewModel { SettingsViewModel(it.preferences, it.library) }
     val prefs by viewModel.state.collectAsStateWithLifecycle()
+    val stats by viewModel.stats.collectAsStateWithLifecycle()
     val loaded = prefs ?: return
-    val name = rememberTextFieldState(loaded.displayName)
+    var editingName by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+
+    if (editingName) {
+        NameDialog(
+            title = "Seu nome",
+            placeholder = "Como quer ser chamado",
+            confirmLabel = "Salvar",
+            initial = loaded.displayName,
+            onDismiss = { editingName = false },
+        ) {
+            editingName = false
+            viewModel.saveName(it)
+        }
+    }
 
     Column(
         Modifier
@@ -83,94 +132,123 @@ fun SettingsScreen() {
             .statusBarsPadding()
             .padding(horizontal = Spacing.screen)
             .padding(BottomBarClearance),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         ScreenTitle("Ajustes")
-        SettingsCard("Perfil") {
-            MuteifyTextField(
-                state = name,
-                placeholder = "Seu nome",
-                maxLength = 40,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            PrimaryButton(
-                "Salvar nome",
-                onClick = { viewModel.saveName(name.text.toString()) },
-                enabled = name.text.trim() != loaded.displayName,
-            )
-        }
-        SettingsCard("Reprodução") {
-            Text("Provedor de áudio", style = MaterialTheme.typography.labelMedium, color = MuteifyColors.TextTertiary)
+        ProfileCard(loaded.displayName, stats, onEdit = { editingName = true })
+
+        SectionLabel("Reprodução")
+        SettingsGroup {
             PlaybackProvider.entries.forEach { provider ->
-                ProviderOption(
-                    provider,
-                    selected = provider == loaded.playbackProvider,
-                    onSelect = { viewModel.setPlaybackProvider(provider) },
+                SettingRow(
+                    icon = Icons.Outlined.MusicNote,
+                    title = "Fonte do áudio",
+                    subtitle = provider.description,
+                    trailing = { ValueText(provider.label) },
                 )
             }
-            SwitchRow(
+            GroupDivider()
+            SettingRow(
+                icon = Icons.Outlined.Radio,
                 title = "Reprodução automática",
-                subtitle = "Quando a fila acaba, continua com músicas parecidas, como uma rádio.",
+                subtitle = "Quando a fila acaba, continua com músicas parecidas.",
                 checked = loaded.autoplay,
                 onCheckedChange = viewModel::setAutoplay,
             )
         }
-        UpdatesCard(autoUpdate = loaded.autoUpdate, onAutoUpdate = viewModel::setAutoUpdate)
-        SettingsCard("Privacidade") {
-            Text(
-                "Sem conta e sem servidor: playlists, favoritos e preferências ficam só neste aparelho e não entram no backup em nuvem do Android.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MuteifyColors.TextSecondary,
+
+        UpdatesGroup(autoUpdate = loaded.autoUpdate, onAutoUpdate = viewModel::setAutoUpdate)
+
+        SectionLabel("Privacidade")
+        SettingsGroup {
+            SettingRow(
+                icon = Icons.Outlined.Lock,
+                title = "Tudo fica neste aparelho",
+                subtitle = "Sem conta e sem servidor. Playlists, favoritos e ajustes não vão para o backup em nuvem.",
             )
         }
-        SettingsCard("Sobre") {
-            InfoRow("Versão", BuildConfig.VERSION_NAME)
-            InfoRow("Fonte", "Plus Jakarta Sans · SIL OFL 1.1")
+
+        SectionLabel("Sobre")
+        SettingsGroup {
+            SettingRow(Icons.Outlined.Info, "Versão", trailing = { ValueText(BuildConfig.VERSION_NAME) })
+            GroupDivider()
+            SettingRow(
+                icon = Icons.Outlined.Code,
+                title = "Código-fonte",
+                subtitle = "github.com/${AppInfo.REPOSITORY}",
+                onClick = { uriHandler.openUri(AppInfo.REPOSITORY_URL) },
+                trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = MuteifyColors.TextTertiary, modifier = Modifier.size(18.dp)) },
+            )
+            GroupDivider()
+            SettingRow(Icons.Outlined.TextFields, "Tipografia", subtitle = "Plus Jakarta Sans · SIL OFL 1.1")
         }
     }
 }
 
+/** Avatar, name and library counts; the pencil renames. */
 @Composable
-private fun UpdatesCard(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
-    val updater = appContainer().updater
-    if (!updater.enabled) return
-    val state by updater.state.collectAsStateWithLifecycle()
-    SettingsCard("Atualizações") {
-        SwitchRow(
-            title = "Atualizar automaticamente",
-            subtitle = "Baixa novas versões do GitHub e instala quando nada está tocando.",
-            checked = autoUpdate,
-            onCheckedChange = onAutoUpdate,
-        )
-        Text(updateStatus(state), style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
-        when (val s = state) {
-            is UpdateState.Ready -> PrimaryButton(
-                "Instalar versão ${s.release.version}",
-                onClick = { if (updater.canInstall()) updater.installNow() else updater.openInstallPermission() },
-            )
-            UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> Unit
-            else -> PrimaryButton("Verificar atualizações", onClick = updater::checkNow)
-        }
-    }
-}
-
-@Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun ProfileCard(name: String, stats: String, onEdit: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+            .clip(MaterialTheme.shapes.large)
+            .background(MuteifyColors.Surface)
+            .clickable(onClick = onEdit)
+            .padding(Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        ProfileAvatar(name, size = 64.dp)
+        Spacer(Modifier.width(Spacing.lg))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
+            Text(
+                name.ifBlank { "Defina seu nome" },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (stats.isNotEmpty()) {
+                Text(stats, style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
+            }
         }
-        Spacer(Modifier.width(Spacing.md))
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = MuteifyColors.Lime, checkedThumbColor = MuteifyColors.Background),
+        IconButton(onClick = onEdit) {
+            Icon(Icons.Outlined.Edit, "Editar nome", tint = MuteifyColors.TextSecondary)
+        }
+    }
+}
+
+@Composable
+private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
+    val updater = appContainer().updater
+    if (!updater.enabled) return
+    val state by updater.state.collectAsStateWithLifecycle()
+    SectionLabel("Atualizações")
+    SettingsGroup {
+        SettingRow(
+            icon = Icons.Outlined.Autorenew,
+            title = "Atualizar automaticamente",
+            subtitle = "Baixa do GitHub e instala quando nada está tocando.",
+            checked = autoUpdate,
+            onCheckedChange = onAutoUpdate,
+        )
+        GroupDivider()
+        val busy = state == UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
+        val ready = state as? UpdateState.Ready
+        SettingRow(
+            icon = Icons.Outlined.SystemUpdate,
+            title = when {
+                ready != null -> "Instalar versão ${ready.release.version}"
+                busy -> "Atualizando"
+                else -> "Verificar atualizações"
+            },
+            subtitle = updateStatus(state),
+            onClick = when {
+                busy -> null
+                ready != null -> { { if (updater.canInstall()) updater.installNow() else updater.openInstallPermission() } }
+                else -> updater::checkNow
+            },
+            highlight = ready != null,
+            trailing = { if (busy) LoadingSpinner(size = 20.dp) },
         )
     }
 }
@@ -185,46 +263,87 @@ private fun updateStatus(state: UpdateState): String = when (state) {
     is UpdateState.Failed -> state.message
 }
 
+/** Small heading above a group, in lavender. */
 @Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = MuteifyColors.Lavender,
+        modifier = Modifier.padding(start = Spacing.xs, top = Spacing.lg, bottom = Spacing.xs),
+    )
+}
+
+/** Rounded panel that holds rows of one section. */
+@Composable
+private fun SettingsGroup(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MuteifyColors.Surface, MaterialTheme.shapes.large)
-            .padding(Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        content()
-    }
+            .clip(MaterialTheme.shapes.large)
+            .background(MuteifyColors.Surface),
+    ) { content() }
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
-        Text(value, style = MaterialTheme.typography.bodyMedium)
-    }
+private fun GroupDivider() {
+    HorizontalDivider(Modifier.padding(start = 68.dp), color = MuteifyColors.Outline.copy(alpha = 0.5f))
 }
 
 @Composable
-private fun ProviderOption(provider: PlaybackProvider, selected: Boolean, onSelect: () -> Unit) {
+private fun ValueText(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
+}
+
+/**
+ * One row of a group: tinted icon, title and subtitle, and a trailing value, switch or arrow.
+ * With [checked] the whole row toggles the switch; with [onClick] it is tappable.
+ */
+@Composable
+private fun SettingRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    checked: Boolean? = null,
+    onCheckedChange: (Boolean) -> Unit = {},
+    highlight: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+) {
+    val interaction = when {
+        checked != null -> Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+        onClick != null -> Modifier.clickable(onClick = onClick)
+        else -> Modifier
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(vertical = Spacing.xs),
+            .then(interaction)
+            .padding(horizontal = Spacing.lg, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = MuteifyColors.Lime),
-        )
-        Spacer(Modifier.width(Spacing.md))
-        Column {
-            Text(provider.label, style = MaterialTheme.typography.titleSmall)
-            Text(provider.description, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(if (highlight) MuteifyColors.Lime else MuteifyColors.SurfaceHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = if (highlight) MuteifyColors.OnLime else MuteifyColors.Lavender, modifier = Modifier.size(20.dp))
         }
+        Spacer(Modifier.width(Spacing.md))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (highlight) MuteifyColors.Lime else Color.Unspecified)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
+            }
+        }
+        Spacer(Modifier.width(Spacing.md))
+        if (checked != null) {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedTrackColor = MuteifyColors.Lime, checkedThumbColor = MuteifyColors.Background),
+            )
+        }
+        trailing()
     }
 }
