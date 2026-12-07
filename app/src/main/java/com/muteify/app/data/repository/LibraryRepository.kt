@@ -56,8 +56,12 @@ class LibraryRepository(
 
     /** Artists to offer mixes of, favoring what was played in the last [days] days. */
     fun observeMixSeeds(limit: Int, days: Int = 30): Flow<List<MixSeed>> =
-        tracks.observeMixSeeds(since = clock() - days * 86_400_000L, limit = limit).map { rows ->
+        // Several artist rows can share a main artist ("A, B" and "A, C"): ask for more rows
+        // and keep the most played one per main artist.
+        tracks.observeMixSeeds(since = clock() - days * 86_400_000L, limit = limit * 3).map { rows ->
             rows.map { MixSeed(it.id, mainArtist(it.name), it.seedTrackId, it.artworkUri) }
+                .distinctBy { it.artistName.lowercase() }
+                .take(limit)
         }
 
     /** Records a listen: the history behind "Recently played" and, later, the mixes. */
