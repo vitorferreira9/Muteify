@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/vitorferreira9/Muteify/compare/v0.3.0...v0.4.0) (2026-12-07)
+
+
+### Features
+
+* fade the bottom bar over the content and reset a tab on tap ([af23d71](https://github.com/vitorferreira9/Muteify/commit/af23d71eea2de5fcb4b0228a5b179cf3b7e9724d))
+
+
+### Bug Fixes
+
+* drop the initial avatar from the Home header ([121d903](https://github.com/vitorferreira9/Muteify/commit/121d903705ba923fceb7bda671db58a120a343b8))
+
 ## [0.3.0](https://github.com/vitorferreira9/Muteify/compare/v0.2.0...v0.3.0) (2026-12-07)
 
 
