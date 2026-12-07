@@ -20,6 +20,8 @@ import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.importer.LinkImporter
 import com.muteify.app.data.importer.spotify.SpotifyImporter
 import com.muteify.app.data.importer.youtube.YouTubeImporter
+import com.muteify.app.core.playback.PlaybackService
+import com.muteify.app.data.lyrics.LyricsRepository
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.youtube.YouTubeMusicClient
@@ -57,7 +59,10 @@ class AppContainer(application: Application) {
     val playlistSync: PlaylistSyncService by lazy {
         PlaylistSyncService(library, linkImporter, matching, applicationScope)
     }
-    val player: PlayerController by lazy { PlayerController(matching) }
+    val lyrics: LyricsRepository by lazy { LyricsRepository(http, application.cacheDir) }
+    val player: PlayerController by lazy {
+        PlayerController(matching).apply { onActive = { PlaybackService.start(application) } }
+    }
 }
 
 class MuteifyApplication : Application(), SingletonImageLoader.Factory {

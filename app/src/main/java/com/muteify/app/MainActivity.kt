@@ -2,6 +2,7 @@ package com.muteify.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,14 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Back on the first screen sends the app to the background instead of closing it, so
+        // the player (which lives in this activity) keeps playing. Screens with a back stack
+        // register their own callbacks later, which take priority over this one.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                moveTaskToBack(true)
+            }
+        })
 
         val preferencesRepository = (application as MuteifyApplication).container.preferences
         var preferencesLoaded = false

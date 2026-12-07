@@ -35,13 +35,15 @@ app/src/main/java/com/muteify/app/
 │   ├── network/Http.kt       shared OkHttp client (importers and Coil)
 │   ├── database/             Room: entities, DAOs, MuteifyDatabase
 │   ├── design/               colors, type, theme, components, generated artwork
-│   └── playback/             queue and player state (PlayerController)
+│   └── playback/             queue and player state (PlayerController),
+│                             PlaybackService (media session, notification)
 ├── data/
 │   ├── charts/               Spotify charts shown on Home
 │   ├── importer/             ImportLinkParser, LinkImporter, spotify/, youtube/
 │   ├── matching/             TrackMatcher, MatchingService
 │   ├── sync/                 PlaylistSyncService
 │   ├── youtube/              YouTube Music web client and parser
+│   ├── lyrics/               LRCLIB client, LRC parser
 │   ├── local/                DataStore (UserPreferencesRepository)
 │   └── repository/           LibraryRepository
 ├── domain/model/             models used by the UI
@@ -131,22 +133,43 @@ on screen until the database sends it back.
 - `PlayerController` (in the `AppContainer`) holds the queue (one `QueueItem` per track)
   and the state. A track's video is resolved only when its turn comes
   (`MatchingService.videoFor`), skipping videos that refused to be embedded.
-- There is one `YouTubePlayerView` per activity (`rememberYouTubePlayerView`), hosted by
-  `HiddenPlayerHost` at a fixed place in the tree (the first child of `MuteifyApp`). It is
-  200 × 200 dp and offset outside the window: it never changes parent, so the music does
-  not restart, and it receives no touches. It observes the activity lifecycle and pauses
-  in `onStop`, so there is no background playback, as YouTube's terms require.
-  `layoutParams` are `MATCH_PARENT`; otherwise the view forces 16:9.
+- There is one player per activity: `PlayerFrame` (`rememberYouTubePlayerView`, created
+  at launch so the WebView is warm), hosted by `HiddenPlayerHost` at a fixed place in the
+  tree (the first child of `MuteifyApp`). It is 200 × 200 dp and offset outside the
+  window: it never changes parent, so the music does not restart, and it receives no
+  touches. `layoutParams` are `MATCH_PARENT`; otherwise the view forces 16:9.
+- Background playback: the `YouTubePlayerView` has `enableBackgroundPlayback(true)` and is
+  not a lifecycle observer (the library's observer pauses in `onStop`). Back at the root
+  moves the task to the back instead of finishing the activity. The activity handles
+  configuration changes itself, so rotation does not rebuild the player.
+- `PlaybackService` is a foreground service (`mediaPlayback`) started by the first `play`.
+  It mirrors `PlaybackState` into a platform `MediaSession` (metadata with cover art,
+  position, actions) and a `MediaStyle` notification. Shuffle and favorite are
+  `PlaybackState.CustomAction`s, which Android 13+ shows in the system media controls;
+  older versions show favorite as a notification action. It holds a partial wake lock
+  while playing, pauses on `ACTION_AUDIO_BECOMING_NOISY`, and stops when the task is
+  removed or the notification is dismissed while paused.
 - "Play" can arrive before the player is ready. The request is kept, and `attach()` calls
   `loadVideo` when the WebView reports `onReady`.
 - Errors 101 and 150 (embedding blocked) and 100 (video removed) try the next match, up to
   three times.
 - The WebView gets a `WebViewClient` whose `onRenderProcessGone` returns `true`. If the
-  renderer crashes, the view is dropped and a new one is created, instead of Android
-  closing the app. If it was playing, the new view resumes from the saved position (once
-  per track).
+  renderer crashes, `PlayerFrame` drops the view and builds a new one in plain views
+  (Compose does not recompose in the background), instead of Android closing the app. If
+  it was playing, the new view resumes from the saved position (once per track).
+- The next two tracks' videos are resolved ahead (`prefetchUpcoming`), so a track change
+  only waits for the IFrame.
 - Shuffle only shuffles what comes after the current track, and keeps the original order
   to undo it. Repeat cycles off, queue, track.
+- Each `QueueItem` has a `uid`, so the same track twice is two entries. `QueueSheet`
+  lists what comes next; `moveInQueue` and `removeFromQueue` edit it, and with shuffle
+  off the original order follows the edits.
+- Lyrics (`data/lyrics/`): `LyricsRepository` searches LRCLIB (`/api/search`, by track
+  and artist, then free text) with a cleaned title ("(part. …)", "- Ao Vivo" removed) and
+  the first artist. It picks the result within 8 s of the track's length, preferring
+  synced lyrics. Results are cached in memory and in `cacheDir/lyrics`; misses expire
+  after a day. `parseLrc` turns LRC into timed lines, and `LyricsCard` (below the first
+  screen of Now Playing) follows the position and seeks on tap.
 - On a track change, `currentStarted` stays false until the new video reports PLAYING.
   Until then `onSecond` and `onDuration` are ignored, so the next song does not inherit
   the previous one's position.

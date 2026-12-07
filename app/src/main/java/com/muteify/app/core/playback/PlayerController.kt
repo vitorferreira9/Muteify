@@ -1,8 +1,11 @@
 package com.muteify.app.core.playback
 
+import android.os.SystemClock
+import android.util.Log
 import com.muteify.app.data.matching.MatchingService
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,14 +16,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A track waiting to play; the YouTube video is looked up only when its turn comes. */
+/**
+ * A track waiting to play; the YouTube video is looked up only when its turn comes. [uid]
+ * tells apart two entries of the same track, so the queue can be reordered and edited.
+ */
 data class QueueItem(
     val trackId: Long,
     val title: String,
     val artist: String,
     val artworkUrl: String?,
     val durationMs: Long?,
-)
+    val uid: Long = nextUid.incrementAndGet(),
+) {
+    private companion object {
+        val nextUid = AtomicLong()
+    }
+}
 
 enum class PlayerStatus { IDLE, RESOLVING, BUFFERING, PLAYING, PAUSED }
 
@@ -48,7 +59,7 @@ data class PlaybackState(
 /**
  * Queue and state for the official YouTube embedded player. The player itself lives in a
  * view owned by the activity; it is attached here when ready and detached when the view is
- * released. Playback stops with the screen, as YouTube's embed terms require.
+ * released. [PlaybackService] mirrors this state so music keeps playing with the screen off.
  */
 class PlayerController(private val matching: MatchingService) {
 
@@ -59,6 +70,11 @@ class PlayerController(private val matching: MatchingService) {
     private var player: YouTubePlayer? = null
     private var videoId: String? = null
     private var resolveJob: Job? = null
+    private var prefetchJob: Job? = null
+    private var loadStartedAt = 0L
+
+    /** Called when a queue starts, while the app is on screen; starts the playback service. */
+    var onActive: () -> Unit = {}
     /** Set when a play request arrives before the player view is ready. */
     private var autoplayPending = false
     /** Automatic resumes after a renderer crash; reset once a track is playing. */
@@ -89,6 +105,7 @@ class PlayerController(private val matching: MatchingService) {
         )
         if (old.shuffle) toggleShuffle()
         load(autoplay = true)
+        onActive()
     }
 
     /** Shuffles what comes after the current track; turning it off restores the original order. */
@@ -99,7 +116,7 @@ class PlayerController(private val matching: MatchingService) {
                 val rest = s.queue.filterIndexed { i, _ -> i != s.index }.shuffled()
                 s.copy(queue = listOf(current) + rest, index = 0, shuffle = true)
             } else {
-                s.copy(queue = originalQueue, index = originalQueue.indexOf(current).coerceAtLeast(0), shuffle = false)
+                s.copy(queue = originalQueue, index = originalQueue.indexOfFirst { it.uid == current.uid }.coerceAtLeast(0), shuffle = false)
             }
         }
     }
@@ -122,6 +139,15 @@ class PlayerController(private val matching: MatchingService) {
             PlayerStatus.IDLE -> if (_state.value.current != null) load(autoplay = true)
             PlayerStatus.RESOLVING -> Unit
         }
+    }
+
+    /** Plays if paused; does nothing while already playing (media buttons, lock screen). */
+    fun resume() {
+        if (!_state.value.isPlaying) toggle()
+    }
+
+    fun pause() {
+        if (_state.value.isPlaying) player?.pause()
     }
 
     fun next() {
@@ -148,6 +174,31 @@ class PlayerController(private val matching: MatchingService) {
         load(autoplay = true)
     }
 
+    /** Moves a queue entry; the current track keeps playing wherever it ends up. */
+    fun moveInQueue(from: Int, to: Int) {
+        _state.update { s ->
+            if (from !in s.queue.indices || to !in s.queue.indices || from == to) return@update s
+            val current = s.current
+            val queue = s.queue.toMutableList().apply { add(to, removeAt(from)) }
+            // Without shuffle the edited order is the order to come back to.
+            if (!s.shuffle) originalQueue = queue
+            s.copy(queue = queue, index = queue.indexOfFirst { it.uid == current?.uid }.coerceAtLeast(0))
+        }
+        prefetchUpcoming()
+    }
+
+    /** Removes an upcoming or past entry; the current track cannot be removed while playing. */
+    fun removeFromQueue(index: Int) {
+        _state.update { s ->
+            if (index !in s.queue.indices || index == s.index) return@update s
+            val removed = s.queue[index]
+            originalQueue = originalQueue.filter { it.uid != removed.uid }
+            val queue = s.queue.filterIndexed { i, _ -> i != index }
+            s.copy(queue = queue, index = if (index < s.index) s.index - 1 else s.index)
+        }
+        prefetchUpcoming()
+    }
+
     fun seekTo(positionMs: Long) {
         player?.seekTo(positionMs / 1000f)
         _state.update { it.copy(positionMs = positionMs) }
@@ -155,6 +206,7 @@ class PlayerController(private val matching: MatchingService) {
 
     fun stop() {
         resolveJob?.cancel()
+        prefetchJob?.cancel()
         player?.pause()
         videoId = null
         autoplayPending = false
@@ -166,6 +218,7 @@ class PlayerController(private val matching: MatchingService) {
         resolveJob?.cancel()
         videoId = null
         currentStarted = false
+        loadStartedAt = SystemClock.elapsedRealtime()
         _state.update { it.copy(status = PlayerStatus.RESOLVING, positionMs = 0, durationMs = 0) }
         resolveJob = scope.launch {
             val id = matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
@@ -175,6 +228,8 @@ class PlayerController(private val matching: MatchingService) {
                 return@launch
             }
             videoId = id
+            Log.d(TAG, "resolved ${item.title} in ${SystemClock.elapsedRealtime() - loadStartedAt} ms")
+            prefetchUpcoming()
             val p = player
             if (p == null) {
                 // The view is created with the first queue; attach() starts the video.
@@ -187,6 +242,26 @@ class PlayerController(private val matching: MatchingService) {
                 p.cueVideo(id, 0f)
                 _state.update { it.copy(status = PlayerStatus.PAUSED) }
             }
+        }
+    }
+
+    /**
+     * Looks up the next tracks' videos while this one plays, so skipping or reaching the end
+     * starts the next song without waiting for a YouTube Music search.
+     */
+    private fun prefetchUpcoming() {
+        val s = _state.value
+        val upcoming = (1..PREFETCH_AHEAD).mapNotNull { offset ->
+            val i = s.index + offset
+            when {
+                i <= s.queue.lastIndex -> s.queue[i]
+                s.repeat == RepeatMode.ALL && s.queue.isNotEmpty() -> s.queue[i % s.queue.size]
+                else -> null
+            }
+        }.distinctBy { it.trackId }
+        prefetchJob?.cancel()
+        prefetchJob = scope.launch {
+            upcoming.forEach { matching.videoFor(it.trackId, refused[it.trackId].orEmpty()) }
         }
     }
 
@@ -211,7 +286,7 @@ class PlayerController(private val matching: MatchingService) {
             _state.update { it.copy(status = PlayerStatus.BUFFERING) }
             return
         }
-        // Recreated view (rotation, new window): continue where the old one stopped, paused.
+        // Recreated view after a paused state: continue where the old one stopped, paused.
         youTubePlayer.cueVideo(id, _state.value.positionMs / 1000f)
         _state.update { it.copy(status = PlayerStatus.PAUSED) }
     }
@@ -220,7 +295,12 @@ class PlayerController(private val matching: MatchingService) {
     fun detach(youTubePlayer: YouTubePlayer) {
         if (player !== youTubePlayer) return
         player = null
-        if (_state.value.isPlaying) _state.update { it.copy(status = PlayerStatus.PAUSED) }
+        // The activity is being recreated (or closed): the next view picks up where this one
+        // was, still playing if it was, so background playback survives window changes.
+        if (_state.value.isPlaying) {
+            autoplayPending = true
+            _state.update { it.copy(status = PlayerStatus.BUFFERING) }
+        }
     }
 
     /** WebView's renderer died; a new view is being built and will cue the same video. */
@@ -242,6 +322,7 @@ class PlayerController(private val matching: MatchingService) {
         when (state) {
             PlayerConstants.PlayerState.PLAYING -> {
                 crashRetries = 0
+                if (!currentStarted) Log.d(TAG, "playing after ${SystemClock.elapsedRealtime() - loadStartedAt} ms")
                 currentStarted = true
                 _state.update { it.copy(status = PlayerStatus.PLAYING, message = null) }
             }
@@ -291,5 +372,7 @@ class PlayerController(private val matching: MatchingService) {
         const val RESTART_THRESHOLD_MS = 3_000L
         const val MAX_ALTERNATIVES = 3
         const val MAX_CRASH_RETRIES = 1
+        const val PREFETCH_AHEAD = 2
+        const val TAG = "MuteifyPlayer"
     }
 }

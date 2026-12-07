@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,11 +76,13 @@ import com.muteify.app.core.playback.RepeatMode
 private val MaxDetailsWidth = 560.dp
 private val MaxCoverSide = 360.dp
 private val HeaderHeight = 48.dp
+private val LyricsPeek = 56.dp
 
 /**
  * Full-screen player: the track's cover, blurred, fills the background; the cover sits
- * centered and the controls are anchored near the bottom. The YouTube player itself is kept
- * off screen by the app shell (see [HiddenPlayerHost]).
+ * centered and the controls are anchored near the bottom. Scrolling down shows the lyrics;
+ * the queue opens from the header or the button under the controls. The YouTube player
+ * itself is kept off screen by the app shell (see [HiddenPlayerHost]).
  */
 @Composable
 fun NowPlayingScreen(
@@ -91,6 +94,10 @@ fun NowPlayingScreen(
 ) {
     val item = state.current ?: return
     BackHandler(onBack = onCollapse)
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    val lyrics = rememberLyrics(item)
+    val openQueue = { showQueue = true }
+    if (showQueue) QueueSheet(state, controller, onDismiss = { showQueue = false })
     Box(
         Modifier
             .fillMaxSize()
@@ -106,29 +113,47 @@ fun NowPlayingScreen(
                 .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
         ) {
             val wide = maxWidth > maxHeight
-            Column(Modifier.fillMaxSize()) {
-                NowPlayingHeader(state, onCollapse)
-                if (wide) {
+            val lyricsCard = @Composable { modifier: Modifier ->
+                LyricsCard(lyrics, state.positionMs, controller::seekTo, modifier)
+            }
+            if (wide) {
+                Column(Modifier.fillMaxSize()) {
+                    NowPlayingHeader(state, onCollapse, openQueue)
                     Row(
                         Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.xl),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { Cover(item) }
-                        NowPlayingDetails(
-                            state, item, controller, isFavorite, onToggleFavorite,
+                        Column(
                             Modifier.weight(1f).widthIn(max = MaxDetailsWidth).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+                        ) {
+                            NowPlayingDetails(state, item, controller, isFavorite, onToggleFavorite, openQueue, Modifier)
+                            lyricsCard(Modifier.padding(bottom = Spacing.xl))
+                        }
+                    }
+                }
+            } else {
+                // The player fills the screen but for the top of the lyrics card, which peeks
+                // in to show there is more below.
+                val pageHeight = maxHeight - LyricsPeek
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(Modifier.fillMaxWidth().height(pageHeight)) {
+                        NowPlayingHeader(state, onCollapse, openQueue)
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(item) }
+                        NowPlayingDetails(
+                            state, item, controller, isFavorite, onToggleFavorite, openQueue,
+                            Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .widthIn(max = MaxDetailsWidth)
+                                .padding(bottom = Spacing.lg),
                         )
                     }
-                } else {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(item) }
-                    NowPlayingDetails(
-                        state, item, controller, isFavorite, onToggleFavorite,
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .widthIn(max = MaxDetailsWidth)
-                            .padding(bottom = Spacing.xl),
-                    )
+                    lyricsCard(Modifier.widthIn(max = MaxDetailsWidth).padding(bottom = Spacing.xl))
                 }
             }
         }
@@ -178,7 +203,7 @@ private fun CoverBackdrop(artworkUrl: String?) {
 }
 
 @Composable
-private fun NowPlayingHeader(state: PlaybackState, onCollapse: () -> Unit) {
+private fun NowPlayingHeader(state: PlaybackState, onCollapse: () -> Unit, onOpenQueue: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse) {
             Icon(Icons.Filled.KeyboardArrowDown, "Minimizar player", tint = Color.White)
@@ -189,13 +214,18 @@ private fun NowPlayingHeader(state: PlaybackState, onCollapse: () -> Unit) {
             color = Color.White.copy(alpha = 0.8f),
             modifier = Modifier.weight(1f),
         )
-        Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = Color.White.copy(alpha = 0.6f))
-        Spacer(Modifier.width(Spacing.xs))
-        Text(
-            "${state.index + 1} de ${state.queue.size}",
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.6f),
-        )
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOpenQueue).padding(horizontal = Spacing.sm, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = Color.White.copy(alpha = 0.6f))
+            Spacer(Modifier.width(Spacing.xs))
+            Text(
+                "${state.index + 1} de ${state.queue.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+        }
     }
 }
 
@@ -206,6 +236,7 @@ private fun NowPlayingDetails(
     controller: PlayerController,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
+    onOpenQueue: () -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -238,6 +269,11 @@ private fun NowPlayingDetails(
         }
         SeekBar(state, controller)
         Controls(state, controller)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            IconButton(onClick = onOpenQueue) {
+                Icon(Icons.AutoMirrored.Filled.QueueMusic, "Fila", tint = Color.White.copy(alpha = 0.85f))
+            }
+        }
     }
 }
 

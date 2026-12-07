@@ -26,36 +26,37 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.muteify.app.core.design.MuteifyColors
-import com.muteify.app.domain.model.PlaylistEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Long-press-and-drag reordering for playlist rows in a LazyColumn. While dragging, rows are
+ * Long-press-and-drag reordering for rows of a LazyColumn (playlist tracks, the play queue).
+ * Each row's LazyColumn key must be [keyOf] of its item. While dragging, rows are
  * reordered in memory only; on release [onMove] gets the start and end index once, and the
  * new order stays on screen until the database sends it back.
  */
 @Stable
-class ReorderState internal constructor(
+class ReorderState<T> internal constructor(
     private val listState: LazyListState,
     private val scope: CoroutineScope,
+    private val keyOf: (T) -> Any,
 ) {
-    internal var source: List<PlaylistEntry> = emptyList()
+    internal var source: List<T> = emptyList()
     internal var onMove: (Int, Int) -> Unit = { _, _ -> }
     internal var haptic: () -> Unit = {}
 
-    private var dragging by mutableStateOf<List<PlaylistEntry>?>(null)
+    private var dragging by mutableStateOf<List<T>?>(null)
     /** Order shown after a drop, until the stored order arrives. */
-    internal var committed by mutableStateOf<List<PlaylistEntry>?>(null)
-    private var draggedKey by mutableStateOf<Int?>(null)
+    internal var committed by mutableStateOf<List<T>?>(null)
+    private var draggedKey by mutableStateOf<Any?>(null)
     private var offset by mutableFloatStateOf(0f)
     private var fromIndex = -1
 
     /** Rows in the order to draw them. */
-    val shown: List<PlaylistEntry> get() = dragging ?: committed ?: source
+    val shown: List<T> get() = dragging ?: committed ?: source
 
-    /** Gesture and drag visuals for the row with [key] (its entry's stored position). */
-    fun itemModifier(scope: LazyItemScope, key: Int): Modifier {
+    /** Gesture and drag visuals for the row with [key] (its item's [keyOf]). */
+    fun itemModifier(scope: LazyItemScope, key: Any): Modifier {
         val isDragged = draggedKey == key
         // The gesture comes first and the chain keeps the same shape whether dragged or not,
         // so the running gesture is never recreated and its deltas are not affected by the
@@ -83,9 +84,9 @@ class ReorderState internal constructor(
             .background(if (isDragged) MuteifyColors.SurfaceHigh else Color.Transparent, RowShape)
     }
 
-    private fun start(key: Int) {
+    private fun start(key: Any) {
         val current = shown
-        fromIndex = current.indexOfFirst { it.position == key }
+        fromIndex = current.indexOfFirst { keyOf(it) == key }
         if (fromIndex < 0) return
         dragging = current
         draggedKey = key
@@ -99,16 +100,16 @@ class ReorderState internal constructor(
         offset += dy
         val items = listState.layoutInfo.visibleItemsInfo
         val me = items.firstOrNull { it.key == key } ?: return
-        val index = order.indexOfFirst { it.position == key }
+        val index = order.indexOfFirst { keyOf(it) == key }
         if (offset > 0 && index < order.lastIndex) {
-            val next = items.firstOrNull { it.key == order[index + 1].position }
+            val next = items.firstOrNull { it.key == keyOf(order[index + 1]) }
             if (next != null && offset > next.size / 2f) {
                 dragging = order.swapped(index, index + 1)
                 // The row's slot moved down by the neighbour's height plus the gap.
                 offset -= (next.offset + next.size) - (me.offset + me.size)
             }
         } else if (offset < 0 && index > 0) {
-            val previous = items.firstOrNull { it.key == order[index - 1].position }
+            val previous = items.firstOrNull { it.key == keyOf(order[index - 1]) }
             if (previous != null && -offset > previous.size / 2f) {
                 dragging = order.swapped(index, index - 1)
                 offset += me.offset - previous.offset
@@ -136,7 +137,7 @@ class ReorderState internal constructor(
         val key = draggedKey
         val order = dragging
         if (key != null && order != null) {
-            val to = order.indexOfFirst { it.position == key }
+            val to = order.indexOfFirst { keyOf(it) == key }
             if (to >= 0 && to != fromIndex) {
                 committed = order
                 onMove(fromIndex, to)
@@ -158,19 +159,20 @@ private fun <T> List<T>.swapped(a: Int, b: Int): List<T> =
     toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }
 
 @Composable
-fun rememberReorderState(
+fun <T> rememberReorderState(
     listState: LazyListState,
-    entries: List<PlaylistEntry>,
+    entries: List<T>,
+    keyOf: (T) -> Any,
     onMove: (from: Int, to: Int) -> Unit,
-): ReorderState {
+): ReorderState<T> {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val move by rememberUpdatedState(onMove)
-    val state = remember(listState) { ReorderState(listState, scope) }
+    val state = remember(listState) { ReorderState(listState, scope, keyOf) }
     state.source = entries
     state.onMove = { from, to -> move(from, to) }
     state.haptic = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
-    // The stored order arrived (positions renumbered): stop showing the optimistic one.
+    // The stored order arrived: stop showing the optimistic one.
     LaunchedEffect(entries) { state.committed = null }
     return state
 }

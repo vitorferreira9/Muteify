@@ -69,7 +69,6 @@ import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.core.playback.RepeatMode
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 
 internal val Translucent = Color.White.copy(alpha = 0.25f)
 

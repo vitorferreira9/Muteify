@@ -60,11 +60,14 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     var expanded by rememberSaveable { mutableStateOf(true) }
     // A new queue opens Now Playing; shuffling or skipping inside it does not.
     LaunchedEffect(playback.session) { if (playback.session > 0) expanded = true }
-    val video = if (playback.current != null) rememberYouTubePlayerView(controller) else null
+    // Created at launch, not on the first play: the IFrame API is loaded and ready by the
+    // time a song is picked, which saves a few seconds on the first track.
+    val video = rememberYouTubePlayerView(controller)
+    val active = playback.current != null
 
     Box(Modifier.fillMaxSize().ambientGlow()) {
         // Off screen, first so nothing in the UI ever sits under it; it only supplies audio.
-        if (video != null) HiddenPlayerHost(video)
+        HiddenPlayerHost(video)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // Phone-width column on tablets and desktop-mode windows keeps lines readable.
@@ -122,7 +125,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                 }
 
                 // Mini player floats just above the bottom navigation, like mobile music apps.
-                if (video != null && !expanded) {
+                if (active && !expanded) {
                     PlayerDock(
                         playback,
                         controller,
@@ -135,7 +138,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
             }
             MuteifyBottomBar(current = current, onSelect = { navController.navigateTopLevel(it) })
         }
-        if (video != null && expanded) {
+        if (active && expanded) {
             NowPlayingPage(playback, controller, onCollapse = { expanded = false })
         }
     }

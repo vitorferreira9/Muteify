@@ -180,7 +180,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
     val playlist = ready.playlist
 
     val listState = rememberLazyListState()
-    val reorder = rememberReorderState(listState, ready.entries) { from, to -> viewModel.move(from, to) }
+    val reorder = rememberReorderState(listState, ready.entries, keyOf = { it.position }) { from, to -> viewModel.move(from, to) }
 
     LazyColumn(
         state = listState,

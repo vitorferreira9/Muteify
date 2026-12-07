@@ -58,7 +58,6 @@ import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.PlayerStatus
 import com.muteify.app.core.playback.QueueItem
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 
 /** Size the off-screen player is laid out at; the IFrame refuses to start when smaller. */
 internal val MinPlayerSize = 200.dp

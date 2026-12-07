@@ -65,6 +65,12 @@ stay in a local database on the device.
   avoids live, remix and cover versions you did not ask for.
 - Spotify-style mini player and a full-screen Now Playing view with a blurred cover
   backdrop, seek bar, shuffle and repeat (queue or track).
+- Keeps playing with the screen off or the app in the background, with a media
+  notification and lock-screen controls: cover, seek bar, previous, play/pause, next,
+  shuffle and favorite. Headphones unplugged pause the music.
+- Queue: see what plays next, tap a song to jump to it, drag to reorder, or remove it.
+- Synced lyrics below the player: scroll down in Now Playing and the line being sung is
+  highlighted; tap a line to jump there. Lyrics come from [LRCLIB](https://lrclib.net).
 - If a video cannot be embedded, the next best match is tried automatically.
 
 **Design**
@@ -96,8 +102,11 @@ For the details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Known limitations
 
-- **No background playback.** Music pauses when Muteify leaves the screen, as YouTube's
-  embed terms require.
+- **Background playback** keeps YouTube's IFrame player running in a hidden WebView while
+  a foreground service holds the app alive. Some phones with aggressive battery savers may
+  still stop it; exclude Muteify from battery optimization if that happens.
+- **Lyrics:** LRCLIB is community-run. Some songs have no lyrics or only unsynced text,
+  and live versions may drift from the studio timing.
 - **Spotify:** without login, the public page lists at most 100 tracks; Muteify warns when
   a playlist has more. Private playlists and `spotify.link` short links do not work.
 - **YouTube:** only public and unlisted lists. Mixes (`RD…`), Liked videos and Watch later
