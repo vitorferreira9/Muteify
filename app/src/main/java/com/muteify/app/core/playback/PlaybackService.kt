@@ -323,7 +323,7 @@ class PlaybackService : Service() {
     }
 
     private fun toggleFavorite() {
-        val id = controller.state.value.current?.trackId ?: return
+        val id = controller.state.value.current?.trackId?.takeIf { it > 0 } ?: return
         val favorite = !isFavorite
         scope.launch { library.setFavorite(id, favorite) }
     }

@@ -20,6 +20,8 @@ data class UserPreferences(
     val playbackProvider: PlaybackProvider,
     /** Download new versions from GitHub and install them when the app is idle. */
     val autoUpdate: Boolean,
+    /** When the queue ends, keep playing songs like the last one. */
+    val autoplay: Boolean,
 )
 
 class UserPreferencesRepository(context: Context) {
@@ -31,6 +33,7 @@ class UserPreferencesRepository(context: Context) {
             displayName = prefs[DISPLAY_NAME].orEmpty(),
             playbackProvider = PlaybackProvider.fromId(prefs[PLAYBACK_PROVIDER]),
             autoUpdate = prefs[AUTO_UPDATE] ?: true,
+            autoplay = prefs[AUTOPLAY] ?: true,
         )
     }
 
@@ -39,6 +42,10 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setAutoUpdate(enabled: Boolean) {
         store.edit { it[AUTO_UPDATE] = enabled }
+    }
+
+    suspend fun setAutoplay(enabled: Boolean) {
+        store.edit { it[AUTOPLAY] = enabled }
     }
 
     suspend fun setLastUpdateCheck(epochMs: Long) {
@@ -66,5 +73,6 @@ class UserPreferencesRepository(context: Context) {
         val DISPLAY_NAME = stringPreferencesKey("display_name")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
+        val AUTOPLAY = booleanPreferencesKey("autoplay")
     }
 }

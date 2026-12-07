@@ -6,6 +6,7 @@ import com.muteify.app.data.matching.MatchingService
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,6 +20,9 @@ import kotlinx.coroutines.launch
 /**
  * A track waiting to play; the YouTube video is looked up only when its turn comes. [uid]
  * tells apart two entries of the same track, so the queue can be reordered and edited.
+ *
+ * A [suggested] song was added by autoplay: it joins the library only when it plays, so
+ * until then [trackId] is 0 and [videoId] says what to play.
  */
 data class QueueItem(
     val trackId: Long,
@@ -27,7 +31,12 @@ data class QueueItem(
     val artworkUrl: String?,
     val durationMs: Long?,
     val uid: Long = nextUid.incrementAndGet(),
+    val videoId: String? = null,
+    val suggested: Boolean = false,
 ) {
+    /** Saved in the library; a suggestion is not until its turn comes. */
+    val isSaved: Boolean get() = trackId > 0
+
     private companion object {
         val nextUid = AtomicLong()
     }
@@ -90,11 +99,19 @@ class PlayerController(private val matching: MatchingService) {
     /** Queue order before shuffling, so turning shuffle off restores it. */
     private var originalQueue: List<QueueItem> = emptyList()
 
+    /** Where autoplay finds songs to keep playing after the queue; null turns it off. */
+    var autoplay: AutoplaySource? = null
+    private var extendJob: Job? = null
+    /** Video the last suggestions came from, so the same radio is not asked for twice. */
+    private var extendedFrom: String? = null
+
     fun play(queue: List<QueueItem>, startIndex: Int, sourceId: Long? = null) {
         if (queue.isEmpty()) return
         val start = startIndex.coerceIn(queue.indices)
         val old = _state.value
         originalQueue = queue
+        extendJob?.cancel()
+        extendedFrom = null
         _state.value = PlaybackState(
             queue = queue,
             index = start,
@@ -207,6 +224,8 @@ class PlayerController(private val matching: MatchingService) {
     fun stop() {
         resolveJob?.cancel()
         prefetchJob?.cancel()
+        extendJob?.cancel()
+        extendedFrom = null
         player?.pause()
         videoId = null
         autoplayPending = false
@@ -214,15 +233,16 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     private fun load(autoplay: Boolean) {
-        val item = _state.value.current ?: return
+        val queued = _state.value.current ?: return
         resolveJob?.cancel()
         videoId = null
         currentStarted = false
         loadStartedAt = SystemClock.elapsedRealtime()
         _state.update { it.copy(status = PlayerStatus.RESOLVING, positionMs = 0, durationMs = 0) }
         resolveJob = scope.launch {
+            val item = if (queued.isSaved) queued else save(queued) ?: return@launch
             val id = matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
-            if (_state.value.current?.trackId != item.trackId) return@launch
+            if (_state.value.current?.uid != item.uid) return@launch
             if (id == null) {
                 skipUnplayable("\"${item.title}\" não foi encontrada no YouTube Music.")
                 return@launch
@@ -230,6 +250,7 @@ class PlayerController(private val matching: MatchingService) {
             videoId = id
             Log.d(TAG, "resolved ${item.title} in ${SystemClock.elapsedRealtime() - loadStartedAt} ms")
             prefetchUpcoming()
+            extendIfNeeded(id)
             val p = player
             if (p == null) {
                 // The view is created with the first queue; attach() starts the video.
@@ -246,6 +267,65 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     /**
+     * A suggested song joins the library when its turn comes, so it can be favorited and
+     * gets lyrics. Null when the queue moved on meanwhile or saving failed (then skipped).
+     */
+    private suspend fun save(item: QueueItem): QueueItem? {
+        val trackId = try {
+            autoplay?.trackIdFor(item)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "could not save suggestion ${item.title}", e)
+            null
+        }
+        if (_state.value.current?.uid != item.uid) return null
+        if (trackId == null) {
+            skipUnplayable("\"${item.title}\" não pode tocar agora.")
+            return null
+        }
+        val saved = item.copy(trackId = trackId)
+        val swap = { list: List<QueueItem> -> list.map { if (it.uid == item.uid) saved else it } }
+        originalQueue = swap(originalQueue)
+        _state.update { it.copy(queue = swap(it.queue)) }
+        return saved
+    }
+
+    /**
+     * Autoplay: when the current song is the last or next to last, adds songs like it (the
+     * YouTube Music radio of [seedVideoId]) so the music does not stop. Not with repeat on,
+     * which already keeps it going.
+     */
+    private fun extendIfNeeded(seedVideoId: String) {
+        val source = autoplay ?: return
+        val s = _state.value
+        if (s.repeat != RepeatMode.OFF || s.queue.lastIndex - s.index > AUTOPLAY_REMAINING) return
+        if (extendJob?.isActive == true || extendedFrom == seedVideoId) return
+        extendJob = scope.launch {
+            if (!source.isEnabled()) return@launch
+            val related = try {
+                source.related(seedVideoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "autoplay failed", e)
+                return@launch
+            }
+            if (_state.value.session != s.session) return@launch
+            extendedFrom = seedVideoId
+            val known = _state.value.queue.flatMapTo(HashSet()) { listOfNotNull(it.videoId, songKey(it)) }
+            val fresh = related
+                .filter { it.videoId != seedVideoId && it.videoId !in known && songKey(it) !in known }
+                .distinctBy(::songKey)
+                .take(AUTOPLAY_BATCH)
+            if (fresh.isEmpty()) return@launch
+            originalQueue = originalQueue + fresh
+            _state.update { it.copy(queue = it.queue + fresh) }
+            prefetchUpcoming()
+        }
+    }
+
+    /**
      * Looks up the next tracks' videos while this one plays, so skipping or reaching the end
      * starts the next song without waiting for a YouTube Music search.
      */
@@ -258,7 +338,7 @@ class PlayerController(private val matching: MatchingService) {
                 s.repeat == RepeatMode.ALL && s.queue.isNotEmpty() -> s.queue[i % s.queue.size]
                 else -> null
             }
-        }.distinctBy { it.trackId }
+        }.filter { it.isSaved }.distinctBy { it.trackId }
         prefetchJob?.cancel()
         prefetchJob = scope.launch {
             upcoming.forEach { matching.videoFor(it.trackId, refused[it.trackId].orEmpty()) }
@@ -334,6 +414,11 @@ class PlayerController(private val matching: MatchingService) {
                     player?.play()
                 }
                 _state.value.hasNext -> next()
+                // Autoplay is still fetching what comes next: continue once it has.
+                extendJob?.isActive == true -> scope.launch {
+                    extendJob?.join()
+                    if (_state.value.hasNext) next() else _state.update { it.copy(status = PlayerStatus.PAUSED, positionMs = 0) }
+                }
                 else -> _state.update { it.copy(status = PlayerStatus.PAUSED, positionMs = 0) }
             }
             else -> Unit
@@ -373,6 +458,12 @@ class PlayerController(private val matching: MatchingService) {
         const val MAX_ALTERNATIVES = 3
         const val MAX_CRASH_RETRIES = 1
         const val PREFETCH_AHEAD = 2
+        /** Songs left after the current one when autoplay adds more. */
+        const val AUTOPLAY_REMAINING = 1
+        const val AUTOPLAY_BATCH = 25
         const val TAG = "MuteifyPlayer"
+
+        /** Same song for autoplay, whatever its source: title and artist, case ignored. */
+        fun songKey(item: QueueItem): String = "${item.title.trim().lowercase()}|${item.artist.trim().lowercase()}"
     }
 }

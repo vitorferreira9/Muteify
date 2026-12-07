@@ -48,6 +48,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val preferences: UserPreferencesRepository) : ViewModel() {
+    fun setAutoplay(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAutoplay(enabled) }
+    }
+
     fun setAutoUpdate(enabled: Boolean) {
         viewModelScope.launch { preferences.setAutoUpdate(enabled) }
     }
@@ -103,6 +107,12 @@ fun SettingsScreen() {
                     onSelect = { viewModel.setPlaybackProvider(provider) },
                 )
             }
+            SwitchRow(
+                title = "Reprodução automática",
+                subtitle = "Quando a fila acaba, continua com músicas parecidas, como uma rádio.",
+                checked = loaded.autoplay,
+                onCheckedChange = viewModel::setAutoplay,
+            )
         }
         UpdatesCard(autoUpdate = loaded.autoUpdate, onAutoUpdate = viewModel::setAutoUpdate)
         SettingsCard("Privacidade") {
@@ -125,27 +135,12 @@ private fun UpdatesCard(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
     if (!updater.enabled) return
     val state by updater.state.collectAsStateWithLifecycle()
     SettingsCard("Atualizações") {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .toggleable(value = autoUpdate, role = Role.Switch, onValueChange = onAutoUpdate),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Atualizar automaticamente", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Baixa novas versões do GitHub e instala quando nada está tocando.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MuteifyColors.TextSecondary,
-                )
-            }
-            Spacer(Modifier.width(Spacing.md))
-            Switch(
-                checked = autoUpdate,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedTrackColor = MuteifyColors.Lime, checkedThumbColor = MuteifyColors.Background),
-            )
-        }
+        SwitchRow(
+            title = "Atualizar automaticamente",
+            subtitle = "Baixa novas versões do GitHub e instala quando nada está tocando.",
+            checked = autoUpdate,
+            onCheckedChange = onAutoUpdate,
+        )
         Text(updateStatus(state), style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
         when (val s = state) {
             is UpdateState.Ready -> PrimaryButton(
@@ -155,6 +150,27 @@ private fun UpdatesCard(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
             UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> Unit
             else -> PrimaryButton("Verificar atualizações", onClick = updater::checkNow)
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
+        }
+        Spacer(Modifier.width(Spacing.md))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = MuteifyColors.Lime, checkedThumbColor = MuteifyColors.Background),
+        )
     }
 }
 

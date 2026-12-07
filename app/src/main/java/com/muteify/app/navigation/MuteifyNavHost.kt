@@ -158,7 +158,8 @@ private fun favoriteState(trackId: Long): Pair<Boolean, () -> Unit> {
     val library = appContainer().library
     val favorite by remember(trackId) { library.observeIsFavorite(trackId) }.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
-    return favorite to { scope.launch { library.setFavorite(trackId, !favorite) } }
+    // A suggestion is saved once it starts; until then there is nothing to favorite.
+    return favorite to { if (trackId > 0) scope.launch { library.setFavorite(trackId, !favorite) } }
 }
 
 @Composable

@@ -16,6 +16,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.muteify.app.core.database.MuteifyDatabase
 import com.muteify.app.core.network.createHttpClient
 import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.data.youtube.YouTubeRadio
 import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.importer.LinkImporter
 import com.muteify.app.data.importer.spotify.SpotifyImporter
@@ -62,7 +63,10 @@ class AppContainer(application: Application) {
     }
     val lyrics: LyricsRepository by lazy { LyricsRepository(http, application.cacheDir) }
     val player: PlayerController by lazy {
-        PlayerController(matching).apply { onActive = { PlaybackService.start(application) } }
+        PlayerController(matching).apply {
+            onActive = { PlaybackService.start(application) }
+            autoplay = YouTubeRadio(youTubeMusic, library, preferences)
+        }
     }
     val updater: AppUpdater by lazy {
         AppUpdater(application, http, preferences, applicationScope, isPlaying = { player.state.value.isPlaying })

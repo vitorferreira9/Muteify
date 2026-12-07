@@ -102,6 +102,39 @@ class YtMusicParserTest {
     }
 
     @Test
+    fun radioQueue() {
+        fun panel(id: String, title: String, byline: String, type: String) = """
+            {"playlistPanelVideoRenderer":{"videoId":"$id","title":{"runs":[{"text":"$title"}]},
+              "longBylineText":{"runs":[$byline]},"lengthText":{"runs":[{"text":"4:57"}]},
+              "thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/a=w60-h60"},{"url":"https://lh3.googleusercontent.com/a=w120-h120"}]},
+              "navigationEndpoint":{"watchEndpoint":{"videoId":"$id","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"$type"}}}}}}
+        """
+        val linked = listOf(
+            run("Djavan", "MUSIC_PAGE_TYPE_ARTIST"), run(" • "), run("Djavan", "MUSIC_PAGE_TYPE_ALBUM"), run(" • "), run("1989"),
+        ).joinToString(",")
+        val response = Json.parseToJsonElement(
+            """{"tabs":[{"musicQueueRenderer":{"content":{"playlistPanelRenderer":{"contents":[
+                ${panel("UpvruBhcH38", "Oceano", linked, "MUSIC_VIDEO_TYPE_ATV")},
+                ${panel("UpvruBhcH38", "Oceano", linked, "MUSIC_VIDEO_TYPE_ATV")},
+                ${panel("abc", "Clipe", run("Canal") + "," + run(" • ") + "," + run("2M visualizações"), "MUSIC_VIDEO_TYPE_OMV")}
+            ]}}}}]}""",
+        )
+        val items = YtMusicParser.panelItems(response)
+        assertEquals(2, items.size)
+        val song = items.first()
+        assertEquals("Oceano", song.title)
+        assertEquals(listOf("Djavan"), song.artists)
+        assertEquals("Djavan", song.album)
+        assertEquals(297_000L, song.durationMs)
+        assertEquals("https://lh3.googleusercontent.com/a=w544-h544", song.thumbnailUrl)
+        assertTrue(song.isSong)
+        val video = items[1]
+        assertEquals(listOf("Canal"), video.artists)
+        assertNull(video.album)
+        assertFalse(video.isSong)
+    }
+
+    @Test
     fun clockDurations() {
         assertEquals(213_000L, YtMusicParser.parseClock("3:33"))
         assertEquals(3_723_000L, YtMusicParser.parseClock("1:02:03"))

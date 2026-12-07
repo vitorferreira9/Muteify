@@ -76,6 +76,10 @@ stay in a local database on the device.
   car) and move it to another connected device through Android's output switcher. With the
   "Nearby devices" permission, paired Bluetooth devices are listed by name.
 - Queue: see what plays next, tap a song to jump to it, drag to reorder, or remove it.
+- Autoplay: when the queue is about to end, songs like the one playing are added, as
+  YouTube Music's radio would play them, so the music never stops. Play one song from
+  search and a whole radio follows. Suggested songs are marked in the queue and join the
+  library only when they play. Turn it off in Settings.
 - Synced lyrics below the player: scroll down in Now Playing and the line being sung is
   highlighted; tap a line to jump there. Lyrics come from [LRCLIB](https://lrclib.net).
 - If a video cannot be embedded, the next best match is tried automatically.

@@ -3,10 +3,7 @@ package com.muteify.app.data.importer.youtube
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.ImportLink
 import com.muteify.app.data.importer.ImportedPlaylist
-import com.muteify.app.data.importer.array
 import com.muteify.app.data.importer.deepFindAll
-import com.muteify.app.data.importer.path
-import com.muteify.app.data.importer.string
 import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.data.youtube.YtMusicItem
 import com.muteify.app.data.youtube.YtMusicParser
@@ -73,20 +70,8 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
     }
 
     private suspend fun importVideo(videoId: String, provider: MusicProvider): ImportedPlaylist {
-        val panel = client.next(videoId).deepFindAll("playlistPanelVideoRenderer")
-            .firstOrNull { it.string("videoId") == videoId }
+        val item = YtMusicParser.panelItems(client.next(videoId)).firstOrNull { it.videoId == videoId }
             ?: throw ImportException("Vídeo não encontrado ou privado.")
-        val byline = panel.array("longBylineText", "runs").mapNotNull { it.string("text") }
-        val item = YtMusicItem(
-            videoId = videoId,
-            title = panel.array("title", "runs").joinToString("") { it.string("text").orEmpty() },
-            artists = listOfNotNull(byline.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }),
-            album = null,
-            durationMs = panel.array("lengthText", "runs").firstOrNull()?.string("text")?.let(YtMusicParser::parseClock),
-            thumbnailUrl = YtMusicParser.bestThumbnail(panel.path("thumbnail")),
-            isSong = panel.path("navigationEndpoint")?.deepFindAll("musicVideoType")?.firstOrNull()
-                ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } == "MUSIC_VIDEO_TYPE_ATV",
-        )
         val track = toTrack(item, provider, album = null)
         return ImportedPlaylist(
             title = track.title,

@@ -165,6 +165,17 @@ on screen until the database sends it back.
 - Each `QueueItem` has a `uid`, so the same track twice is two entries. `QueueSheet`
   lists what comes next; `moveInQueue` and `removeFromQueue` edit it, and with shuffle
   off the original order follows the edits.
+- Autoplay (`core/playback/AutoplaySource.kt`, `data/youtube/YouTubeRadio.kt`): once the
+  current song resolves and at most one song is left after it (repeat off), the
+  controller asks the `AutoplaySource` for songs like the current video:
+  `YouTubeMusicClient.radio` posts `next` with the playlist `RDAMVM<videoId>` (YouTube
+  Music's automix) and `YtMusicParser.panelItems` reads its `playlistPanelVideoRenderer`s.
+  Up to 25 songs not already in the queue (same video, or same title and artist) are
+  appended as `QueueItem`s with `suggested = true`, `videoId` set and `trackId = 0`. A
+  suggestion is saved to the library (`trackIdFor`) only when its turn comes, so Recent,
+  Artists and Albums only gain songs that actually played. Each seed video is asked once;
+  if the last song ends while the request is still running, playback continues when it
+  returns. The "Autoplay" setting (`UserPreferences.autoplay`, on by default) turns it off.
 - Devices (`core/playback/AudioOutputs.kt`, `feature/player/DevicesSheet.kt`):
   `AudioManager.getDevices` and an `AudioDeviceCallback` give the connected media outputs
   (Bluetooth, BLE, wired, USB, HDMI, else the phone); the active one is shown next to the

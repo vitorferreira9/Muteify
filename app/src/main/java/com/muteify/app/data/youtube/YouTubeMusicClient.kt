@@ -24,6 +24,19 @@ class YouTubeMusicClient(private val http: OkHttpClient) {
 
     suspend fun next(videoId: String): JsonElement = post("next") { put("videoId", videoId) }
 
+    /**
+     * Songs like [videoId]'s, as YouTube Music's radio ("automix") plays after it. The first
+     * entry is the song itself.
+     */
+    suspend fun radio(videoId: String): List<YtMusicItem> =
+        YtMusicParser.panelItems(
+            post("next") {
+                put("videoId", videoId)
+                put("playlistId", "RDAMVM$videoId")
+                put("isAudioOnly", true)
+            },
+        )
+
     /** Search limited to songs (official audio) or to videos. */
     suspend fun search(query: String, filter: SearchFilter): List<YtMusicItem> =
         YtMusicParser.items(

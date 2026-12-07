@@ -61,6 +61,30 @@ object YtMusicParser {
         )
     }
 
+    /** Songs of a watch queue (`next`): the radio after a song, or the one song of a video link. */
+    fun panelItems(response: JsonElement): List<YtMusicItem> =
+        response.deepFindAll("playlistPanelVideoRenderer").mapNotNull(::panelItem).distinctBy { it.videoId }
+
+    /** One `playlistPanelVideoRenderer`; the byline reads "Artist • Album • Year". */
+    fun panelItem(node: JsonElement): YtMusicItem? {
+        val videoId = node.string("videoId") ?: return null
+        val title = node.array("title", "runs").joinToString("") { it.string("text").orEmpty() }.trim()
+        if (title.isEmpty()) return null
+        val byline = node.array("longBylineText", "runs")
+        val artists = byline.filter { pageType(it) in ARTIST_PAGES }.mapNotNull { it.string("text") }
+            .ifEmpty { unlinkedArtists(byline) }
+        return YtMusicItem(
+            videoId = videoId,
+            title = title,
+            artists = artists,
+            album = byline.firstOrNull { pageType(it) == "MUSIC_PAGE_TYPE_ALBUM" }?.string("text"),
+            durationMs = node.array("lengthText", "runs").firstOrNull()?.string("text")?.trim()
+                ?.takeIf { durationText.matches(it) }?.let(::parseClock),
+            thumbnailUrl = bestThumbnail(node.path("thumbnail")),
+            isSong = node.path("navigationEndpoint")?.deepString("musicVideoType") == "MUSIC_VIDEO_TYPE_ATV",
+        )
+    }
+
     fun header(response: JsonElement): YtMusicPlaylistHeader? {
         val h = response.deepFindAll("musicResponsiveHeaderRenderer").firstOrNull()
             ?: response.deepFindAll("musicDetailHeaderRenderer").firstOrNull()

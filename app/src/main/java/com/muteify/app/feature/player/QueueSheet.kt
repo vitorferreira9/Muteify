@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.appContainer
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
@@ -40,13 +43,14 @@ import com.muteify.app.feature.common.rememberReorderState
 
 /**
  * The play queue: the song playing now, then what comes next. Tap a song to jump to it, hold
- * and drag to reorder, or remove it with the X.
+ * and drag to reorder, or remove it with the X. Songs added by autoplay are marked.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(state: PlaybackState, controller: PlayerController, onDismiss: () -> Unit) {
     val current = state.current ?: return
     val upcoming = state.queue.drop(state.index + 1)
+    val autoplayOn = appContainer().preferences.preferences.collectAsStateWithLifecycle(null).value?.autoplay == true
     val listState = rememberLazyListState()
     val reorder = rememberReorderState(listState, upcoming, keyOf = { it.uid }) { from, to ->
         controller.moveInQueue(state.index + 1 + from, state.index + 1 + to)
@@ -65,8 +69,10 @@ fun QueueSheet(state: PlaybackState, controller: PlayerController, onDismiss: ()
             item(key = "next-title") {
                 SectionTitle(
                     when {
+                        upcoming.isNotEmpty() && upcoming.all { it.suggested } -> "A seguir: reprodução automática"
                         upcoming.isNotEmpty() -> "A seguir"
                         state.repeat == RepeatMode.ALL -> "A seguir: a fila recomeça"
+                        autoplayOn -> "A seguir: músicas parecidas"
                         else -> "Nada a seguir"
                     },
                 )
@@ -126,13 +132,23 @@ private fun QueueRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                item.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = MuteifyColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.suggested) {
+                    Icon(
+                        Icons.Filled.AutoAwesome,
+                        contentDescription = "Recomendada",
+                        tint = MuteifyColors.Lime,
+                        modifier = Modifier.padding(end = 4.dp).size(14.dp),
+                    )
+                }
+                Text(
+                    item.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MuteifyColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (onRemove != null) {
             IconButton(onClick = onRemove) {
