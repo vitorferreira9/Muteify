@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/vitorferreira9/Muteify/compare/v0.6.1...v0.7.0) (2026-12-07)
+
+
+### Features
+
+* mark the playlist that is playing and reopen the player for the current song ([170d162](https://github.com/vitorferreira9/Muteify/commit/170d162b705af477559107d2ebc7089727cb2180))
+
+
+### Bug Fixes
+
+* network requests no longer hang until the app is reopened ([f93d436](https://github.com/vitorferreira9/Muteify/commit/f93d436a94dd978915898e4d41759f490099c8d4))
+* update notice shows whenever a new version is ready ([f20febf](https://github.com/vitorferreira9/Muteify/commit/f20febf7560448ed2488199d6aeeeb1b1202813f))
+
 ## [0.6.1](https://github.com/vitorferreira9/Muteify/compare/v0.6.0...v0.6.1) (2026-12-07)
 
 
