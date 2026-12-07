@@ -22,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -30,17 +32,37 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.muteify.app.core.design.MuteifyColors
 
-/** Standard bottom navigation: full width, icon over label, active item in lime. */
+/** Height of the tabs, without the system navigation bar under them. */
+val BottomBarHeight = 64.dp
+
+/** How far above the tabs the fade starts, so content melts into the bar. */
+private val BarFade = 40.dp
+
+/**
+ * Bottom navigation drawn over the content, as Spotify does: nearly opaque at the bottom and
+ * fading to transparent at the top, with no divider. The open tab is white with a filled icon.
+ */
 @Composable
 fun MuteifyBottomBar(
     current: TopLevelDestination?,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().background(MuteifyColors.Background)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MuteifyColors.Outline.copy(alpha = 0.6f)))
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.3f to MuteifyColors.Background.copy(alpha = 0.85f),
+                    0.55f to MuteifyColors.Background.copy(alpha = 0.97f),
+                    1f to MuteifyColors.Background,
+                ),
+            )
+            .padding(top = BarFade),
+    ) {
         Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().height(BottomBarHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TopLevelDestination.entries.forEach { destination ->
@@ -52,12 +74,12 @@ fun MuteifyBottomBar(
 
 @Composable
 private fun RowScope.BarItem(destination: TopLevelDestination, selected: Boolean, onClick: () -> Unit) {
-    val tint by animateColorAsState(if (selected) MuteifyColors.Lime else MuteifyColors.TextSecondary, label = "bar-tint")
+    val tint by animateColorAsState(if (selected) Color.White else MuteifyColors.TextSecondary, label = "bar-tint")
     Column(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
@@ -66,12 +88,17 @@ private fun RowScope.BarItem(destination: TopLevelDestination, selected: Boolean
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(destination.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(
+            if (selected) destination.selectedIcon else destination.icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(26.dp),
+        )
         Text(
             destination.label,
             style = MaterialTheme.typography.labelSmall,
             color = tint,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             modifier = Modifier.padding(top = 4.dp),
         )

@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.BuildConfig
+import com.muteify.app.navigation.BottomBarClearance
 import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
 import com.muteify.app.data.update.UpdateState
@@ -81,7 +82,7 @@ fun SettingsScreen() {
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .padding(horizontal = Spacing.screen)
-            .padding(bottom = 120.dp),
+            .padding(BottomBarClearance),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         ScreenTitle("Ajustes")

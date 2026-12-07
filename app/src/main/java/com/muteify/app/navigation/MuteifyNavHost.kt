@@ -2,7 +2,10 @@ package com.muteify.app.navigation
 
 import com.muteify.app.feature.player.PlayerBar
 import com.muteify.app.feature.player.HiddenPlayerHost
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.PlaybackState
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -45,14 +47,36 @@ import com.muteify.app.feature.playlists.PlaylistDetailScreen
 import com.muteify.app.feature.search.SearchScreen
 import com.muteify.app.feature.settings.SettingsScreen
 
-/** Room left at the bottom of every screen so content can scroll clear of the bar. */
-val BottomBarClearance = PaddingValues(bottom = 84.dp)
+/**
+ * Room left at the bottom of every screen so content can scroll clear of the bar, which is
+ * drawn over it, and of the mini player.
+ */
+val BottomBarClearance: PaddingValues
+    @Composable get() = PaddingValues(
+        bottom = BottomBarHeight + MiniPlayerSpace +
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+    )
+
+/** Mini player height plus the gap around it. */
+private val MiniPlayerSpace = 84.dp
 
 @Composable
 fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     val backStack by navController.currentBackStackEntryAsState()
-    val current = TopLevelDestination.entries.firstOrNull { destination ->
-        backStack?.destination?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
+    // The tab a screen was opened from: a playlist opened from Home keeps Home selected.
+    val current = remember(backStack) {
+        navController.currentBackStack.value.asReversed().firstNotNullOfOrNull { entry ->
+            TopLevelDestination.entries.firstOrNull { entry.destination.hasRoute(it.route::class) }
+        }
+    }
+    val onSelectTab = { destination: TopLevelDestination ->
+        // Tapping the open tab again goes back to its first page, as Spotify does.
+        if (destination == current) {
+            navController.popBackStack(destination.route::class, inclusive = false)
+        } else {
+            navController.navigateTopLevel(destination)
+        }
+        Unit
     }
 
     val controller = appContainer().player
@@ -68,8 +92,8 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     Box(Modifier.fillMaxSize().ambientGlow()) {
         // Off screen, first so nothing in the UI ever sits under it; it only supplies audio.
         HiddenPlayerHost(video)
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
                 // Phone-width column on tablets and desktop-mode windows keeps lines readable.
                 NavHost(
                     navController = navController,
@@ -132,11 +156,12 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                         onExpand = { expanded = true },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                            .navigationBarsPadding()
+                            .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 6.dp),
                     )
                 }
             }
-            MuteifyBottomBar(current = current, onSelect = { navController.navigateTopLevel(it) })
+            MuteifyBottomBar(current = current, onSelect = onSelectTab, modifier = Modifier.align(Alignment.BottomCenter))
         }
         if (active && expanded) {
             NowPlayingPage(playback, controller, onCollapse = { expanded = false })
