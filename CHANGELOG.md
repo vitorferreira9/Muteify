@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/vitorferreira9/Muteify/compare/v0.9.0...v0.9.1) (2026-12-07)
+
+
+### Performance Improvements
+
+* stream the hidden video at 144p, keeping the best audio ([385a333](https://github.com/vitorferreira9/Muteify/commit/385a33374d397398ea4330c6c15720d09aac01f4))
+
 ## [0.9.0](https://github.com/vitorferreira9/Muteify/compare/v0.8.0...v0.9.0) (2026-12-07)
 
 
