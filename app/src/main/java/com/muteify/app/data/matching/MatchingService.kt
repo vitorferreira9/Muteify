@@ -38,6 +38,11 @@ class MatchingService(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val running = mutableMapOf<Long, Job>()
+    /**
+     * Shared by every playlist being matched, so syncing several playlists never sends more
+     * than [CONCURRENCY] searches at once. The song about to play does not wait for it.
+     */
+    private val background = Semaphore(CONCURRENCY)
     private val _active = MutableStateFlow<Set<Long>>(emptySet())
     /** Playlists being matched right now. */
     val active: StateFlow<Set<Long>> = _active.asStateFlow()
@@ -59,9 +64,16 @@ class MatchingService(
                 try {
                     if (retryMisses) sources.forgetMisses(playlistId, PROVIDER)
                     val tracks = sources.unresolvedTracks(playlistId, PROVIDER)
-                    val permits = Semaphore(CONCURRENCY)
                     coroutineScope {
-                        tracks.map { track -> async { permits.withPermit { resolve(track) } } }.awaitAll()
+                        tracks.map { track ->
+                            async {
+                                background.withPermit {
+                                    // A failed search stays unresolved for a later run, without
+                                    // cancelling the other tracks of the batch.
+                                    runCatchingNonCancel { resolve(track) }
+                                }
+                            }
+                        }.awaitAll()
                     }
                 } finally {
                     _active.update { it - playlistId }
@@ -73,6 +85,8 @@ class MatchingService(
     /**
      * Video to play for a track: the stored match, or a search right now. [exclude] lists
      * videos that refused to play in the embedded player, so the next best one is found.
+     * Null means YouTube Music has no match; a network or service error is thrown instead,
+     * so the caller does not take a hiccup for a missing song.
      */
     suspend fun videoFor(trackId: Long, exclude: Set<String> = emptySet()): String? {
         val cached = sources.find(trackId, PROVIDER)
@@ -101,10 +115,9 @@ class MatchingService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Network, service or format error: leave unresolved so a later run retries,
-            // without cancelling the other tracks of the batch.
+            // Network, service or format error: nothing is stored, so a later run retries.
             Log.w(TAG, "search failed for '${track.artistName} - ${track.title}'", e)
-            return
+            throw e
         }
         Log.d(TAG, "'${track.artistName} - ${track.title}' -> ${result?.item?.let { "${it.videoId} ${it.artists} - ${it.title}" }} (${result?.score})")
         if (result == null) {
@@ -137,11 +150,21 @@ class MatchingService(
         expiresAt = null,
     )
 
+    private suspend fun runCatchingNonCancel(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Already logged by resolve().
+        }
+    }
+
     companion object {
         const val PROVIDER = "youtube"
         const val STATUS_MATCHED = "matched"
         const val STATUS_NOT_FOUND = "not_found"
-        private const val CONCURRENCY = 4
+        private const val CONCURRENCY = 3
         private const val TAG = "MuteifyMatch"
     }
 }

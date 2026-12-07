@@ -8,8 +8,12 @@ class LinkImporter(
     private val spotify: SpotifyImporter,
     private val youtube: YouTubeImporter,
 ) {
-    suspend fun import(link: ImportLink): ImportedPlaylist = when (link) {
-        is ImportLink.Spotify -> spotify.import(link)
+    /**
+     * [knownCovers] lists Spotify track ids that already have a cover in the library; a
+     * resync passes them so it does not ask Spotify for a hundred covers it has.
+     */
+    suspend fun import(link: ImportLink, knownCovers: Set<String> = emptySet()): ImportedPlaylist = when (link) {
+        is ImportLink.Spotify -> spotify.import(link, knownCovers)
         is ImportLink.YouTube -> youtube.import(link)
     }
 }

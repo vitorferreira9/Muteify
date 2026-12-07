@@ -11,12 +11,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * A track waiting to play; the YouTube video is looked up only when its turn comes. [uid]
@@ -87,6 +89,15 @@ class PlayerController(private val matching: MatchingService) {
     private var videoId: String? = null
     private var resolveJob: Job? = null
     private var prefetchJob: Job? = null
+    private var startWatchJob: Job? = null
+    /** Queue entry for which the stuck player was already rebuilt once. */
+    private var rebuiltFor: Long? = null
+
+    /**
+     * Set by the player view's owner: throw the current player away and build a new one. Used
+     * when a video never starts, see [watchStart].
+     */
+    var onPlayerStuck: () -> Unit = {}
     private var loadStartedAt = 0L
 
     /**
@@ -300,6 +311,7 @@ class PlayerController(private val matching: MatchingService) {
         sleepJob?.cancel()
         resolveJob?.cancel()
         prefetchJob?.cancel()
+        startWatchJob?.cancel()
         extendJob?.cancel()
         extendedFrom = null
         player?.pause()
@@ -311,13 +323,28 @@ class PlayerController(private val matching: MatchingService) {
     private fun load(autoplay: Boolean) {
         val queued = _state.value.current ?: return
         resolveJob?.cancel()
+        startWatchJob?.cancel()
         videoId = null
         currentStarted = false
         loadStartedAt = SystemClock.elapsedRealtime()
         _state.update { it.copy(status = PlayerStatus.RESOLVING, positionMs = 0, durationMs = 0) }
         resolveJob = scope.launch {
             val item = if (queued.isSaved) queued else save(queued) ?: return@launch
-            val id = matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
+            val id = try {
+                resolveVideo(item)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The network or YouTube Music failed: not the song's fault, so stay on it
+                // instead of skipping the whole queue one failure at a time.
+                Log.w(TAG, "could not resolve ${item.title}", e)
+                if (_state.value.current?.uid == item.uid) {
+                    _state.update {
+                        it.copy(status = PlayerStatus.PAUSED, message = "Não foi possível carregar \"${item.title}\". Verifique a internet e toque em tocar.")
+                    }
+                }
+                return@launch
+            }
             if (_state.value.current?.uid != item.uid) return@launch
             if (id == null) {
                 skipUnplayable("\"${item.title}\" não foi encontrada no YouTube Music.")
@@ -335,9 +362,65 @@ class PlayerController(private val matching: MatchingService) {
             } else if (autoplay) {
                 p.loadVideo(id, 0f)
                 _state.update { it.copy(status = PlayerStatus.BUFFERING) }
+                watchStart(item.uid)
             } else {
                 p.cueVideo(id, 0f)
                 _state.update { it.copy(status = PlayerStatus.PAUSED) }
+            }
+        }
+    }
+
+    /** [MatchingService.videoFor], tried once more after a short pause, within [RESOLVE_TIMEOUT_MS]. */
+    private suspend fun resolveVideo(item: QueueItem): String? = try {
+        withTimeout(RESOLVE_TIMEOUT_MS) {
+            try {
+                matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                delay(RESOLVE_RETRY_DELAY_MS)
+                matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
+            }
+        }
+    } catch (e: TimeoutCancellationException) {
+        // Not a cancellation of the caller: report it as the failure it is.
+        throw IllegalStateException("resolving ${item.title} timed out", e)
+    }
+
+    /**
+     * Watchdog for a video that was asked to play but never starts: the embedded player can
+     * get stuck (a WebView that lost its page, a request that never came back) and would
+     * show "loading" forever. After [START_TIMEOUT_MS] the video is loaded again; if that
+     * does not help either, the player view is rebuilt, as reopening the app would.
+     */
+    private fun watchStart(uid: Long) {
+        startWatchJob?.cancel()
+        startWatchJob = scope.launch {
+            repeat(2) { attempt ->
+                delay(START_TIMEOUT_MS)
+                val s = _state.value
+                if (currentStarted || s.current?.uid != uid || s.status != PlayerStatus.BUFFERING) return@launch
+                val id = videoId ?: return@launch
+                Log.w(TAG, "video $id did not start, attempt ${attempt + 1}")
+                when {
+                    attempt == 0 && player != null -> player?.loadVideo(id, 0f)
+                    rebuiltFor != uid -> {
+                        rebuiltFor = uid
+                        autoplayPending = true
+                        player = null
+                        onPlayerStuck()
+                        return@launch
+                    }
+                    else -> {
+                        // Already rebuilt for this song: wait for the user instead of looping.
+                        // Without a video id, the play button looks the song up again.
+                        videoId = null
+                        _state.update {
+                            it.copy(status = PlayerStatus.PAUSED, message = "A música não começou a tocar. Verifique a internet e toque em tocar.")
+                        }
+                        return@launch
+                    }
+                }
             }
         }
     }
@@ -417,7 +500,16 @@ class PlayerController(private val matching: MatchingService) {
         }.filter { it.isSaved }.distinctBy { it.trackId }
         prefetchJob?.cancel()
         prefetchJob = scope.launch {
-            upcoming.forEach { matching.videoFor(it.trackId, refused[it.trackId].orEmpty()) }
+            upcoming.forEach {
+                try {
+                    matching.videoFor(it.trackId, refused[it.trackId].orEmpty())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Only a head start; the track is looked up again when its turn comes.
+                    return@launch
+                }
+            }
         }
     }
 
@@ -440,6 +532,7 @@ class PlayerController(private val matching: MatchingService) {
             autoplayPending = false
             youTubePlayer.loadVideo(id, _state.value.positionMs / 1000f)
             _state.update { it.copy(status = PlayerStatus.BUFFERING) }
+            _state.value.current?.let { if (!currentStarted) watchStart(it.uid) }
             return
         }
         // Recreated view after a paused state: continue where the old one stopped, paused.
@@ -555,6 +648,11 @@ class PlayerController(private val matching: MatchingService) {
         const val MAX_ALTERNATIVES = 3
         const val MAX_CRASH_RETRIES = 1
         const val PREFETCH_AHEAD = 2
+        /** Longest wait for a song's video, both tries included. */
+        const val RESOLVE_TIMEOUT_MS = 45_000L
+        const val RESOLVE_RETRY_DELAY_MS = 1_500L
+        /** Time a loaded video has to start before the player is nudged. */
+        const val START_TIMEOUT_MS = 15_000L
         /** Listening this long counts as a play, as on Spotify. */
         const val PLAYED_AFTER_MS = 30_000L
         /** Songs left after the current one when autoplay adds more. */

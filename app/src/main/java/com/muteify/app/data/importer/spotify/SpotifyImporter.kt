@@ -25,7 +25,8 @@ import okhttp3.OkHttpClient
  */
 class SpotifyImporter(private val http: OkHttpClient) {
 
-    suspend fun import(link: ImportLink.Spotify): ImportedPlaylist {
+    /** [knownCovers]: track ids whose cover the library has already, not fetched again. */
+    suspend fun import(link: ImportLink.Spotify, knownCovers: Set<String> = emptySet()): ImportedPlaylist {
         val embedUrl = "https://open.spotify.com/embed/${link.kind.path}/${link.id}"
         val response = http.getText(embedUrl, BROWSER_HEADERS)
         when (response.code) {
@@ -47,7 +48,7 @@ class SpotifyImporter(private val http: OkHttpClient) {
             artworkUrl = entity.imageUrl,
             provider = MusicProvider.SPOTIFY,
             sourceUrl = canonicalUrl,
-            tracks = withCovers(entity.tracks),
+            tracks = withCovers(entity.tracks, knownCovers),
             skipped = entity.skipped,
             // At the cap with an unknown total the list may still be complete; say "possibly".
             truncated = atCap && (total == null || total > entity.tracks.size),
@@ -67,10 +68,10 @@ class SpotifyImporter(private val http: OkHttpClient) {
      * Playlist embeds list tracks without covers. Spotify's public oEmbed endpoint returns
      * each track's album cover; failures leave the generated cover in place.
      */
-    private suspend fun withCovers(tracks: List<ImportedTrack>): List<ImportedTrack> = coroutineScope {
+    private suspend fun withCovers(tracks: List<ImportedTrack>, known: Set<String>): List<ImportedTrack> = coroutineScope {
         val permits = Semaphore(COVER_CONCURRENCY)
         val covers = tracks.map { it.externalId }.distinct().filterNotNull().filter { id ->
-            tracks.any { it.externalId == id && it.artworkUrl == null }
+            id !in known && tracks.any { it.externalId == id && it.artworkUrl == null }
         }.map { id ->
             async { id to permits.withPermit { trackCover(id) } }
         }.awaitAll().toMap()

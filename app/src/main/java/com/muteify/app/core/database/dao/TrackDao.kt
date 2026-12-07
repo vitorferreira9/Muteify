@@ -40,6 +40,10 @@ interface TrackDao {
     suspend fun trackIdBySource(provider: String, externalId: String): Long?
 
     /** Gives a cover to a track that had none; an existing cover is kept. */
+    /** Source ids of [provider]'s tracks that already have a cover. */
+    @Query("SELECT source_external_id FROM tracks WHERE source_provider = :provider AND source_external_id IS NOT NULL AND artwork_uri IS NOT NULL")
+    suspend fun sourceIdsWithArtwork(provider: String): List<String>
+
     @Query("UPDATE tracks SET artwork_uri = :url WHERE id = :id AND artwork_uri IS NULL")
     suspend fun fillArtwork(id: Long, url: String)
 

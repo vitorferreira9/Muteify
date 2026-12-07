@@ -46,8 +46,12 @@ fun rememberYouTubePlayerView(controller: PlayerController): PlayerFrame {
 class PlayerFrame(context: Context, private val controller: PlayerController) : FrameLayout(context) {
     private var holder: PlayerHolder? = null
 
+    /** A video that never starts gets a fresh player, as reopening the app would give it. */
+    private val rebuildWhenStuck: () -> Unit = { post { rebuild() } }
+
     init {
         rebuild()
+        controller.onPlayerStuck = rebuildWhenStuck
     }
 
     private fun rebuild() {
@@ -68,6 +72,8 @@ class PlayerFrame(context: Context, private val controller: PlayerController) : 
     }
 
     fun release() {
+        // A newer frame (activity recreated) may already have taken over the hook.
+        if (controller.onPlayerStuck === rebuildWhenStuck) controller.onPlayerStuck = {}
         holder?.let(::dispose)
         holder = null
         (parent as? ViewGroup)?.removeView(this)

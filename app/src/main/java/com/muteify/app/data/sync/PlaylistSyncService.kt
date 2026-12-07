@@ -8,7 +8,10 @@ import com.muteify.app.data.importer.UnsupportedLinkException
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.repository.LibraryRepository
 import kotlinx.coroutines.CancellationException
+import com.muteify.app.domain.model.MusicProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -56,8 +59,12 @@ class PlaylistSyncService(
         }
         scope.launch {
             val result = try {
-                run(playlistId)
+                withTimeout(SYNC_TIMEOUT_MS) { run(playlistId) }
+            } catch (e: TimeoutCancellationException) {
+                SyncStatus.Failed("A fonte demorou demais para responder. Tente de novo.")
             } catch (e: CancellationException) {
+                // Never leave the spinner on: a later tap must be able to start a new sync.
+                statuses.update { it - playlistId }
                 throw e
             } catch (e: ImportException) {
                 SyncStatus.Failed(e.message ?: GENERIC_ERROR)
@@ -74,7 +81,7 @@ class PlaylistSyncService(
     private suspend fun run(playlistId: Long): SyncStatus {
         // Playlists made in Muteify have no source to read.
         val url = library.playlistSourceUrl(playlistId)?.takeIf { it.isNotBlank() } ?: return SyncStatus.UpToDate
-        val remote = importer.import(ImportLinkParser.parse(url))
+        val remote = importer.import(ImportLinkParser.parse(url), library.sourceIdsWithArtwork(MusicProvider.SPOTIFY))
         // An empty answer is more likely a provider hiccup than a playlist emptied on purpose.
         if (remote.tracks.isEmpty()) return SyncStatus.Failed("A fonte não devolveu nenhuma música; nada foi alterado.")
         val change = library.resyncPlaylist(playlistId, remote.tracks, remote.artworkUrl)
@@ -90,6 +97,8 @@ class PlaylistSyncService(
     private companion object {
         const val TAG = "PlaylistSync"
         const val AUTO_INTERVAL_MS = 15 * 60 * 1000L
+        /** Longest a resync may run before it is given up and reported as failed. */
+        const val SYNC_TIMEOUT_MS = 90_000L
         const val GENERIC_ERROR = "Não foi possível atualizar a playlist agora."
     }
 }

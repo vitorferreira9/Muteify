@@ -188,6 +188,10 @@ class LibraryRepository(
     /** Source URL of a saved playlist, or null when it no longer exists. */
     suspend fun playlistSourceUrl(id: Long): String? = playlists.findById(id)?.sourceUrl
 
+    /** Source ids of [provider]'s tracks that already have a cover, so a resync skips them. */
+    suspend fun sourceIdsWithArtwork(provider: MusicProvider): Set<String> =
+        tracks.sourceIdsWithArtwork(provider.id).toHashSet()
+
     /**
      * Makes a playlist match what its source lists now, in one transaction. Order and
      * duplicates follow the source; tracks that left the playlist stay in the library.
