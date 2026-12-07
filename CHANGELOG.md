@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/vitorferreira9/Muteify/compare/v0.6.0...v0.6.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* playback and playlist sync no longer hang or skip the queue ([31c4173](https://github.com/vitorferreira9/Muteify/commit/31c41731170439ff14059ad957c0a90114ede26d))
+
 ## [0.6.0](https://github.com/vitorferreira9/Muteify/compare/v0.5.0...v0.6.0) (2026-12-07)
 
 
