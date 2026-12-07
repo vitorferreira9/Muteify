@@ -20,7 +20,11 @@
   <img src="docs/screenshots/home.png" alt="Home with Spotify charts and your library" width="200" />
   <img src="docs/screenshots/playlist.png" alt="Playlist with a 2×2 mosaic cover" width="200" />
   <img src="docs/screenshots/search.png" alt="YouTube Music search" width="200" />
+</p>
+<p align="center">
   <img src="docs/screenshots/now-playing.png" alt="Now Playing" width="200" />
+  <img src="docs/screenshots/lyrics.png" alt="Synced lyrics below Now Playing" width="200" />
+  <img src="docs/screenshots/queue.png" alt="Play queue: reorder and remove" width="200" />
 </p>
 
 ## About

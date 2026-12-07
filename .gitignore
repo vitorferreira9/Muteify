@@ -5,7 +5,7 @@ local.properties
 .idea/
 *.iml
 .kotlin/
-screenshots/
+/screenshots/
 .DS_Store
 captures/
 *.apk
