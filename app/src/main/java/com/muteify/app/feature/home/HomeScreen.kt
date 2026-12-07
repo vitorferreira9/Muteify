@@ -48,7 +48,6 @@ import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.SectionHeader
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
-import com.muteify.app.core.design.initialsOf
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.navigation.BottomBarClearance
@@ -161,30 +160,21 @@ fun HomeScreen(
 
 @Composable
 private fun Header(name: String, onOpenSearch: () -> Unit, onOpenFavorites: () -> Unit) {
-    Column(Modifier.statusBarsPadding().padding(horizontal = Spacing.screen, vertical = Spacing.sm)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(52.dp).clip(CircleShape).background(MuteifyColors.BrandGradient),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    initialsOf(name.ifBlank { "Muteify" }).take(1),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MuteifyColors.Background,
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            CircleIconButton(Icons.Outlined.Search, "Buscar", onOpenSearch)
-            Spacer(Modifier.width(Spacing.sm))
-            CircleIconButton(Icons.Outlined.FavoriteBorder, "Favoritos", onOpenFavorites)
-        }
-        Spacer(Modifier.size(Spacing.lg))
+    Row(
+        Modifier.statusBarsPadding().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             if (name.isBlank()) "Olá!" else "Olá, $name",
             style = MaterialTheme.typography.headlineLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.width(Spacing.md))
+        CircleIconButton(Icons.Outlined.Search, "Buscar", onOpenSearch)
+        Spacer(Modifier.width(Spacing.sm))
+        CircleIconButton(Icons.Outlined.FavoriteBorder, "Favoritos", onOpenFavorites)
     }
 }
 
