@@ -38,30 +38,30 @@ class UserPreferencesRepository(context: Context) {
     }
 
     /** Searches that led to a song, latest first. */
-    val recentSearches: Flow<List<String>> = store.data.map { prefs ->
-        prefs[RECENT_SEARCHES].orEmpty().split('\n').filter { it.isNotBlank() }
-    }
+    val recentSearches: Flow<List<String>> = store.data.map { it.recentSearches() }
 
     /** Puts [query] first in the recent searches, once, keeping [MAX_RECENT_SEARCHES]. */
     suspend fun addRecentSearch(query: String) {
         val q = query.trim().takeIf { it.isNotEmpty() } ?: return
         store.edit { prefs ->
-            val current = prefs[RECENT_SEARCHES].orEmpty().split('\n').filter { it.isNotBlank() }
-            prefs[RECENT_SEARCHES] = (listOf(q) + current.filterNot { it.equals(q, ignoreCase = true) })
-                .take(MAX_RECENT_SEARCHES).joinToString("\n")
+            val others = prefs.recentSearches().filterNot { it.equals(q, ignoreCase = true) }
+            prefs[RECENT_SEARCHES] = (listOf(q) + others).take(MAX_RECENT_SEARCHES).joinToString("\n")
         }
     }
 
     suspend fun removeRecentSearch(query: String) {
         store.edit { prefs ->
-            prefs[RECENT_SEARCHES] = prefs[RECENT_SEARCHES].orEmpty().split('\n')
-                .filter { it.isNotBlank() && it != query }.joinToString("\n")
+            prefs[RECENT_SEARCHES] = prefs.recentSearches().filterNot { it == query }.joinToString("\n")
         }
     }
 
     suspend fun clearRecentSearches() {
         store.edit { it.remove(RECENT_SEARCHES) }
     }
+
+    /** Stored one per line. */
+    private fun Preferences.recentSearches(): List<String> =
+        this[RECENT_SEARCHES].orEmpty().split('\n').filter { it.isNotBlank() }
 
     /** When the app last asked GitHub for a new version, in epoch milliseconds. */
     val lastUpdateCheck: Flow<Long> = store.data.map { it[LAST_UPDATE_CHECK] ?: 0L }

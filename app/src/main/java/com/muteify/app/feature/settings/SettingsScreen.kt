@@ -66,7 +66,8 @@ import com.muteify.app.data.local.UserPreferences
 import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.update.UpdateState
-import com.muteify.app.domain.model.PlaybackProvider
+import com.muteify.app.core.common.countOf
+import com.muteify.app.core.common.metaLine
 import com.muteify.app.feature.common.NameDialog
 import com.muteify.app.navigation.BottomBarClearance
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,9 +79,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(private val preferences: UserPreferencesRepository, library: LibraryRepository) : ViewModel() {
     /** "6 playlists · 12 favoritas", under the name on the profile card. */
     val stats: StateFlow<String> = combine(library.observePlaylists(), library.observeFavorites()) { playlists, favorites ->
-        val p = if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"
-        val f = if (favorites.size == 1) "1 favorita" else "${favorites.size} favoritas"
-        "$p · $f"
+        metaLine(countOf(playlists.size, "playlist", "playlists"), countOf(favorites.size, "favorita", "favoritas"))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     fun setAutoplay(enabled: Boolean) {
@@ -89,10 +88,6 @@ class SettingsViewModel(private val preferences: UserPreferencesRepository, libr
 
     fun setAutoUpdate(enabled: Boolean) {
         viewModelScope.launch { preferences.setAutoUpdate(enabled) }
-    }
-
-    fun setPlaybackProvider(provider: PlaybackProvider) {
-        viewModelScope.launch { preferences.setPlaybackProvider(provider) }
     }
 
     val state: StateFlow<UserPreferences?> =
@@ -139,14 +134,12 @@ fun SettingsScreen() {
 
         SectionLabel("Reprodução")
         SettingsGroup {
-            PlaybackProvider.entries.forEach { provider ->
-                SettingRow(
-                    icon = Icons.Outlined.MusicNote,
-                    title = "Fonte do áudio",
-                    subtitle = provider.description,
-                    trailing = { ValueText(provider.label) },
-                )
-            }
+            SettingRow(
+                icon = Icons.Outlined.MusicNote,
+                title = "Fonte do áudio",
+                subtitle = loaded.playbackProvider.description,
+                trailing = { ValueText(loaded.playbackProvider.label) },
+            )
             GroupDivider()
             SettingRow(
                 icon = Icons.Outlined.Radio,

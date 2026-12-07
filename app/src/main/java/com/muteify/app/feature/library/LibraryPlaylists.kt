@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.muteify.app.core.common.countOf
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.domain.model.PlaylistFolder
@@ -48,12 +49,17 @@ import com.muteify.app.feature.common.PickRow
 sealed interface LibraryEntry {
     val pinned: Boolean
 
+    /** Stable list key, unique across folders and playlists. */
+    val key: String
+
     data class Folder(val folder: PlaylistFolder) : LibraryEntry {
         override val pinned get() = folder.pinned
+        override val key get() = "folder-${folder.id}"
     }
 
     data class Playlist(val playlist: PlaylistSummary) : LibraryEntry {
         override val pinned get() = playlist.pinned
+        override val key get() = "playlist-${playlist.id}"
     }
 }
 
@@ -83,18 +89,21 @@ fun FolderArtwork() {
     }
 }
 
+/** An icon button that opens a dropdown; [content] gets a callback that closes it. */
 @Composable
-private fun MoreButton(description: String, content: @Composable (close: () -> Unit) -> Unit) {
+private fun MenuButton(button: @Composable () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, description, tint = MuteifyColors.TextSecondary)
-        }
+        IconButton(onClick = { open = true }) { button() }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MuteifyColors.SurfaceHigh) {
             content { open = false }
         }
     }
 }
+
+@Composable
+private fun MoreButton(description: String, content: @Composable (close: () -> Unit) -> Unit) =
+    MenuButton({ Icon(Icons.Filled.MoreVert, description, tint = MuteifyColors.TextSecondary) }, content)
 
 @Composable
 private fun PinItem(pinned: Boolean, onToggle: () -> Unit) {
@@ -108,23 +117,17 @@ private fun PinItem(pinned: Boolean, onToggle: () -> Unit) {
 /** The "+" of the library title: a new playlist or a new folder. */
 @Composable
 fun CreateMenu(onPlaylist: () -> Unit, onFolder: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Outlined.Add, "Criar", tint = MuteifyColors.TextPrimary, modifier = Modifier.size(30.dp))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MuteifyColors.SurfaceHigh) {
-            DropdownMenuItem(
-                text = { Text("Playlist") },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null) },
-                onClick = { open = false; onPlaylist() },
-            )
-            DropdownMenuItem(
-                text = { Text("Pasta") },
-                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
-                onClick = { open = false; onFolder() },
-            )
-        }
+    MenuButton({ Icon(Icons.Outlined.Add, "Criar", tint = MuteifyColors.TextPrimary, modifier = Modifier.size(30.dp)) }) { close ->
+        DropdownMenuItem(
+            text = { Text("Playlist") },
+            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null) },
+            onClick = { close(); onPlaylist() },
+        )
+        DropdownMenuItem(
+            text = { Text("Pasta") },
+            leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+            onClick = { close(); onFolder() },
+        )
     }
 }
 
@@ -225,4 +228,4 @@ fun ConfirmDeleteFolderDialog(folder: PlaylistFolder, onDismiss: () -> Unit, onC
     )
 }
 
-fun folderCount(count: Int) = if (count == 1) "1 playlist" else "$count playlists"
+fun folderCount(count: Int) = countOf(count, "playlist", "playlists")

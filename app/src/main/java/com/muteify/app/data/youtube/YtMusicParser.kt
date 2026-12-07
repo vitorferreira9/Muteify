@@ -17,7 +17,10 @@ data class YtMusicItem(
     val thumbnailUrl: String?,
     /** Official audio track ("Art Track"), the cleanest source for a song. */
     val isSong: Boolean,
-)
+) {
+    /** "Artist A, Artist B". */
+    val artistLine: String get() = artists.joinToString(", ")
+}
 
 /** Header of a playlist or album page. */
 data class YtMusicPlaylistHeader(val title: String, val owner: String?, val thumbnailUrl: String?)

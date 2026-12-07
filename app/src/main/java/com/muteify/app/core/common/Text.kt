@@ -46,5 +46,7 @@ const val VARIOUS_ARTISTS = "Vários artistas"
 /** Joins the parts that are present with " · ": "Djavan · 3:45". */
 fun metaLine(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
 
-/** "1 música", "12 músicas". */
-fun songCount(count: Int): String = if (count == 1) "1 música" else "$count músicas"
+/** "1 música", "12 músicas": [count] with the word that agrees with it. */
+fun countOf(count: Int, one: String, many: String): String = if (count == 1) "1 $one" else "$count $many"
+
+fun songCount(count: Int): String = countOf(count, "música", "músicas")

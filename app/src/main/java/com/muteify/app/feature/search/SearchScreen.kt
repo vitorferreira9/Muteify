@@ -80,18 +80,20 @@ import com.muteify.app.feature.common.TrackListItem
 import com.muteify.app.feature.common.TrackMenu
 import com.muteify.app.navigation.BottomBarClearance
 
-/** Genre tiles of the empty search: what each one searches for. */
+/** A tile of the empty search: its label and what it searches for. */
+private data class Genre(val label: String, val query: String)
+
 private val Genres = listOf(
-    "Sertanejo" to "sertanejo",
-    "Funk" to "funk brasileiro",
-    "MPB" to "mpb",
-    "Rap BR" to "rap nacional",
-    "Pagode" to "pagode",
-    "Rock" to "rock",
-    "Pop" to "pop hits",
-    "Forró" to "forró",
-    "Gospel" to "gospel",
-    "Eletrônica" to "eletrônica",
+    Genre("Sertanejo", "sertanejo"),
+    Genre("Funk", "funk brasileiro"),
+    Genre("MPB", "mpb"),
+    Genre("Rap BR", "rap nacional"),
+    Genre("Pagode", "pagode"),
+    Genre("Rock", "rock"),
+    Genre("Pop", "pop hits"),
+    Genre("Forró", "forró"),
+    Genre("Gospel", "gospel"),
+    Genre("Eletrônica", "eletrônica"),
 )
 
 @Composable
@@ -152,14 +154,7 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                         onKeyboardAction = { focus.clearFocus() },
                         modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.md),
                         trailing = if (viewModel.query.text.isNotEmpty()) {
-                            {
-                                Icon(
-                                    Icons.Outlined.Close,
-                                    contentDescription = "Limpar busca",
-                                    tint = MuteifyColors.TextSecondary,
-                                    modifier = Modifier.size(20.dp).clip(CircleShape).clickable(onClick = viewModel::clear),
-                                )
-                            }
+                            { ClearButton(viewModel::clear) }
                         } else {
                             null
                         },
@@ -176,13 +171,13 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                 }
                 item { LyricsHint(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.md)) }
                 item { ListSectionHeader("Explorar") }
-                items(Genres.chunked(2), key = { "genre-${it.first().first}" }) { row ->
+                items(Genres.withIndex().chunked(2), key = { "genre-${it.first().index}" }) { row ->
                     Row(
                         Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        row.forEach { (label, query) ->
-                            GenreTile(label, Genres.indexOfFirst { it.first == label }, Modifier.weight(1f), onClick = { viewModel.search(query) })
+                        row.forEach { (index, genre) ->
+                            GenreTile(genre.label, index, Modifier.weight(1f), onClick = { viewModel.search(genre.query) })
                         }
                     }
                 }
@@ -282,8 +277,8 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                         items(rest, key = { "yt-${it.videoId}" }) { item ->
                             TrackRow(
                                 title = item.title,
-                                subtitle = metaLine(item.artists.joinToString(", "), item.durationMs?.let(::formatDuration)),
-                                artworkSeed = item.artists.firstOrNull() ?: item.title,
+                                subtitle = item.subtitle,
+                                artworkSeed = item.artworkSeed,
                                 artworkUrl = item.thumbnailUrl,
                                 onClick = { viewModel.playRemote(item) },
                                 highlighted = playback.isRemote(item),
@@ -313,6 +308,20 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
             },
         )
     }
+}
+
+private val YtMusicItem.subtitle: String get() = metaLine(artistLine, durationMs?.let(::formatDuration))
+
+private val YtMusicItem.artworkSeed: String get() = artists.firstOrNull() ?: title
+
+@Composable
+private fun ClearButton(onClick: () -> Unit) {
+    Icon(
+        Icons.Outlined.Close,
+        contentDescription = "Limpar busca",
+        tint = MuteifyColors.TextSecondary,
+        modifier = Modifier.size(20.dp).clip(CircleShape).clickable(onClick = onClick),
+    )
 }
 
 /** A YouTube Music result is the song playing when it was started from search with the same title and cover. */
@@ -404,7 +413,7 @@ private fun TopResultCard(item: YtMusicItem, playing: Boolean, onClick: () -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GeneratedArtwork(
-            seed = item.artists.firstOrNull() ?: item.title,
+            seed = item.artworkSeed,
             label = item.title,
             modifier = Modifier.size(88.dp),
             cornerRadius = 12.dp,
@@ -422,7 +431,7 @@ private fun TopResultCard(item: YtMusicItem, playing: Boolean, onClick: () -> Un
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                metaLine("Música", item.artists.joinToString(", ")),
+                metaLine("Música", item.artistLine),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MuteifyColors.TextSecondary,
                 maxLines = 1,
@@ -447,8 +456,8 @@ private fun LyricResultRow(match: LyricResult, playing: Boolean, onClick: () -> 
     Column(Modifier.padding(horizontal = Spacing.md).clip(Corners.Row).clickable(onClick = onClick)) {
         TrackRow(
             title = item.title,
-            subtitle = metaLine(item.artists.joinToString(", "), item.durationMs?.let(::formatDuration)),
-            artworkSeed = item.artists.firstOrNull() ?: item.title,
+            subtitle = item.subtitle,
+            artworkSeed = item.artworkSeed,
             artworkUrl = item.thumbnailUrl,
             highlighted = playing,
         ) { more() }

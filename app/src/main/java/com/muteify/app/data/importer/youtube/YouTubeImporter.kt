@@ -90,9 +90,9 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
         /** Official audio has clean fields; other videos need artist and title read from the title. */
         internal fun toTrack(item: YtMusicItem, provider: MusicProvider, album: String?): ImportedTrack {
             val (artist, title) = if (item.isSong) {
-                item.artists.joinToString(", ").ifEmpty { "Artista desconhecido" } to item.title
+                item.artistLine.ifEmpty { "Artista desconhecido" } to item.title
             } else {
-                YouTubeTitleParser.parse(item.title, item.artists.joinToString(", ")).let { it.artist to it.title }
+                YouTubeTitleParser.parse(item.title, item.artistLine).let { it.artist to it.title }
             }
             return ImportedTrack(
                 title = title,

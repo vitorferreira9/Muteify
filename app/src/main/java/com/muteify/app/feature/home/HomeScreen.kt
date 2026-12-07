@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalTime
 import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
 import com.muteify.app.core.playback.PlaybackSource
@@ -270,7 +271,7 @@ private fun Header(name: String, onOpenProfile: () -> Unit, onOpenFavorites: () 
 
 /** "Bom dia, Vitor" / "Boa tarde" / "Boa noite", by the phone's clock. */
 private fun greeting(name: String): String {
-    val hour = java.time.LocalTime.now().hour
+    val hour = LocalTime.now().hour
     val part = when (hour) {
         in 5..11 -> "Bom dia"
         in 12..17 -> "Boa tarde"

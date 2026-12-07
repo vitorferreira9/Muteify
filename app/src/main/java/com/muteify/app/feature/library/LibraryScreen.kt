@@ -93,6 +93,14 @@ fun LibraryScreen(
     var renamingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
     var deletingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
     var moving by remember { mutableStateOf<PlaylistSummary?>(null) }
+    val folderMenu: @Composable (PlaylistFolder) -> Unit = { folder ->
+        FolderMenu(
+            folder,
+            onPin = { viewModel.setFolderPinned(folder, it) },
+            onRename = { renamingFolder = folder },
+            onDelete = { deletingFolder = folder },
+        )
+    }
     if (creatingFolder) {
         NameDialog("Nova pasta", "Nome da pasta", "Criar", onDismiss = { creatingFolder = false }) {
             creatingFolder = false
@@ -163,14 +171,7 @@ fun LibraryScreen(
                         FolderHeader(
                             folder,
                             onBack = { openFolderId = null },
-                            menu = {
-                                FolderMenu(
-                                    folder,
-                                    onPin = { viewModel.setFolderPinned(folder, it) },
-                                    onRename = { renamingFolder = folder },
-                                    onDelete = { deletingFolder = folder },
-                                )
-                            },
+                            menu = { folderMenu(folder) },
                         )
                     }
                     emptyIf(folder.playlistCount == 0) {
@@ -191,14 +192,7 @@ fun LibraryScreen(
                             pinned = entry.pinned,
                             artwork = { FolderArtwork() },
                             modifier = rowModifier,
-                        ) {
-                            FolderMenu(
-                                entry.folder,
-                                onPin = { viewModel.setFolderPinned(entry.folder, it) },
-                                onRename = { renamingFolder = entry.folder },
-                                onDelete = { deletingFolder = entry.folder },
-                            )
-                        }
+                        ) { folderMenu(entry.folder) }
                         is LibraryEntry.Playlist -> {
                             val p = entry.playlist
                             TrackRow(
@@ -268,12 +262,6 @@ fun LibraryScreen(
         }
     }
 }
-
-private val LibraryEntry.key: String
-    get() = when (this) {
-        is LibraryEntry.Folder -> "folder-${folder.id}"
-        is LibraryEntry.Playlist -> "playlist-${playlist.id}"
-    }
 
 /** Title row of an open folder: back arrow, name, count and its menu. */
 @Composable

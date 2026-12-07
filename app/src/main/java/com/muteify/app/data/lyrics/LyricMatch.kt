@@ -17,15 +17,17 @@ fun lyricSnippet(query: String): String {
     return key.replaceFirst(LeadIn, "").trim().ifEmpty { key }
 }
 
+private fun snippetWords(query: String): List<String> = lyricSnippet(query).split(' ').filter { it.isNotEmpty() }
+
 /** Four words or more read as a line of a song rather than a title or a name. */
-fun looksLikeLyrics(query: String): Boolean = lyricSnippet(query).split(' ').count { it.isNotEmpty() } >= MIN_WORDS
+fun looksLikeLyrics(query: String): Boolean = snippetWords(query).size >= MIN_WORDS
 
 /**
  * Finds [snippet] in [lines]: the window of one or two consecutive lines that holds most of
  * its words, in any order (people misremember a word or two). Null under [MIN_COVERAGE].
  */
 fun findLyric(lines: List<String>, snippet: String): LyricHit? {
-    val words = lyricSnippet(snippet).split(' ').filter { it.isNotEmpty() }
+    val words = snippetWords(snippet)
     if (words.isEmpty()) return null
     val keyed = lines.filter { it.isNotBlank() }.map { it to textKey(it).split(' ').toSet() }
     var best: LyricHit? = null

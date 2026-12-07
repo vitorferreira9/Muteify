@@ -143,7 +143,7 @@ class SearchViewModel(
         val hits = items.take(LYRIC_CANDIDATES).map { item ->
             async {
                 val lines = withTimeoutOrNull(LYRIC_TIMEOUT_MS) {
-                    lyrics.linesFor(item.title, item.artists.joinToString(", "), item.durationMs)
+                    lyrics.linesFor(item.title, item.artistLine, item.durationMs)
                 }.orEmpty()
                 findLyric(lines, snippet)?.let { hit -> songKey(item) to hit }
             }
