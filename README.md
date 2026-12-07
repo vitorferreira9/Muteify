@@ -72,8 +72,8 @@ stay in a local database on the device.
 **Playback**
 - Automatic matching scores YouTube Music candidates by title, artist and duration, and
   avoids live, remix and cover versions you did not ask for.
-- Spotify-style mini player and a full-screen Now Playing view tinted with the cover's
-  color, seek bar, shuffle and repeat (queue or track). Swipe the mini player left for the
+- Spotify-style mini player tinted with the cover's color, and a full-screen Now Playing
+  view over the blurred cover, with seek bar, shuffle and repeat (queue or track). Swipe the mini player left for the
   next song, right for the previous one, or down to stop.
 - Keeps playing with the screen off or the app in the background, with a media
   notification and lock-screen controls: cover, seek bar, previous, play/pause, next,
@@ -89,7 +89,7 @@ stay in a local database on the device.
   YouTube Music's radio would play them, so the music never stops. Play one song from
   search and a whole radio follows. Suggested songs are marked in the queue and join the
   library only when they play. Turn it off in Settings.
-- Synced lyrics below the player: scroll down in Now Playing and the line being sung is
+- Synced lyrics below the player, on the cover's color: scroll down in Now Playing and the line being sung is
   highlighted; tap a line to jump there. Lyrics come from [LRCLIB](https://lrclib.net).
 - If a video cannot be embedded, the next best match is tried automatically.
 
