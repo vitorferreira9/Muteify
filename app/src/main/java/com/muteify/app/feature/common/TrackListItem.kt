@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.alpha
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.TrackRow
+import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.domain.model.Track
 
 /** Track row with duration and a favorite toggle that writes straight to Room. */
@@ -25,8 +26,8 @@ fun TrackListItem(
     unavailable: Boolean = false,
     playing: Boolean = false,
     onClick: (() -> Unit)? = null,
-    /** Extra trailing content after the favorite button, such as a per-track menu. */
-    extra: @Composable () -> Unit = {},
+    /** More entries for the track's menu, after the queue actions; each gets a close callback. */
+    moreActions: @Composable (close: () -> Unit) -> Unit = {},
 ) {
     val subtitle = if (unavailable) {
         "${track.artist} · não encontrada para tocar"
@@ -53,6 +54,10 @@ fun TrackListItem(
                 tint = if (track.isFavorite) MuteifyColors.Magenta else MuteifyColors.TextSecondary,
             )
         }
-        extra()
+        TrackMenu(
+            queueItem = { QueueItem(track.id, track.title, track.artist, track.artworkUrl, track.durationMs) },
+            enabled = !unavailable,
+            moreActions = moreActions,
+        )
     }
 }

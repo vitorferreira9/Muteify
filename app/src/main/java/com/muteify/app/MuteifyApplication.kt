@@ -30,6 +30,7 @@ import com.muteify.app.data.youtube.YouTubeMusicClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.repository.LibraryRepository
 import okhttp3.OkHttpClient
@@ -66,6 +67,9 @@ class AppContainer(application: Application) {
         PlayerController(matching).apply {
             onActive = { PlaybackService.start(application) }
             autoplay = YouTubeRadio(youTubeMusic, library, preferences)
+            onPlayed = { trackId, positionMs, completed ->
+                applicationScope.launch { library.recordPlay(trackId, positionMs, completed) }
+            }
         }
     }
     val updater: AppUpdater by lazy {

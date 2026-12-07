@@ -7,6 +7,7 @@ import androidx.room.Query
 import com.muteify.app.core.database.entity.AlbumEntity
 import com.muteify.app.core.database.entity.ArtistEntity
 import com.muteify.app.core.database.entity.FavoriteEntity
+import com.muteify.app.core.database.entity.PlaybackHistoryEntity
 import com.muteify.app.core.database.entity.TrackEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -88,4 +89,14 @@ interface TrackDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE track_id = :trackId)")
     fun observeIsFavorite(trackId: Long): Flow<Boolean>
+
+    @Insert
+    suspend fun insertPlay(play: PlaybackHistoryEntity)
+
+    /** Tracks by when they last played, most recent first; each track once. */
+    @Query(
+        "$TRACK_WITH_FAVORITE JOIN (SELECT track_id, MAX(played_at) AS last_played FROM playback_history " +
+            "GROUP BY track_id) h ON h.track_id = t.id ORDER BY h.last_played DESC LIMIT :limit",
+    )
+    fun observeRecentlyPlayed(limit: Int): Flow<List<TrackRow>>
 }

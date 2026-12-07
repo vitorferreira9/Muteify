@@ -12,6 +12,9 @@ import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.data.importer.youtube.YouTubeImporter
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.feature.common.TrackMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.design.MuteifyColors
@@ -159,11 +162,14 @@ class SearchViewModel(
 
     /** Plays a YouTube Music result; it joins the library so it can be played and favorited. */
     fun playRemote(item: YtMusicItem) {
-        viewModelScope.launch {
-            val track = item.toImported()
-            val id = library.trackIdFor(track)
-            player.play(listOf(QueueItem(id, track.title, track.artist, track.artworkUrl, track.durationMs)), 0)
-        }
+        viewModelScope.launch { player.play(listOf(queueItemFor(item)), 0) }
+    }
+
+    /** A YouTube Music result as a queue entry, saved to the library first. */
+    suspend fun queueItemFor(item: YtMusicItem): QueueItem {
+        val track = item.toImported()
+        val id = library.trackIdFor(track)
+        return QueueItem(id, track.title, track.artist, track.artworkUrl, track.durationMs)
     }
 
     fun addTo(item: YtMusicItem, playlist: PlaylistSummary) {
@@ -258,8 +264,12 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                             highlighted = playback.current?.title == item.title && playback.current?.artworkUrl == item.thumbnailUrl,
                             modifier = Modifier.padding(horizontal = Spacing.md),
                         ) {
-                            IconButton(onClick = { adding = item }) {
-                                Icon(Icons.Outlined.AddCircleOutline, "Adicionar à playlist", tint = MuteifyColors.TextSecondary)
+                            TrackMenu(queueItem = { viewModel.queueItemFor(item) }) { close ->
+                                DropdownMenuItem(
+                                    text = { Text("Adicionar à playlist") },
+                                    leadingIcon = { Icon(Icons.Outlined.AddCircleOutline, null) },
+                                    onClick = { close(); adding = item },
+                                )
                             }
                         }
                     }

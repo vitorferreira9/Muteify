@@ -9,6 +9,7 @@ import com.muteify.app.core.database.dao.TrackRow
 import com.muteify.app.core.database.entity.AlbumEntity
 import com.muteify.app.core.database.entity.ArtistEntity
 import com.muteify.app.core.database.entity.FavoriteEntity
+import com.muteify.app.core.database.entity.PlaybackHistoryEntity
 import com.muteify.app.core.database.entity.PlaylistEntity
 import com.muteify.app.core.database.entity.PlaylistTrackEntity
 import com.muteify.app.core.database.entity.TrackEntity
@@ -46,6 +47,13 @@ class LibraryRepository(
         }
 
     fun observeRecentTracks(limit: Int): Flow<List<Track>> = tracks.observeRecent(limit).map(::toTracks)
+
+    /** Songs the user listened to, latest first, each once. */
+    fun observeRecentlyPlayed(limit: Int): Flow<List<Track>> = tracks.observeRecentlyPlayed(limit).map(::toTracks)
+
+    /** Records a listen: the history behind "Recently played" and, later, the mixes. */
+    suspend fun recordPlay(trackId: Long, positionMs: Long, completed: Boolean) =
+        tracks.insertPlay(PlaybackHistoryEntity(trackId = trackId, playedAt = clock(), positionMs = positionMs, completed = completed))
 
     fun observeFavorites(): Flow<List<Track>> = tracks.observeFavorites().map(::toTracks)
 

@@ -273,8 +273,11 @@ private fun NowPlayingDetails(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DevicesButton()
-            IconButton(onClick = onOpenQueue) {
-                Icon(Icons.AutoMirrored.Filled.QueueMusic, "Fila", tint = Color.White.copy(alpha = 0.85f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SleepTimerButton(state, controller)
+                IconButton(onClick = onOpenQueue) {
+                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Fila", tint = Color.White.copy(alpha = 0.85f))
+                }
             }
         }
     }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,7 +60,13 @@ data class PlaybackState(
     val sourceId: Long? = null,
     /** Increases with every new queue; the UI opens Now Playing when it changes. */
     val session: Int = 0,
+    /** Sleep timer: when to pause, in [SystemClock.elapsedRealtime] milliseconds. */
+    val sleepAt: Long? = null,
+    /** Sleep timer set to pause when the current song ends. */
+    val sleepAtEndOfTrack: Boolean = false,
 ) {
+    val sleepTimerOn: Boolean get() = sleepAt != null || sleepAtEndOfTrack
+
     val current: QueueItem? get() = queue.getOrNull(index)
     val hasNext: Boolean get() = index < queue.lastIndex || (repeat == RepeatMode.ALL && queue.isNotEmpty())
     val isPlaying: Boolean get() = status == PlayerStatus.PLAYING || status == PlayerStatus.BUFFERING
@@ -82,6 +89,14 @@ class PlayerController(private val matching: MatchingService) {
     private var prefetchJob: Job? = null
     private var loadStartedAt = 0L
 
+    /**
+     * Called once per queue entry that was really listened to: after [PLAYED_AFTER_MS], or
+     * at its end when shorter. Feeds the play history.
+     */
+    var onPlayed: (trackId: Long, positionMs: Long, completed: Boolean) -> Unit = { _, _, _ -> }
+    /** Queue entry already counted by [onPlayed]. */
+    private var countedUid: Long? = null
+
     /** Called when a queue starts, while the app is on screen; starts the playback service. */
     var onActive: () -> Unit = {}
     /** Set when a play request arrives before the player view is ready. */
@@ -102,6 +117,7 @@ class PlayerController(private val matching: MatchingService) {
     /** Where autoplay finds songs to keep playing after the queue; null turns it off. */
     var autoplay: AutoplaySource? = null
     private var extendJob: Job? = null
+    private var sleepJob: Job? = null
     /** Video the last suggestions came from, so the same radio is not asked for twice. */
     private var extendedFrom: String? = null
 
@@ -119,10 +135,65 @@ class PlayerController(private val matching: MatchingService) {
             repeat = old.repeat,
             sourceId = sourceId,
             session = old.session + 1,
+            sleepAt = old.sleepAt,
+            sleepAtEndOfTrack = old.sleepAtEndOfTrack,
         )
         if (old.shuffle) toggleShuffle()
         load(autoplay = true)
         onActive()
+    }
+
+    /** Pauses after [minutes]; replaces any timer already set. */
+    fun setSleepTimer(minutes: Int) {
+        sleepJob?.cancel()
+        val at = SystemClock.elapsedRealtime() + minutes * 60_000L
+        _state.update { it.copy(sleepAt = at, sleepAtEndOfTrack = false) }
+        sleepJob = scope.launch {
+            delay(at - SystemClock.elapsedRealtime())
+            _state.update { it.copy(sleepAt = null) }
+            pause()
+        }
+    }
+
+    /** Pauses when the song playing now ends, instead of going on to the next one. */
+    fun sleepAtEndOfTrack() {
+        sleepJob?.cancel()
+        _state.update { it.copy(sleepAt = null, sleepAtEndOfTrack = true) }
+    }
+
+    fun cancelSleepTimer() {
+        sleepJob?.cancel()
+        _state.update { it.copy(sleepAt = null, sleepAtEndOfTrack = false) }
+    }
+
+    /** Puts [item] right after the song playing now; with nothing playing, plays it. */
+    fun playNext(item: QueueItem) = enqueue(item, next = true)
+
+    /**
+     * Adds [item] after what the user queued, before autoplay's suggestions, as Spotify's
+     * "Add to queue" does; with nothing playing, plays it.
+     */
+    fun addToQueue(item: QueueItem) = enqueue(item, next = false)
+
+    private fun enqueue(item: QueueItem, next: Boolean) {
+        val s = _state.value
+        val current = s.current
+        if (current == null) {
+            play(listOf(item), 0)
+            return
+        }
+        fun insert(list: List<QueueItem>, from: Int): List<QueueItem> {
+            val at = if (next) {
+                from
+            } else {
+                (from..list.lastIndex).firstOrNull { list[it].suggested } ?: list.size
+            }
+            return list.toMutableList().apply { add(at.coerceIn(0, size), item) }
+        }
+        _state.update { it.copy(queue = insert(it.queue, it.index + 1)) }
+        val inOriginal = originalQueue.indexOfFirst { it.uid == current.uid }
+        originalQueue = insert(originalQueue, inOriginal + 1)
+        prefetchUpcoming()
     }
 
     /** Shuffles what comes after the current track; turning it off restores the original order. */
@@ -222,6 +293,7 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     fun stop() {
+        sleepJob?.cancel()
         resolveJob?.cancel()
         prefetchJob?.cancel()
         extendJob?.cancel()
@@ -408,25 +480,46 @@ class PlayerController(private val matching: MatchingService) {
             }
             PlayerConstants.PlayerState.PAUSED -> _state.update { it.copy(status = PlayerStatus.PAUSED) }
             PlayerConstants.PlayerState.BUFFERING -> _state.update { it.copy(status = PlayerStatus.BUFFERING) }
-            PlayerConstants.PlayerState.ENDED -> when {
-                _state.value.repeat == RepeatMode.ONE -> {
-                    player?.seekTo(0f)
-                    player?.play()
-                }
-                _state.value.hasNext -> next()
-                // Autoplay is still fetching what comes next: continue once it has.
-                extendJob?.isActive == true -> scope.launch {
-                    extendJob?.join()
-                    if (_state.value.hasNext) next() else _state.update { it.copy(status = PlayerStatus.PAUSED, positionMs = 0) }
-                }
-                else -> _state.update { it.copy(status = PlayerStatus.PAUSED, positionMs = 0) }
+            PlayerConstants.PlayerState.ENDED -> {
+                if (currentStarted) countPlay(_state.value.durationMs, completed = true)
+                onEnded()
             }
             else -> Unit
         }
     }
 
+    private fun onEnded() {
+        when {
+            _state.value.sleepAtEndOfTrack -> _state.update {
+                it.copy(status = PlayerStatus.PAUSED, positionMs = 0, sleepAtEndOfTrack = false)
+            }
+            _state.value.repeat == RepeatMode.ONE -> {
+                countedUid = null // each time round counts as a play
+                player?.seekTo(0f)
+                player?.play()
+            }
+            _state.value.hasNext -> next()
+            // Autoplay is still fetching what comes next: continue once it has.
+            extendJob?.isActive == true -> scope.launch {
+                extendJob?.join()
+                if (_state.value.hasNext) next() else _state.update { it.copy(status = PlayerStatus.PAUSED, positionMs = 0) }
+            }
+            else -> _state.update { it.copy(status = PlayerStatus.PAUSED, positionMs = 0) }
+        }
+    }
+
     fun onSecond(second: Float) {
-        if (currentStarted) _state.update { it.copy(positionMs = (second * 1000).toLong()) }
+        if (!currentStarted) return
+        val positionMs = (second * 1000).toLong()
+        _state.update { it.copy(positionMs = positionMs) }
+        if (positionMs >= PLAYED_AFTER_MS) countPlay(positionMs, completed = false)
+    }
+
+    private fun countPlay(positionMs: Long, completed: Boolean) {
+        val item = _state.value.current ?: return
+        if (!item.isSaved || countedUid == item.uid) return
+        countedUid = item.uid
+        onPlayed(item.trackId, positionMs, completed)
     }
 
     fun onDuration(seconds: Float) {
@@ -458,6 +551,8 @@ class PlayerController(private val matching: MatchingService) {
         const val MAX_ALTERNATIVES = 3
         const val MAX_CRASH_RETRIES = 1
         const val PREFETCH_AHEAD = 2
+        /** Listening this long counts as a play, as on Spotify. */
+        const val PLAYED_AFTER_MS = 30_000L
         /** Songs left after the current one when autoplay adds more. */
         const val AUTOPLAY_REMAINING = 1
         const val AUTOPLAY_BATCH = 25

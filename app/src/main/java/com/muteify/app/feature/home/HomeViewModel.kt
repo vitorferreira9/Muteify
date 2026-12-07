@@ -2,6 +2,8 @@ package com.muteify.app.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.data.charts.Chart
 import com.muteify.app.data.charts.ChartCard
 import com.muteify.app.data.charts.ChartsRepository
@@ -30,6 +32,8 @@ data class HomeUiState(
     val playlists: List<PlaylistSummary> = emptyList(),
     val albums: List<AlbumSummary> = emptyList(),
     val recentTracks: List<Track> = emptyList(),
+    /** What the user listened to lately, latest first. */
+    val recentlyPlayed: List<Track> = emptyList(),
 ) {
     val isLibraryEmpty: Boolean get() = !loading && playlists.isEmpty() && recentTracks.isEmpty()
     fun shows(section: HomeFilter) = filter == HomeFilter.ALL || filter == section
@@ -39,6 +43,7 @@ class HomeViewModel(
     library: LibraryRepository,
     preferences: UserPreferencesRepository,
     private val charts: ChartsRepository,
+    private val player: PlayerController,
 ) : ViewModel() {
     private val filter = MutableStateFlow(HomeFilter.ALL)
 
@@ -77,9 +82,24 @@ class HomeViewModel(
         library.observePlaylists(limit = 12),
         library.observeAlbums().map { it.take(12) },
         library.observeRecentTracks(limit = 8),
-    ) { name, filter, playlists, albums, tracks ->
-        HomeUiState(false, name, filter, playlists, albums, tracks)
+        library.observeRecentlyPlayed(limit = 12),
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        HomeUiState(
+            loading = false,
+            displayName = values[0] as String,
+            filter = values[1] as HomeFilter,
+            playlists = values[2] as List<PlaylistSummary>,
+            albums = values[3] as List<AlbumSummary>,
+            recentTracks = values[4] as List<Track>,
+            recentlyPlayed = values[5] as List<Track>,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    /** Plays a recently played song; autoplay carries on with songs like it. */
+    fun play(track: Track) {
+        player.play(listOf(QueueItem(track.id, track.title, track.artist, track.artworkUrl, track.durationMs)), 0)
+    }
 
     fun setFilter(value: HomeFilter) {
         filter.value = value

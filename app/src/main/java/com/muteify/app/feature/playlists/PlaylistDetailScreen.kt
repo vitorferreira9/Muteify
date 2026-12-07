@@ -237,9 +237,16 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                 unavailable = entry.track.id in ready.missing,
                 playing = playback.current?.trackId == entry.track.id,
                 onClick = { viewModel.play(reorder.shown, ready.missing, i) },
-            ) {
-                if (playlist.isLocal) TrackMenu(onRemove = { viewModel.remove(i) })
-            }
+                moreActions = { close ->
+                    if (playlist.isLocal) {
+                        DropdownMenuItem(
+                            text = { Text("Remover da playlist", color = MuteifyColors.Error) },
+                            leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, null, tint = MuteifyColors.Error) },
+                            onClick = { close(); viewModel.remove(i) },
+                        )
+                    }
+                },
+            )
         }
     }
 
@@ -299,24 +306,6 @@ private fun PlaylistMenu(onRename: () -> Unit, onDelete: () -> Unit) {
                 text = { Text("Excluir playlist", color = MuteifyColors.Error) },
                 leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MuteifyColors.Error) },
                 onClick = { open = false; onDelete() },
-            )
-        }
-    }
-}
-
-/** Per-track actions in a playlist of the user's own. Reordering is by long-press and drag. */
-@Composable
-private fun TrackMenu(onRemove: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, "Opções da música", tint = MuteifyColors.TextSecondary)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MuteifyColors.SurfaceHigh) {
-            DropdownMenuItem(
-                text = { Text("Remover da playlist", color = MuteifyColors.Error) },
-                leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, null, tint = MuteifyColors.Error) },
-                onClick = { open = false; onRemove() },
             )
         }
     }

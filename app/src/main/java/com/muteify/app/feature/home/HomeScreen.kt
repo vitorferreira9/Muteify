@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.appViewModel
@@ -63,7 +64,7 @@ fun HomeScreen(
     onImport: () -> Unit,
     onOpenCollection: (kind: String, id: Long, title: String) -> Unit,
 ) {
-    val viewModel = appViewModel { HomeViewModel(it.library, it.preferences, it.charts) }
+    val viewModel = appViewModel { HomeViewModel(it.library, it.preferences, it.charts, it.player) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val chartCards by viewModel.chartCards.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
@@ -88,6 +89,28 @@ fun HomeScreen(
             ) {
                 items(HomeFilter.entries) { filter ->
                     MuteifyChip(filter.label, selected = filter == state.filter, onClick = { viewModel.setFilter(filter) })
+                }
+            }
+        }
+        if (state.recentlyPlayed.isNotEmpty() && state.shows(HomeFilter.TRACKS)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    SectionHeader("Tocadas recentemente", Modifier.padding(horizontal = Spacing.screen))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = Spacing.screen),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                    ) {
+                        items(state.recentlyPlayed, key = { it.id }) { track ->
+                            CoverCard(
+                                seed = track.album ?: track.artist,
+                                title = track.title,
+                                subtitle = track.artist,
+                                imageUrl = track.artworkUrl,
+                                onClick = { viewModel.play(track) },
+                                size = 124.dp,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -247,13 +270,20 @@ private fun AlbumsRow(
 }
 
 @Composable
-private fun CoverCard(seed: String, title: String, subtitle: String, imageUrl: String?, onClick: () -> Unit) {
+private fun CoverCard(
+    seed: String,
+    title: String,
+    subtitle: String,
+    imageUrl: String?,
+    onClick: () -> Unit,
+    size: Dp = 156.dp,
+) {
     // No rounded clip on the column: its bottom corner cut the first letter of the subtitle.
     Column(
-        Modifier.width(156.dp).clickable(onClick = onClick),
+        Modifier.width(size).clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        GeneratedArtwork(seed = seed, label = title, modifier = Modifier.size(156.dp), imageUrl = imageUrl)
+        GeneratedArtwork(seed = seed, label = title, modifier = Modifier.size(size), imageUrl = imageUrl)
         Spacer(Modifier.size(Spacing.xs))
         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
