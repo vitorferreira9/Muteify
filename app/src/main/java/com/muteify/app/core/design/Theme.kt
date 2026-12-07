@@ -39,6 +39,27 @@ private val MuteifyShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
+/**
+ * Corner shapes shared by components. Material's [MuteifyShapes] covers dialogs and
+ * cards; these are the smaller, named ones the app draws itself.
+ */
+object Corners {
+    /** Small labels on covers ("MIX"). */
+    val Badge = RoundedCornerShape(6.dp)
+    /** Text buttons and progress tracks. */
+    val Small = RoundedCornerShape(8.dp)
+    /** The mini player and dialog rows. */
+    val Compact = RoundedCornerShape(10.dp)
+    /** Tappable list rows. */
+    val Row = RoundedCornerShape(14.dp)
+    /** Panels inside sheets and the player (lyrics, notices). */
+    val Panel = RoundedCornerShape(16.dp)
+    /** Matches [GeneratedArtwork]'s default corner, for overlays drawn on a cover. */
+    val Cover = RoundedCornerShape(18.dp)
+    /** Fully rounded ends. */
+    val Pill = RoundedCornerShape(50)
+}
+
 /** Spacing scale shared by every screen. */
 object Spacing {
     val xs = 4.dp

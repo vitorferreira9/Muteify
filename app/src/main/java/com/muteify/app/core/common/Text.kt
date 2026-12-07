@@ -40,5 +40,11 @@ fun parseDuration(text: String): Long? {
     return seconds * 1000
 }
 
+/** Album artist shown when a compilation has none. */
+const val VARIOUS_ARTISTS = "Vários artistas"
+
+/** Joins the parts that are present with " · ": "Djavan · 3:45". */
+fun metaLine(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
+
 /** "1 música", "12 músicas". */
 fun songCount(count: Int): String = if (count == 1) "1 música" else "$count músicas"

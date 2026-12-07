@@ -12,12 +12,12 @@ import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.data.importer.youtube.YouTubeImporter
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.feature.common.TrackMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.PlaybackState
-import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.common.formatDuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
@@ -29,7 +29,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.foundation.layout.Box
 import com.muteify.app.core.design.playlistArtworkSeed
@@ -56,7 +55,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.appViewModel
+import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.EmptyState
+import com.muteify.app.core.design.ListSectionHeader
+import com.muteify.app.core.design.LoadingRow
 import com.muteify.app.core.design.ScreenTitle
 import com.muteify.app.core.design.SectionHeader
 import com.muteify.app.core.design.Spacing
@@ -157,7 +159,7 @@ class SearchViewModel(
     }
 
     fun playLocal(track: Track) {
-        player.play(listOf(QueueItem(track.id, track.title, track.artist, track.artworkUrl, track.durationMs)), 0)
+        player.play(listOf(track.toQueueItem()), 0)
     }
 
     /** Plays a YouTube Music result; it joins the library so it can be played and favorited. */
@@ -244,20 +246,15 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
             }
             when (val r = remote) {
                 RemoteResults.Loading -> item {
-                    SectionHeader("No YouTube Music", Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm))
-                    Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = MuteifyColors.Lime, strokeWidth = 3.dp)
-                    }
+                    ListSectionHeader("No YouTube Music")
+                    LoadingRow()
                 }
                 is RemoteResults.Loaded -> if (r.items.isNotEmpty()) {
-                    item { SectionHeader("No YouTube Music", Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm)) }
+                    item { ListSectionHeader("No YouTube Music") }
                     items(r.items, key = { "yt-${it.videoId}" }) { item ->
                         TrackRow(
                             title = item.title,
-                            subtitle = listOfNotNull(
-                                item.artists.joinToString(", ").ifEmpty { null },
-                                item.durationMs?.let(::formatDuration),
-                            ).joinToString(" · "),
+                            subtitle = metaLine(item.artists.joinToString(", "), item.durationMs?.let(::formatDuration)),
                             artworkSeed = item.artists.firstOrNull() ?: item.title,
                             artworkUrl = item.thumbnailUrl,
                             onClick = { viewModel.playRemote(item) },
@@ -281,7 +278,7 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                 items(state.playlists, key = { "p-${it.id}" }) { playlist ->
                     TrackRow(
                         title = playlist.name,
-                        subtitle = "Playlist · ${songCount(playlist.trackCount)}",
+                        subtitle = metaLine("Playlist", songCount(playlist.trackCount)),
                         artworkSeed = playlistArtworkSeed(playlist.id),
                         artworkUrl = playlist.artworkUrl,
                         onClick = { onOpenPlaylist(playlist.id) },
@@ -290,7 +287,7 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                 }
             }
             if (state.tracks.isNotEmpty()) {
-                item { SectionHeader("Na sua biblioteca", Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm)) }
+                item { ListSectionHeader("Na sua biblioteca") }
                 items(state.tracks.take(MAX_LOCAL), key = { "t-${it.id}" }) { track ->
                     TrackListItem(
                         track,

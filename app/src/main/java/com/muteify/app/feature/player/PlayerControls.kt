@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -70,7 +69,6 @@ import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.core.playback.RepeatMode
 
-internal val Translucent = Color.White.copy(alpha = 0.25f)
 
 @Composable
 internal fun Controls(
@@ -88,14 +86,14 @@ internal fun Controls(
     ) {
         if (showModes) ModeButton(Icons.Filled.Shuffle, "Aleatório", active = state.shuffle, onClick = controller::toggleShuffle)
         IconButton(onClick = controller::previous, modifier = Modifier.size((iconSize + 16).dp)) {
-            Icon(Icons.Filled.SkipPrevious, "Anterior", tint = Color.White, modifier = Modifier.size(iconSize.dp))
+            Icon(Icons.Filled.SkipPrevious, "Anterior", tint = MuteifyColors.OnMedia, modifier = Modifier.size(iconSize.dp))
         }
-        PlayPauseIcon(state, controller::toggle, size = playSize, container = Color.White, content = Color.Black)
+        PlayPauseIcon(state, controller::toggle, size = playSize, container = MuteifyColors.OnMedia, content = Color.Black)
         IconButton(onClick = controller::next, enabled = state.hasNext, modifier = Modifier.size((iconSize + 16).dp)) {
             Icon(
                 Icons.Filled.SkipNext,
                 "Próxima",
-                tint = if (state.hasNext) Color.White else Translucent,
+                tint = if (state.hasNext) MuteifyColors.OnMedia else MuteifyColors.OnMediaDisabled,
                 modifier = Modifier.size(iconSize.dp),
             )
         }
@@ -117,7 +115,7 @@ internal fun Controls(
 private fun ModeButton(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, label, tint = if (active) MuteifyColors.Lime else Color.White, modifier = Modifier.size(26.dp))
+            Icon(icon, label, tint = if (active) MuteifyColors.Lime else MuteifyColors.OnMedia, modifier = Modifier.size(26.dp))
             Box(
                 Modifier
                     .padding(top = 3.dp)
@@ -162,27 +160,27 @@ internal fun SeekBar(state: PlaybackState, controller: PlayerController, modifie
             contentAlignment = Alignment.CenterStart,
         ) {
             val track = Modifier.height(4.dp).clip(CircleShape)
-            Box(track.fillMaxWidth().background(Translucent))
-            Box(track.fillMaxWidth(fraction).background(Color.White))
+            Box(track.fillMaxWidth().background(MuteifyColors.OnMediaDisabled))
+            Box(track.fillMaxWidth(fraction).background(MuteifyColors.OnMedia))
             Box(
                 Modifier
                     .offset(x = maxWidth * fraction - 7.dp)
                     .size(14.dp)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(MuteifyColors.OnMedia),
             )
         }
         Row(Modifier.fillMaxWidth()) {
             Text(
                 formatDuration((fraction * duration).toLong()),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.7f),
+                color = MuteifyColors.OnMediaSecondary,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 "-" + formatDuration(duration - (fraction * duration).toLong()),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.7f),
+                color = MuteifyColors.OnMediaSecondary,
             )
         }
     }

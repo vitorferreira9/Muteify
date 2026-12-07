@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -30,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muteify.app.core.common.songCount
+import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
@@ -118,7 +118,7 @@ fun AddToPlaylistDialog(
 @Composable
 private fun PickRow(onClick: () -> Unit, content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(Spacing.xs),
+        Modifier.fillMaxWidth().clip(Corners.Compact).clickable(onClick = onClick).padding(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) { content() }

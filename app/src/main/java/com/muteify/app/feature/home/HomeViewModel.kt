@@ -3,7 +3,7 @@ package com.muteify.app.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.core.playback.PlayerController
-import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.charts.Chart
 import com.muteify.app.data.youtube.YouTubeRadio
 import com.muteify.app.domain.model.MixSeed
@@ -65,7 +65,7 @@ class HomeViewModel(
         viewModelScope.launch {
             try {
                 val seed = library.track(mix.seedTrackId)
-                    ?.let { QueueItem(it.id, it.title, it.artist, it.artworkUrl, it.durationMs) }
+                    ?.toQueueItem()
                 val queue = seed?.let { radio.mix(it) }.orEmpty()
                 if (queue.isEmpty()) {
                     _mixError.value = "Não foi possível montar o Mix ${mix.artistName} agora."
@@ -134,7 +134,7 @@ class HomeViewModel(
 
     /** Plays a recently played song; autoplay carries on with songs like it. */
     fun play(track: Track) {
-        player.play(listOf(QueueItem(track.id, track.title, track.artist, track.artworkUrl, track.durationMs)), 0)
+        player.play(listOf(track.toQueueItem()), 0)
     }
 
     fun setFilter(value: HomeFilter) {

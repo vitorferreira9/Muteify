@@ -26,16 +26,6 @@ import coil3.compose.AsyncImage
 import com.muteify.app.core.common.mosaicUrls
 import kotlin.math.abs
 
-/** Gradient pairs drawn from the brand palette, so placeholder covers never look random. */
-private val ArtworkPalettes = listOf(
-    MuteifyColors.Violet to MuteifyColors.Magenta,
-    MuteifyColors.Magenta to Color(0xFFFF9A7A),
-    Color(0xFF3B2A7A) to MuteifyColors.Lavender,
-    Color(0xFF5A3FD9) to Color(0xFF39C6E0),
-    Color(0xFF6B8A1F) to MuteifyColors.Lime,
-    Color(0xFF8A2F6E) to MuteifyColors.Lavender,
-)
-
 /**
  * Cover art. The gradient generated from a stable seed is always drawn; when [imageUrl] is
  * set the remote image loads over it, so slow, failed or missing images still look right.
@@ -50,7 +40,8 @@ fun GeneratedArtwork(
     imageUrl: String? = null,
 ) {
     val brush = remember(seed) {
-        val (a, b) = ArtworkPalettes[abs(seed.hashCode()) % ArtworkPalettes.size]
+        val gradients = MuteifyColors.ArtworkGradients
+        val (a, b) = gradients[abs(seed.hashCode()) % gradients.size]
         Brush.linearGradient(listOf(a, lerp(a, b, 0.55f), b))
     }
     Box(
@@ -64,7 +55,7 @@ fun GeneratedArtwork(
                 text = initialsOf(label),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White.copy(alpha = 0.92f),
+                color = MuteifyColors.OnMediaStrong,
                 modifier = Modifier.padding(12.dp),
             )
         }

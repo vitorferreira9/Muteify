@@ -1,6 +1,7 @@
 package com.muteify.app.data.lyrics
 
 import android.util.Log
+import com.muteify.app.core.AppInfo
 import com.muteify.app.core.network.getText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ class LyricsRepository(
             artist?.let { addQueryParameter("artist_name", it) }
             query?.let { addQueryParameter("q", it) }
         }.build()
-        val result = http.getText(url.toString(), mapOf("User-Agent" to USER_AGENT))
+        val result = http.getText(url.toString(), mapOf("User-Agent" to AppInfo.USER_AGENT))
         if (result.code != 200) return emptyList()
         return json.decodeFromString<List<LrcRecord>>(result.body)
     }
@@ -82,7 +83,6 @@ class LyricsRepository(
     companion object {
         private const val TAG = "MuteifyLyrics"
         private const val BASE_URL = "https://lrclib.net/"
-        private const val USER_AGENT = "Muteify (https://github.com/vitorferreira9/Muteify)"
         private const val MEMORY_ENTRIES = 32
         private const val MISS_TTL_MS = 24 * 60 * 60 * 1000L
     }

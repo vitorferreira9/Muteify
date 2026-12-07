@@ -16,17 +16,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,6 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.appContainer
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.MuteifySheet
+import com.muteify.app.core.design.SheetTitle
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
@@ -45,7 +43,6 @@ import com.muteify.app.feature.common.rememberReorderState
  * The play queue: the song playing now, then what comes next. Tap a song to jump to it, hold
  * and drag to reorder, or remove it with the X. Songs added by autoplay are marked.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(state: PlaybackState, controller: PlayerController, onDismiss: () -> Unit) {
     val current = state.current ?: return
@@ -55,19 +52,15 @@ fun QueueSheet(state: PlaybackState, controller: PlayerController, onDismiss: ()
     val reorder = rememberReorderState(listState, upcoming, keyOf = { it.uid }) { from, to ->
         controller.moveInQueue(state.index + 1 + from, state.index + 1 + to)
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MuteifyColors.SurfaceHigh,
-    ) {
+    MuteifySheet(onDismiss) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding(),
         ) {
-            item(key = "now-title") { SectionTitle("Tocando agora") }
+            item(key = "now-title") { SheetTitle("Tocando agora") }
             item(key = "now") { QueueRow(current, playing = true, onClick = {}) }
             item(key = "next-title") {
-                SectionTitle(
+                SheetTitle(
                     when {
                         upcoming.isNotEmpty() && upcoming.all { it.suggested } -> "A seguir: reprodução automática"
                         upcoming.isNotEmpty() -> "A seguir"
@@ -88,16 +81,6 @@ fun QueueSheet(state: PlaybackState, controller: PlayerController, onDismiss: ()
             }
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md, bottom = Spacing.xs),
-    )
 }
 
 @Composable
@@ -128,7 +111,7 @@ private fun QueueRow(
             Text(
                 item.title,
                 style = MaterialTheme.typography.titleSmall,
-                color = if (playing) MuteifyColors.Lime else Color.White,
+                color = if (playing) MuteifyColors.Lime else MuteifyColors.OnMedia,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

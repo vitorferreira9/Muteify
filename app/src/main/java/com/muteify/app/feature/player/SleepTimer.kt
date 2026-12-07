@@ -9,16 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,10 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.MuteifySheet
+import com.muteify.app.core.design.SheetOption
+import com.muteify.app.core.design.SheetTitle
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
@@ -55,10 +52,10 @@ fun SleepTimerButton(state: PlaybackState, controller: PlayerController, modifie
         value = null
     }
     val on = state.sleepTimerOn
-    val tint = if (on) MuteifyColors.Lime else Color.White.copy(alpha = 0.85f)
+    val tint = if (on) MuteifyColors.Lime else MuteifyColors.OnMediaStrong
     Row(
         modifier
-            .clip(RoundedCornerShape(50))
+            .clip(Corners.Pill)
             .clickable { open = true }
             .padding(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -80,51 +77,39 @@ fun SleepTimerButton(state: PlaybackState, controller: PlayerController, modifie
     if (open) SleepTimerSheet(state, controller, onDismiss = { open = false })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SleepTimerSheet(state: PlaybackState, controller: PlayerController, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MuteifyColors.SurfaceHigh,
-    ) {
+    MuteifySheet(onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = Spacing.lg)) {
-            Text(
-                "Timer para dormir",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
-            )
+            SheetTitle("Timer para dormir")
             Durations.forEach { minutes ->
-                Option(if (minutes < 60) "$minutes minutos" else if (minutes == 60) "1 hora" else "1 hora e 30 minutos") {
+                SheetOption(durationLabel(minutes), onClick = {
                     controller.setSleepTimer(minutes)
                     onDismiss()
-                }
+                })
             }
-            Option("Fim da música", selected = state.sleepAtEndOfTrack) {
+            SheetOption("Fim da música", selected = state.sleepAtEndOfTrack, onClick = {
                 controller.sleepAtEndOfTrack()
                 onDismiss()
-            }
+            })
             if (state.sleepTimerOn) {
-                Option("Desligar timer", color = MuteifyColors.Error) {
+                SheetOption("Desligar timer", color = MuteifyColors.Error, onClick = {
                     controller.cancelSleepTimer()
                     onDismiss()
-                }
+                })
             }
         }
     }
 }
 
-@Composable
-private fun Option(label: String, selected: Boolean = false, color: Color = Color.White, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.screen, vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = if (selected) MuteifyColors.Lime else color, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Outlined.Check, null, tint = MuteifyColors.Lime)
+/** "5 minutos", "1 hora", "1 hora e 30 minutos". */
+private fun durationLabel(minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    val hourText = if (hours == 1) "1 hora" else "$hours horas"
+    return when {
+        hours == 0 -> "$minutes minutos"
+        rest == 0 -> hourText
+        else -> "$hourText e $rest minutos"
     }
 }

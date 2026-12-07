@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,10 +30,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.appViewModel
+import com.muteify.app.core.AppInfo
 import com.muteify.app.core.common.formatDuration
+import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.CircleIconButton
+import com.muteify.app.core.design.ErrorText
 import com.muteify.app.core.design.GeneratedArtwork
+import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.ScreenTitle
@@ -103,10 +106,10 @@ private fun LazyListScope.linkForm(state: ImportUiState, viewModel: ImportViewMo
                     }
                 })
             }
-            state.error?.let { Text(it, color = MuteifyColors.Error, style = MaterialTheme.typography.bodySmall) }
+            state.error?.let { ErrorText(it) }
             if (state.loading) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    CircularProgressIndicator(Modifier.size(20.dp), color = MuteifyColors.Lime, strokeWidth = 2.dp)
+                    LoadingSpinner(size = 20.dp)
                     Text("Lendo a playlist…", style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
                 }
             } else {
@@ -125,7 +128,7 @@ private fun LazyListScope.linkForm(state: ImportUiState, viewModel: ImportViewMo
                     color = MuteifyColors.TextSecondary,
                 )
                 Text(
-                    "Só playlists públicas. O Muteify guarda título, artista, duração e capa; nada de áudio.",
+                    "Só playlists públicas. O ${AppInfo.NAME} guarda título, artista, duração e capa; nada de áudio.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MuteifyColors.TextTertiary,
                 )
@@ -149,7 +152,7 @@ private fun LazyListScope.preview(preview: ImportedPlaylist, state: ImportUiStat
                     Text(preview.provider.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MuteifyColors.Lime)
                     Text(preview.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull(preview.owner, songCount(preview.tracks.size)).joinToString(" · "),
+                        metaLine(preview.owner, songCount(preview.tracks.size)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MuteifyColors.TextSecondary,
                         maxLines = 1,
@@ -166,7 +169,7 @@ private fun LazyListScope.preview(preview: ImportedPlaylist, state: ImportUiStat
                 maxLength = ImportViewModel.NAME_MAX,
                 modifier = Modifier.fillMaxWidth(),
             )
-            state.error?.let { Text(it, color = MuteifyColors.Error, style = MaterialTheme.typography.bodySmall) }
+            state.error?.let { ErrorText(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PrimaryButton(
                     if (state.saving) "Salvando…" else "Salvar playlist",
@@ -181,7 +184,7 @@ private fun LazyListScope.preview(preview: ImportedPlaylist, state: ImportUiStat
     itemsIndexed(preview.tracks) { index, track ->
         TrackRow(
             title = track.title,
-            subtitle = listOfNotNull(track.artist, track.album).joinToString(" · "),
+            subtitle = metaLine(track.artist, track.album),
             artworkSeed = track.album ?: track.artist,
             artworkUrl = track.artworkUrl,
             leadingIndex = index + 1,

@@ -216,16 +216,18 @@ on screen until the database sends it back.
   row.
 - `PlayerBar` is the mini player: a 60 dp card drawn over the bottom navigation's fade
   (`BottomBarClearance` leaves 88 dp in lists), with cover, title, devices, favorite,
-  play/pause and a progress line. At 600 dp and wider it also has previous, next and stop.
+  play/pause and a progress line, on the cover's color. At 600 dp and wider it also has
+  previous, next and stop.
   Dragging it sideways skips (left: `next`, right: `previous(restartFirst = false)`, which
   always goes back a song) once past a quarter of its width; dragging it down past 60 % of
   its height calls `stop`. Shared controls (`Controls`, `SeekBar`) are in
   `PlayerControls.kt`. The full screen is `NowPlayingScreen.kt`: the sharp cover in the
-  middle, the controls anchored at the bottom, and behind them a gradient from the cover's
-  color to the app background. `core/design/CoverColor.kt` reads that color with Palette
-  (vibrant, else dominant, else muted swatch of a 128 px copy), caps its saturation and
-  keeps its lightness between 16 and 34 % so white text stays readable, and caches it per
-  cover URL.
+  middle, the controls anchored at the bottom, and behind them the cover itself, blurred
+  under a dark gradient (the blur needs Android 12+). The mini player and the lyrics card
+  are filled with the cover's color: `animatedCoverColor` in `core/design/CoverColor.kt`
+  reads it with Palette (vibrant, else dominant, else muted swatch of a 128 px copy), caps
+  its saturation and keeps its lightness between 16 and 34 % so white text stays readable,
+  caches it per cover URL and eases between tracks.
 - The player uses Muteify's own controls (`controls=0`), no related videos from other
   channels (`rel=0`) and no annotations.
 
@@ -260,6 +262,24 @@ and lime `#C6F24E` for actions and active states. Typeface: Plus Jakarta Sans (O
 bundled). A standard full-width bottom bar with the active item in lime. Covers without an
 image are gradients from the palette, with a stable seed (the playlist id). Content is at
 most 760 dp wide on tablets and desktop windows.
+
+The theme lives in `core/design/`, and screens take every value from there instead of
+writing their own:
+
+- `Color.kt`: `MuteifyColors`, with the palette, the `OnMedia*` whites for text over
+  covers and cover-tinted surfaces, `Scrim`, `CoverFallback` and the generated-cover
+  gradients.
+- `Theme.kt`: `Spacing`, `Corners` (badge, small, compact, row, panel, cover, pill) and
+  `MuteifyTheme`.
+- `Components.kt`: shared pieces such as `SectionHeader`, `ListSectionHeader`,
+  `PrimaryButton`, `SecondaryButton`, `FavoriteButton`, `LoadingSpinner`, `LoadingRow`,
+  `ErrorText`, `TrackRow`, and the bottom sheet kit (`MuteifySheet`, `SheetTitle`,
+  `SheetOption`) used by the queue, devices and sleep timer.
+
+`core/AppInfo.kt` holds the app name, the GitHub repository and the user agents sent to
+LRCLIB, GitHub, Spotify and YouTube Music. `core/common/Text.kt` has `metaLine()` for the
+"a · b · c" subtitles, and `core/playback/QueueItems.kt` turns a `Track` into a
+`QueueItem`.
 
 Logo: a music note in a circle with a gradient stroke ([`docs/logo.png`](logo.png)). It
 produces `drawable-nodpi/ic_launcher_logo.png` (adaptive icon foreground and splash) and

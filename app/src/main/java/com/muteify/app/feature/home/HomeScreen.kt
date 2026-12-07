@@ -1,12 +1,5 @@
 package com.muteify.app.feature.home
 
-import com.muteify.app.data.charts.ChartCard
-import com.muteify.app.data.charts.Chart
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.muteify.app.core.design.playlistArtworkSeed
-import com.muteify.app.core.common.songCount
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,9 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LibraryAdd
@@ -35,23 +28,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import com.muteify.app.domain.model.MixSeed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.appViewModel
+import com.muteify.app.core.common.VARIOUS_ARTISTS
+import com.muteify.app.core.common.metaLine
+import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.CircleIconButton
+import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.EmptyState
+import com.muteify.app.core.design.ErrorText
 import com.muteify.app.core.design.GeneratedArtwork
+import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyChip
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.SectionHeader
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
+import com.muteify.app.core.design.playlistArtworkSeed
+import com.muteify.app.data.charts.Chart
+import com.muteify.app.data.charts.ChartCard
 import com.muteify.app.domain.model.AlbumSummary
+import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.navigation.BottomBarClearance
 import com.muteify.app.navigation.CollectionKind
@@ -99,22 +101,16 @@ fun HomeScreen(
         }
         if (state.recentlyPlayed.isNotEmpty() && state.shows(HomeFilter.TRACKS)) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    SectionHeader("Tocadas recentemente", Modifier.padding(horizontal = Spacing.screen))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = Spacing.screen),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-                    ) {
-                        items(state.recentlyPlayed, key = { it.id }) { track ->
-                            CoverCard(
-                                seed = track.album ?: track.artist,
-                                title = track.title,
-                                subtitle = track.artist,
-                                imageUrl = track.artworkUrl,
-                                onClick = { viewModel.play(track) },
-                                size = 124.dp,
-                            )
-                        }
+                Carousel("Tocadas recentemente") {
+                    items(state.recentlyPlayed, key = { it.id }) { track ->
+                        CoverCard(
+                            seed = track.album ?: track.artist,
+                            title = track.title,
+                            subtitle = track.artist,
+                            imageUrl = track.artworkUrl,
+                            onClick = { viewModel.play(track) },
+                            size = SmallCover,
+                        )
                     }
                 }
             }
@@ -145,26 +141,15 @@ fun HomeScreen(
         }
         if (state.playlists.isNotEmpty() && state.shows(HomeFilter.PLAYLISTS)) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    SectionHeader(
-                        "Playlists recentes",
-                        Modifier.padding(horizontal = Spacing.screen),
-                        actionLabel = "Ver todas",
-                        onAction = { onOpenLibrary(LibraryTab.PLAYLISTS) },
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = Spacing.screen),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-                    ) {
-                        items(state.playlists, key = { it.id }) { playlist ->
-                            CoverCard(
-                                seed = playlistArtworkSeed(playlist.id),
-                                title = playlist.name,
-                                subtitle = songCount(playlist.trackCount),
-                                imageUrl = playlist.artworkUrl,
-                                onClick = { onOpenPlaylist(playlist.id) },
-                            )
-                        }
+                Carousel("Playlists recentes", actionLabel = "Ver todas", onAction = { onOpenLibrary(LibraryTab.PLAYLISTS) }) {
+                    items(state.playlists, key = { it.id }) { playlist ->
+                        CoverCard(
+                            seed = playlistArtworkSeed(playlist.id),
+                            title = playlist.name,
+                            subtitle = songCount(playlist.trackCount),
+                            imageUrl = playlist.artworkUrl,
+                            onClick = { onOpenPlaylist(playlist.id) },
+                        )
                     }
                 }
             }
@@ -232,9 +217,9 @@ private fun FeaturedCard(playlist: PlaylistSummary, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${songCount(playlist.trackCount)} · ${playlist.sourceLabel}",
+                    metaLine(songCount(playlist.trackCount), playlist.sourceLabel),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MuteifyColors.Background.copy(alpha = 0.7f),
+                    color = MuteifyColors.Background.copy(alpha = 0.7f), // dark text on the lavender card
                 )
             }
             GeneratedArtwork(
@@ -253,30 +238,46 @@ private fun AlbumsRow(
     onOpenLibrary: (String) -> Unit,
     onOpenCollection: (String, Long, String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader(
-            "Álbuns",
-            Modifier.padding(horizontal = Spacing.screen),
-            actionLabel = "Ver todos",
-            onAction = { onOpenLibrary(LibraryTab.ALBUMS) },
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = Spacing.screen),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-        ) {
-            items(albums, key = { it.id }) { album ->
-                CoverCard(
-                    seed = album.title,
-                    title = album.title,
-                    subtitle = album.artist ?: "Vários artistas",
-                    imageUrl = album.artworkUrl,
-                    onClick = { onOpenCollection(CollectionKind.ALBUM, album.id, album.title) },
-                )
-            }
+    Carousel("Álbuns", actionLabel = "Ver todos", onAction = { onOpenLibrary(LibraryTab.ALBUMS) }) {
+        items(albums, key = { it.id }) { album ->
+            CoverCard(
+                seed = album.title,
+                title = album.title,
+                subtitle = album.artist ?: VARIOUS_ARTISTS,
+                imageUrl = album.artworkUrl,
+                onClick = { onOpenCollection(CollectionKind.ALBUM, album.id, album.title) },
+            )
         }
     }
 }
 
+private val LargeCover = 156.dp
+private val SmallCover = 124.dp
+
+/** A titled, horizontally scrolling row of [CoverCard]s, with an optional error under it. */
+@Composable
+private fun Carousel(
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    error: String? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        SectionHeader(title, Modifier.padding(horizontal = Spacing.screen), actionLabel, onAction)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.screen),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+            content = content,
+        )
+        error?.let { ErrorText(it, Modifier.padding(horizontal = Spacing.screen)) }
+    }
+}
+
+/**
+ * Cover with a title and subtitle under it. [badge] labels the cover's corner ("MIX");
+ * [loading] darkens it under a spinner while it opens.
+ */
 @Composable
 private fun CoverCard(
     seed: String,
@@ -284,14 +285,38 @@ private fun CoverCard(
     subtitle: String,
     imageUrl: String?,
     onClick: () -> Unit,
-    size: Dp = 156.dp,
+    size: Dp = LargeCover,
+    badge: String? = null,
+    loading: Boolean = false,
 ) {
     // No rounded clip on the column: its bottom corner cut the first letter of the subtitle.
     Column(
         Modifier.width(size).clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        GeneratedArtwork(seed = seed, label = title, modifier = Modifier.size(size), imageUrl = imageUrl)
+        Box {
+            GeneratedArtwork(seed = seed, label = title, modifier = Modifier.size(size), imageUrl = imageUrl)
+            if (badge != null) {
+                Text(
+                    badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MuteifyColors.Background,
+                    modifier = Modifier
+                        .padding(Spacing.sm)
+                        .background(MuteifyColors.Lime, Corners.Badge)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            if (loading) {
+                Box(
+                    Modifier.size(size).clip(Corners.Cover).background(MuteifyColors.Scrim),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingSpinner()
+                }
+            }
+        }
         Spacer(Modifier.size(Spacing.xs))
         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
@@ -307,78 +332,33 @@ private fun CoverCard(
 /** "Mix <artist>" cards: each plays the artist's most played song and then its radio. */
 @Composable
 private fun MixesRow(mixes: List<MixSeed>, opening: Long?, error: String?, onOpen: (MixSeed) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader("Seus mixes", Modifier.padding(horizontal = Spacing.screen))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = Spacing.screen),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-        ) {
-            items(mixes, key = { it.artistId }) { mix ->
-                Box {
-                    CoverCard(
-                        seed = mix.artistName,
-                        title = "Mix ${mix.artistName}",
-                        subtitle = "${mix.artistName} e parecidos",
-                        imageUrl = mix.artworkUrl,
-                        onClick = { onOpen(mix) },
-                    )
-                    Text(
-                        "MIX",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MuteifyColors.Background,
-                        modifier = Modifier
-                            .padding(Spacing.sm)
-                            .background(MuteifyColors.Lime, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                    if (opening == mix.artistId) {
-                        Box(
-                            Modifier.size(156.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.55f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(color = MuteifyColors.Lime, strokeWidth = 3.dp)
-                        }
-                    }
-                }
-            }
-        }
-        error?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.Error, modifier = Modifier.padding(horizontal = Spacing.screen))
+    Carousel("Seus mixes", error = error) {
+        items(mixes, key = { it.artistId }) { mix ->
+            CoverCard(
+                seed = mix.artistName,
+                title = "Mix ${mix.artistName}",
+                subtitle = "${mix.artistName} e parecidos",
+                imageUrl = mix.artworkUrl,
+                onClick = { onOpen(mix) },
+                badge = "MIX",
+                loading = opening == mix.artistId,
+            )
         }
     }
 }
 
 @Composable
 private fun ChartsRow(cards: List<ChartCard>, opening: String?, error: String?, onOpen: (Chart) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader("Em alta no Spotify", Modifier.padding(horizontal = Spacing.screen))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = Spacing.screen),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-        ) {
-            items(cards, key = { it.chart.playlistId }) { card ->
-                Box {
-                    CoverCard(
-                        seed = card.chart.title,
-                        title = card.chart.title,
-                        subtitle = card.chart.subtitle,
-                        imageUrl = card.imageUrl,
-                        onClick = { onOpen(card.chart) },
-                    )
-                    if (opening == card.chart.playlistId) {
-                        Box(
-                            Modifier.size(156.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.55f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(color = MuteifyColors.Lime, strokeWidth = 3.dp)
-                        }
-                    }
-                }
-            }
-        }
-        error?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.Error, modifier = Modifier.padding(horizontal = Spacing.screen))
+    Carousel("Em alta no Spotify", error = error) {
+        items(cards, key = { it.chart.playlistId }) { card ->
+            CoverCard(
+                seed = card.chart.title,
+                title = card.chart.title,
+                subtitle = card.chart.subtitle,
+                imageUrl = card.imageUrl,
+                onClick = { onOpen(card.chart) },
+                loading = opening == card.chart.playlistId,
+            )
         }
     }
 }

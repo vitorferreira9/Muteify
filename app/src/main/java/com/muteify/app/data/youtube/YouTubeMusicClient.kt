@@ -1,5 +1,6 @@
 package com.muteify.app.data.youtube
 
+import com.muteify.app.core.AppInfo
 import com.muteify.app.core.network.postJson
 import com.muteify.app.data.importer.ImportException
 import kotlinx.serialization.json.Json
@@ -83,7 +84,7 @@ class YouTubeMusicClient(private val http: OkHttpClient) {
             "Referer" to "https://music.youtube.com/",
             "X-YouTube-Client-Name" to "67",
             "X-YouTube-Client-Version" to CLIENT_VERSION,
-            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+            "User-Agent" to AppInfo.DESKTOP_BROWSER_USER_AGENT,
         )
     }
 }

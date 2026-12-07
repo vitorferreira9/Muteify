@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.repository.mainArtist
 import com.muteify.app.data.youtube.YouTubeRadio
@@ -101,7 +102,7 @@ class CollectionViewModel(
     /** Plays the page's library songs from [index]. */
     fun play(index: Int) {
         val list = tracks.value ?: return
-        player.play(list.map { QueueItem(it.id, it.title, it.artist, it.artworkUrl, it.durationMs) }, index)
+        player.play(list.map { it.toQueueItem() }, index)
     }
 
     /** Plays the popular songs from [index]; each joins the library only when it plays. */
@@ -116,7 +117,7 @@ class CollectionViewModel(
         _mixLoading.value = true
         viewModelScope.launch {
             try {
-                val own = tracks.value?.firstOrNull()?.let { QueueItem(it.id, it.title, it.artist, it.artworkUrl, it.durationMs) }
+                val own = tracks.value?.firstOrNull()?.toQueueItem()
                 val queue = when {
                     own != null -> radio.mix(own)
                     else -> (_popular.value as? PopularSongs.Loaded)?.songs?.firstOrNull()

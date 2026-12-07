@@ -3,7 +3,10 @@ package com.muteify.app.core.design
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-/** Muteify palette: near-black base, violet/magenta accents and a lime highlight. */
+/**
+ * Muteify palette: near-black base, violet/magenta accents and a lime highlight. Every
+ * color the app draws comes from here; screens never write a `Color(0x…)` of their own.
+ */
 object MuteifyColors {
     val Background = Color(0xFF07060B)
     val Surface = Color(0xFF121019)
@@ -21,6 +24,33 @@ object MuteifyColors {
     val TextSecondary = Color(0xFFA7A1B6)
     val TextTertiary = Color(0xFF6E6880)
     val Error = Color(0xFFFF6B81)
+
+    /**
+     * Text and icons drawn over artwork or a cover-tinted surface (the player, lyrics,
+     * cover labels), from full white down to the disabled state.
+     */
+    val OnMedia = Color.White
+    val OnMediaStrong = Color.White.copy(alpha = 0.85f)
+    val OnMediaSecondary = Color.White.copy(alpha = 0.7f)
+    val OnMediaMuted = Color.White.copy(alpha = 0.6f)
+    val OnMediaFaint = Color.White.copy(alpha = 0.32f)
+    val OnMediaDisabled = Color.White.copy(alpha = 0.25f)
+
+    /** Darkens a cover while something loads over it. */
+    val Scrim = Color.Black.copy(alpha = 0.55f)
+
+    /** Deep violet used where a cover color is expected but none can be read. */
+    val CoverFallback = Color(0xFF2A1450)
+
+    /** Gradient pairs for generated covers, so placeholders never look random. */
+    val ArtworkGradients = listOf(
+        Violet to Magenta,
+        Magenta to Color(0xFFFF9A7A),
+        Color(0xFF3B2A7A) to Lavender,
+        Color(0xFF5A3FD9) to Color(0xFF39C6E0),
+        Color(0xFF6B8A1F) to Lime,
+        Color(0xFF8A2F6E) to Lavender,
+    )
 
     /** Brand gradient, used sparingly: hero words, the app mark, active progress. */
     val BrandGradient = Brush.linearGradient(listOf(Violet, Magenta, Lime))

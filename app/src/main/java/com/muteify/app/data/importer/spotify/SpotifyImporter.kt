@@ -1,5 +1,6 @@
 package com.muteify.app.data.importer.spotify
 
+import com.muteify.app.core.AppInfo
 import com.muteify.app.core.network.getText
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.ImportLink
@@ -103,7 +104,7 @@ class SpotifyImporter(private val http: OkHttpClient) {
         private const val COVER_CONCURRENCY = 8
         private val SONG_COUNT = Regex("<meta name=\"music:song_count\" content=\"(\\d+)\"")
         private val BROWSER_HEADERS = mapOf(
-            "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
+            "User-Agent" to AppInfo.MOBILE_BROWSER_USER_AGENT,
             "Accept-Language" to "pt-BR,pt;q=0.9,en;q=0.8",
         )
     }

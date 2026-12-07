@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -25,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.MuteifyColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -151,7 +151,7 @@ class ReorderState<T> internal constructor(
 
     private companion object {
         const val EDGE_SCROLL = 24f
-        val RowShape = RoundedCornerShape(14.dp)
+        val RowShape = Corners.Row
     }
 }
 

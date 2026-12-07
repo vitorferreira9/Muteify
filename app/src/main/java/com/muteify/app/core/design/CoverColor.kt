@@ -2,6 +2,8 @@ package com.muteify.app.core.design
 
 import android.content.Context
 import android.util.LruCache
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,29 +22,36 @@ import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Violet used when a track has no cover or its colors cannot be read. */
-val DefaultCoverColor = Color(0xFF2A1450)
-
 private const val SAMPLE_SIZE = 128
 private const val MAX_LIGHTNESS = 0.34f
 private const val MIN_LIGHTNESS = 0.16f
 private const val MAX_SATURATION = 0.75f
+private const val FADE_MS = 600
 
 private val cache = LruCache<String, Int>(64)
 
 /**
- * The cover's main color, darkened so white text stays readable on it, as Spotify tints
- * Now Playing. Null until the cover is read; [DefaultCoverColor] when there is no cover.
+ * The cover's main color, darkened so white text stays readable on it, as Spotify tints its
+ * mini player and lyrics. It eases from track to track; until the cover is read, and when
+ * there is none, it is [MuteifyColors.CoverFallback].
  */
+@Composable
+fun animatedCoverColor(artworkUrl: String?): Color {
+    val target = rememberCoverColor(artworkUrl) ?: MuteifyColors.CoverFallback
+    val color by animateColorAsState(target, animationSpec = tween(FADE_MS), label = "coverColor")
+    return color
+}
+
+/** [animatedCoverColor] without the easing: null until the cover is read. */
 @Composable
 fun rememberCoverColor(artworkUrl: String?): Color? {
     val context = LocalContext.current
     var color by remember(artworkUrl) { mutableStateOf(artworkUrl?.let { cache.get(it) }?.let(::Color)) }
     LaunchedEffect(artworkUrl) {
         if (artworkUrl == null) {
-            color = DefaultCoverColor
+            color = MuteifyColors.CoverFallback
         } else if (color == null) {
-            color = coverColor(context, artworkUrl)?.let(::Color) ?: DefaultCoverColor
+            color = coverColor(context, artworkUrl)?.let(::Color) ?: MuteifyColors.CoverFallback
         }
     }
     return color
@@ -65,7 +74,7 @@ private suspend fun coverColor(context: Context, url: String): Int? {
 }
 
 /** Keeps the hue, caps saturation and holds lightness in a dark band. */
-internal fun backdropColor(rgb: Int): Int {
+private fun backdropColor(rgb: Int): Int {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(rgb, hsl)
     hsl[1] = hsl[1].coerceAtMost(MAX_SATURATION)

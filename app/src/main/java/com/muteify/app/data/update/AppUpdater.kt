@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
 import com.muteify.app.BuildConfig
+import com.muteify.app.core.AppInfo
 import com.muteify.app.core.network.getText
 import com.muteify.app.data.local.UserPreferencesRepository
 import kotlinx.coroutines.CancellationException
@@ -121,7 +122,7 @@ class AppUpdater(
     private suspend fun fetchLatest(): Release? {
         val result = http.getText(
             BuildConfig.UPDATE_API,
-            mapOf("Accept" to "application/vnd.github+json", "User-Agent" to USER_AGENT),
+            mapOf("Accept" to "application/vnd.github+json", "User-Agent" to AppInfo.USER_AGENT),
         )
         if (result.code == 404) return null // no release yet
         if (result.code != 200) throw IOException("GitHub answered ${result.code}")
@@ -129,11 +130,11 @@ class AppUpdater(
     }
 
     private suspend fun download(release: Release) {
-        val file = File(dir, "Muteify-${release.version}.apk")
+        val file = File(dir, AppInfo.apkFileName(release.version))
         clearDownloads(keep = file)
         try {
             val expected = release.checksumUrl?.let { url ->
-                parseChecksum(http.getText(url, mapOf("User-Agent" to USER_AGENT)).body)
+                parseChecksum(http.getText(url, mapOf("User-Agent" to AppInfo.USER_AGENT)).body)
                     ?: throw IOException("unreadable checksum")
             }
             if (!(file.isFile && expected != null && sha256(file) == expected)) {
@@ -157,7 +158,7 @@ class AppUpdater(
     private suspend fun fetchFile(release: Release, target: File) = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val partial = File(dir, target.name + ".part")
-        val request = Request.Builder().url(release.apkUrl).header("User-Agent", USER_AGENT).build()
+        val request = Request.Builder().url(release.apkUrl).header("User-Agent", AppInfo.USER_AGENT).build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("download answered ${response.code}")
             val body = response.body
@@ -225,7 +226,7 @@ class AppUpdater(
     }
 
     private suspend fun install(release: Release) {
-        val file = File(dir, "Muteify-${release.version}.apk")
+        val file = File(dir, AppInfo.apkFileName(release.version))
         if (!file.isFile) {
             _state.value = UpdateState.Idle
             return
@@ -297,7 +298,6 @@ class AppUpdater(
 
     companion object {
         private const val TAG = "MuteifyUpdate"
-        private const val USER_AGENT = "Muteify (https://github.com/vitorferreira9/Muteify)"
         private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
     }
 }

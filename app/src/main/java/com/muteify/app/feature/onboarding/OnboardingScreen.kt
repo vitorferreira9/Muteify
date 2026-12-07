@@ -36,6 +36,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.muteify.app.R
+import com.muteify.app.core.AppInfo
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.Spacing
@@ -103,7 +104,7 @@ private fun BrandMark() {
             modifier = Modifier.size(52.dp),
         )
         Column {
-            Text("Muteify", style = MaterialTheme.typography.titleLarge, color = MuteifyColors.Lime)
+            Text(AppInfo.NAME, style = MaterialTheme.typography.titleLarge, color = MuteifyColors.Lime)
             Text("Música para cada momento", style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
         }
     }

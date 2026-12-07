@@ -44,7 +44,7 @@ import com.muteify.app.core.design.FullScreenMessage
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.PlayerController
-import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.data.matching.MatchingService
 import androidx.compose.foundation.layout.Column
@@ -117,7 +117,7 @@ class PlaylistDetailViewModel(
         val start = entries.getOrNull(index) ?: return
         val playable = entries.filter { it.track.id !in missing || it === start }
         player.play(
-            playable.map { QueueItem(it.track.id, it.track.title, it.track.artist, it.track.artworkUrl, it.track.durationMs) },
+            playable.map { it.track.toQueueItem() },
             playable.indexOf(start),
             sourceId = playlistId,
         )

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -32,13 +31,10 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Watch
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,14 +44,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.MuteifySheet
+import com.muteify.app.core.design.SheetOption
+import com.muteify.app.core.design.SheetTitle
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.AudioOutput
 import com.muteify.app.core.playback.AudioOutputs
@@ -95,7 +94,7 @@ fun DevicesButton(modifier: Modifier = Modifier, compact: Boolean = false) {
     val external = active.kind != OutputKind.PHONE
     Row(
         modifier
-            .clip(RoundedCornerShape(50))
+            .clip(Corners.Pill)
             .clickable {
                 if (BluetoothPermission != null && !context.hasBluetoothPermission()) {
                     askPermission.launch(BluetoothPermission)
@@ -110,7 +109,7 @@ fun DevicesButton(modifier: Modifier = Modifier, compact: Boolean = false) {
         Icon(
             if (external) active.kind.icon else Icons.Filled.DevicesOther,
             contentDescription = "Dispositivos: tocando em ${active.name}",
-            tint = if (external) MuteifyColors.Lime else Color.White.copy(alpha = 0.85f),
+            tint = if (external) MuteifyColors.Lime else MuteifyColors.OnMediaStrong,
             modifier = Modifier.size(if (compact) 20.dp else 22.dp),
         )
         if (external && !compact) {
@@ -139,7 +138,6 @@ fun DevicesButton(modifier: Modifier = Modifier, compact: Boolean = false) {
  * media between connected devices, so choosing one opens its output switcher; a paired
  * device that is not connected opens the Bluetooth settings.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DevicesSheet(
     outputs: AudioOutputs,
@@ -148,11 +146,7 @@ private fun DevicesSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MuteifyColors.SurfaceHigh,
-    ) {
+    MuteifySheet(onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -160,38 +154,28 @@ private fun DevicesSheet(
                 .navigationBarsPadding()
                 .padding(bottom = Spacing.lg),
         ) {
-            SectionLabel("Tocando em")
+            SheetTitle("Tocando em")
             OutputRow(outputs.active, subtitle = "Tocando agora", active = true, onClick = null)
 
             val others = outputs.connected.drop(1)
             if (others.isNotEmpty()) {
-                SectionLabel("Conectados")
+                SheetTitle("Conectados")
                 others.forEach { output ->
                     OutputRow(output, subtitle = "Toque para tocar aqui", active = false, onClick = { context.openOutputSwitcher() })
                 }
             }
-            ActionRow(Icons.Filled.SwapHoriz, "Trocar saída de áudio") { context.openOutputSwitcher() }
+            SheetOption("Trocar saída de áudio", icon = Icons.Filled.SwapHoriz, onClick = { context.openOutputSwitcher() })
 
             if (outputs.paired.isNotEmpty()) {
-                SectionLabel("Pareados")
+                SheetTitle("Pareados")
                 outputs.paired.forEach { output ->
                     OutputRow(output, subtitle = "Toque para conectar", active = false, onClick = { context.openBluetoothSettings() })
                 }
             }
             if (!hasPermission) PermissionCard(onRequestPermission)
-            ActionRow(Icons.Filled.Bluetooth, "Configurações de Bluetooth") { context.openBluetoothSettings() }
+            SheetOption("Configurações de Bluetooth", icon = Icons.Filled.Bluetooth, onClick = { context.openBluetoothSettings() })
         }
     }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md, bottom = Spacing.xs),
-    )
 }
 
 @Composable
@@ -204,14 +188,14 @@ private fun OutputRow(output: AudioOutput, subtitle: String, active: Boolean, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        val tint = if (active) MuteifyColors.Lime else Color.White
+        val tint = if (active) MuteifyColors.Lime else MuteifyColors.OnMedia
         Icon(
             output.kind.icon,
             contentDescription = null,
             tint = tint,
             modifier = Modifier
                 .size(44.dp)
-                .background((if (active) MuteifyColors.Lime else Color.White).copy(alpha = 0.12f), CircleShape)
+                .background((if (active) MuteifyColors.Lime else MuteifyColors.OnMedia).copy(alpha = 0.12f), CircleShape)
                 .padding(10.dp),
         )
         Column(Modifier.weight(1f)) {
@@ -222,20 +206,6 @@ private fun OutputRow(output: AudioOutput, subtitle: String, active: Boolean, on
     }
 }
 
-@Composable
-private fun ActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.screen, vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Icon(icon, null, tint = MuteifyColors.TextSecondary, modifier = Modifier.padding(horizontal = 10.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
-}
 
 @Composable
 private fun PermissionCard(onRequestPermission: () -> Unit) {
@@ -243,7 +213,7 @@ private fun PermissionCard(onRequestPermission: () -> Unit) {
         Modifier
             .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
             .fillMaxWidth()
-            .background(MuteifyColors.Violet.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+            .background(MuteifyColors.Violet.copy(alpha = 0.22f), Corners.Panel)
             .padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {

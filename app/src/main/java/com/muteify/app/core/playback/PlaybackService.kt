@@ -28,6 +28,7 @@ import coil3.toBitmap
 import com.muteify.app.MainActivity
 import com.muteify.app.MuteifyApplication
 import com.muteify.app.R
+import com.muteify.app.core.AppInfo
 import com.muteify.app.data.repository.LibraryRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,14 +83,14 @@ class PlaybackService : Service() {
         controller = container.player
         library = container.library
         wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Muteify:playback")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "${AppInfo.NAME}:playback")
             .apply { setReferenceCounted(false) }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
             },
         )
-        session = MediaSession(this, "Muteify").apply {
+        session = MediaSession(this, AppInfo.NAME).apply {
             setCallback(SessionCallback())
             setSessionActivity(openAppIntent())
             isActive = true

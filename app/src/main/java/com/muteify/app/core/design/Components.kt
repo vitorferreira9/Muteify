@@ -1,12 +1,11 @@
 package com.muteify.app.core.design
 
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,10 +13,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,8 +35,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Soft violet glow at the top of a screen, as in the brand references. */
@@ -61,12 +71,18 @@ fun SectionHeader(
                 style = MaterialTheme.typography.labelLarge,
                 color = MuteifyColors.TextSecondary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(Corners.Small)
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
             )
         }
     }
+}
+
+/** [SectionHeader] as a list item: inset like the screen's content, with a little air. */
+@Composable
+fun ListSectionHeader(title: String) {
+    SectionHeader(title, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm))
 }
 
 @Composable
@@ -105,6 +121,25 @@ fun CircleIconButton(
     }
 }
 
+/** Heart toggle used by track rows, the mini player and Now Playing; magenta when on. */
+@Composable
+fun FavoriteButton(
+    isFavorite: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = MuteifyColors.TextSecondary,
+    iconSize: Dp = 24.dp,
+) {
+    IconButton(onClick = onToggle, modifier = modifier) {
+        Icon(
+            if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            contentDescription = if (isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+            tint = if (isFavorite) MuteifyColors.Magenta else tint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -138,42 +173,71 @@ fun EmptyState(
     }
 }
 
+/** Main call to action: lime pill. */
 @Composable
 fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    PillButton(label, onClick, modifier, enabled, MuteifyColors.Lime, MuteifyColors.OnLime)
+}
+
+/** Secondary action next to a [PrimaryButton]: dark pill. */
+@Composable
+fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    PillButton(label, onClick, modifier, enabled, MuteifyColors.SurfaceHigh, MuteifyColors.TextPrimary)
+}
+
+@Composable
+private fun PillButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    container: Color,
+    content: Color,
+) {
     Box(
         modifier = modifier
             .height(48.dp)
             .clip(CircleShape)
-            .background(if (enabled) MuteifyColors.Lime else MuteifyColors.SurfaceHighest)
+            .background(if (enabled) container else MuteifyColors.SurfaceHighest)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = Spacing.xl),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) MuteifyColors.OnLime else MuteifyColors.TextTertiary,
+            color = if (enabled) content else MuteifyColors.TextTertiary,
         )
     }
 }
 
+/** The app's progress spinner: lime, with a stroke that suits its size. */
 @Composable
-fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Box(
-        modifier = modifier
-            .height(48.dp)
-            .clip(CircleShape)
-            .background(MuteifyColors.SurfaceHigh)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) MuteifyColors.TextPrimary else MuteifyColors.TextTertiary,
-        )
+fun LoadingSpinner(
+    modifier: Modifier = Modifier,
+    size: Dp? = null,
+    color: Color = MuteifyColors.Lime,
+) {
+    val stroke = if (size != null && size <= 24.dp) 2.dp else 3.dp
+    CircularProgressIndicator(
+        modifier = if (size != null) modifier.size(size) else modifier,
+        color = color,
+        strokeWidth = stroke,
+    )
+}
+
+/** A spinner centered in a list, while a section loads. */
+@Composable
+fun LoadingRow(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
+        LoadingSpinner()
     }
+}
+
+/** A short error under the thing that failed. */
+@Composable
+fun ErrorText(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.Error, modifier = modifier)
 }
 
 /** One track line: artwork, title, subtitle and a trailing slot. */
@@ -193,7 +257,7 @@ fun TrackRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(Corners.Row)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -258,4 +322,60 @@ fun FullScreenMessage(text: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(text, color = MuteifyColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/** The app's bottom sheet: fully expanded, on the raised surface color. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MuteifySheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MuteifyColors.SurfaceHigh,
+        content = content,
+    )
+}
+
+/**
+ * A tappable line of a [MuteifySheet]: an optional icon, the label, and a check when it is
+ * the [selected] option.
+ */
+@Composable
+fun SheetOption(
+    label: String,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    selected: Boolean = false,
+    color: Color = MuteifyColors.TextPrimary,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.screen, vertical = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = MuteifyColors.TextSecondary, modifier = Modifier.padding(horizontal = 10.dp))
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) MuteifyColors.Lime else color,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) Icon(Icons.Outlined.Check, null, tint = MuteifyColors.Lime)
+    }
+}
+
+/** Bold title of a section inside a [MuteifySheet]. */
+@Composable
+fun SheetTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier.padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md, bottom = Spacing.xs),
+    )
 }

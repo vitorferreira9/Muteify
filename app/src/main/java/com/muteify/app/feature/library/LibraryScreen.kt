@@ -5,6 +5,8 @@ import com.muteify.app.core.design.MuteifyColors
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.Add
 import com.muteify.app.core.design.playlistArtworkSeed
+import com.muteify.app.core.common.VARIOUS_ARTISTS
+import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -106,10 +108,13 @@ fun LibraryScreen(
                     )
                 }
                 items(state.playlists, key = { it.id }) { p ->
-                    val duration = if (p.totalDurationMs > 0) " · ${formatDuration(p.totalDurationMs)}" else ""
                     TrackRow(
                         title = p.name,
-                        subtitle = "${p.sourceLabel} · ${songCount(p.trackCount)}$duration",
+                        subtitle = metaLine(
+                            p.sourceLabel,
+                            songCount(p.trackCount),
+                            p.totalDurationMs.takeIf { it > 0 }?.let(::formatDuration),
+                        ),
                         artworkSeed = playlistArtworkSeed(p.id),
                         artworkUrl = p.artworkUrl,
                         onClick = { onOpenPlaylist(p.id) },
@@ -124,7 +129,7 @@ fun LibraryScreen(
                 items(state.albums, key = { it.id }) { a ->
                     TrackRow(
                         title = a.title,
-                        subtitle = "${a.artist ?: "Vários artistas"} · ${songCount(a.trackCount)}",
+                        subtitle = metaLine(a.artist ?: VARIOUS_ARTISTS, songCount(a.trackCount)),
                         artworkSeed = a.title,
                         artworkUrl = a.artworkUrl,
                         onClick = { onOpenCollection(CollectionKind.ALBUM, a.id, a.title) },
@@ -139,7 +144,7 @@ fun LibraryScreen(
                 items(state.artists, key = { it.id }) { a ->
                     TrackRow(
                         title = a.name,
-                        subtitle = "${songCount(a.trackCount)}",
+                        subtitle = songCount(a.trackCount),
                         artworkSeed = a.name,
                         onClick = { onOpenCollection(CollectionKind.ARTIST, a.id, a.name) },
                         modifier = rowModifier,

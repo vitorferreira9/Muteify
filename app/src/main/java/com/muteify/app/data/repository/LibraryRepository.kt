@@ -1,6 +1,7 @@
 package com.muteify.app.data.repository
 
 import androidx.room.withTransaction
+import com.muteify.app.core.AppInfo
 import com.muteify.app.core.common.textKey
 import com.muteify.app.core.common.playlistCoverFrom
 import com.muteify.app.core.database.MuteifyDatabase
@@ -291,7 +292,7 @@ private fun PlaylistSummaryRow.toModel() = PlaylistSummary(
     id = playlist.id,
     name = playlist.name,
     description = playlist.description,
-    sourceLabel = if (playlist.sourceProvider == LOCAL_SOURCE) "Muteify"
+    sourceLabel = if (playlist.sourceProvider == LOCAL_SOURCE) AppInfo.NAME
     else MusicProvider.fromId(playlist.sourceProvider)?.label ?: playlist.sourceProvider,
     artworkUrl = playlist.artworkUri,
     trackCount = trackCount,
