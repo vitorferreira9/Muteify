@@ -44,6 +44,7 @@ app/src/main/java/com/muteify/app/
 │   ├── sync/                 PlaylistSyncService
 │   ├── youtube/              YouTube Music web client and parser
 │   ├── lyrics/               LRCLIB client, LRC parser
+│   ├── update/               self-update from GitHub releases
 │   ├── local/                DataStore (UserPreferencesRepository)
 │   └── repository/           LibraryRepository
 ├── domain/model/             models used by the UI
@@ -185,6 +186,30 @@ on screen until the database sends it back.
   controls anchored at the bottom.
 - The player uses Muteify's own controls (`controls=0`), no related videos from other
   channels (`rel=0`) and no annotations.
+
+## Updates
+
+`AppUpdater` (`data/update/`, in the `AppContainer`) reads
+`api.github.com/repos/vitorferreira9/Muteify/releases/latest` on launch, at most every six
+hours and only while "Atualizar automaticamente" is on (Settings can check at any time).
+Drafts, pre-releases and releases without an APK yet are ignored; the tag gives the
+`versionCode` with the release workflow's formula.
+
+A newer APK is downloaded to `cacheDir/updates`, checked against the release's `.sha256`
+file, and opened with `getPackageArchiveInfo` to make sure it is Muteify at that version.
+It is installed with a `PackageInstaller` session; `UpdateInstallReceiver` gets the
+result and opens Android's confirmation when one is needed. Android itself refuses an APK
+signed with another key.
+
+The session asks for `USER_ACTION_NOT_REQUIRED` (Android 12+), which Android honors when
+Muteify installed the running version itself. In that case the update is installed from
+`MainActivity.onStop` when nothing is playing, since installing restarts the app.
+Otherwise `UpdateDialog` offers it, first sending the user to the "install unknown apps"
+permission if needed.
+
+Release builds always use the updater. Debug builds use it only with
+`-PupdateApi=<url>`, and allow cleartext HTTP so they can be tested against a local
+server.
 
 ## Visual identity
 

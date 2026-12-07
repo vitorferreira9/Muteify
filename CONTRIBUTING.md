@@ -43,24 +43,41 @@ release notes.
 
 ## Releases
 
-Releases are built and published by
-[`.github/workflows/release.yml`](.github/workflows/release.yml) when a version tag is
-pushed:
+Write commit messages (or squash-merge titles) as
+[Conventional Commits](https://www.conventionalcommits.org): `feat:` for a new feature
+(minor version), `fix:` for a bug fix (patch version), `feat!:` or a `BREAKING CHANGE:`
+footer for a major version. `chore:`, `docs:`, `refactor:` and `test:` make no release.
+
+On every push to `main`,
+[`.github/workflows/release-please.yml`](.github/workflows/release-please.yml) updates a
+pull request titled `chore(main): release x.y.z` with the next version and
+`CHANGELOG.md`. Merging it creates the tag and the GitHub release, then calls
+[`.github/workflows/release.yml`](.github/workflows/release.yml) to build the APK. The
+current version is kept in `.release-please-manifest.json`.
+
+A version tag can still be pushed by hand, which runs the same build:
 
 ```sh
 git tag v1.2.0
 git push origin v1.2.0
 ```
 
-The workflow:
+The release build:
 
 1. derives `versionName` (`1.2.0`) and `versionCode` (`major × 10000 + minor × 100 +
    patch`) from the tag;
 2. runs the unit tests and builds a minified, signed release APK;
-3. publishes a GitHub release with `Muteify-1.2.0.apk`, its SHA-256 checksum and notes
-   generated from merged pull requests.
+3. attaches `Muteify-1.2.0.apk` and its SHA-256 checksum to the release (a tag pushed by
+   hand gets a new release with notes generated from merged pull requests).
 
-A tag with a suffix, such as `v1.3.0-beta.1`, becomes a pre-release.
+A tag with a suffix, such as `v1.3.0-beta.1`, becomes a pre-release, which installed apps
+do not update to.
+
+Installed apps find new versions through `releases/latest` of the GitHub API
+(`data/update/AppUpdater.kt`). They need the APK asset (`*.apk`) and its `*.apk.sha256`
+file on the release, so keep those names. To test the updater, build a debug APK with
+`-PupdateApi=<url>` pointing to a JSON file shaped like GitHub's release response;
+debug builds without it never look for updates.
 
 ### Signing
 

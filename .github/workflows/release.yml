@@ -1,10 +1,17 @@
 name: Release
 
-# Push a tag such as v1.2.3 (or v1.2.3-beta.1 for a pre-release) to build, sign and
-# publish a GitHub release with the APK and notes generated from merged pull requests.
+# Builds, signs and publishes the APK of a release. Release Please calls it after
+# merging its release pull request (see release-please.yml); pushing a tag such as
+# v1.2.3 (or v1.2.3-beta.1 for a pre-release) by hand does the same.
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to build, such as v1.2.3
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -16,6 +23,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-java@v6
         with:
@@ -31,7 +40,9 @@ jobs:
 
       - name: Read version from tag
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           IFS=. read -r MAJOR MINOR PATCH <<< "${VERSION%%-*}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> "$GITHUB_ENV"
@@ -69,6 +80,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          FLAGS=(--title "Muteify $VERSION" --generate-notes --verify-tag)
-          [[ "$VERSION" == *-* ]] && FLAGS+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" dist/* "${FLAGS[@]}"
+          # Release Please has already created the release with its changelog: attach the
+          # APK. A tag pushed by hand has none yet: create it with generated notes.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            FLAGS=(--title "Muteify $VERSION" --generate-notes --verify-tag)
+            [[ "$VERSION" == *-* ]] && FLAGS+=(--prerelease)
+            gh release create "$TAG" dist/* "${FLAGS[@]}"
+          fi

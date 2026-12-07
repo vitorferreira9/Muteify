@@ -25,7 +25,8 @@ function Build-Muteify {
 # Reinstall keeping app data (-r), as the device may hold the user's own library.
 function Install-Muteify {
     $apk = Join-Path $script:Root 'app\build\outputs\apk\debug\app-debug.apk'
-    Invoke-Adb install -r $apk
+    # -d: debug builds have versionCode 1, lower than release or updater test builds.
+    Invoke-Adb install -r -d $apk
 }
 
 function Start-Muteify {

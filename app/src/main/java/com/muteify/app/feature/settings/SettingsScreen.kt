@@ -21,7 +21,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.BuildConfig
+import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
+import com.muteify.app.data.update.UpdateState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.ScreenTitle
@@ -43,6 +48,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val preferences: UserPreferencesRepository) : ViewModel() {
+    fun setAutoUpdate(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAutoUpdate(enabled) }
+    }
+
     fun setPlaybackProvider(provider: PlaybackProvider) {
         viewModelScope.launch { preferences.setPlaybackProvider(provider) }
     }
@@ -95,6 +104,7 @@ fun SettingsScreen() {
                 )
             }
         }
+        UpdatesCard(autoUpdate = loaded.autoUpdate, onAutoUpdate = viewModel::setAutoUpdate)
         SettingsCard("Privacidade") {
             Text(
                 "Sem conta e sem servidor: playlists, favoritos e preferências ficam só neste aparelho e não entram no backup em nuvem do Android.",
@@ -107,6 +117,55 @@ fun SettingsScreen() {
             InfoRow("Fonte", "Plus Jakarta Sans · SIL OFL 1.1")
         }
     }
+}
+
+@Composable
+private fun UpdatesCard(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
+    val updater = appContainer().updater
+    if (!updater.enabled) return
+    val state by updater.state.collectAsStateWithLifecycle()
+    SettingsCard("Atualizações") {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(value = autoUpdate, role = Role.Switch, onValueChange = onAutoUpdate),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Atualizar automaticamente", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Baixa novas versões do GitHub e instala quando nada está tocando.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MuteifyColors.TextSecondary,
+                )
+            }
+            Spacer(Modifier.width(Spacing.md))
+            Switch(
+                checked = autoUpdate,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedTrackColor = MuteifyColors.Lime, checkedThumbColor = MuteifyColors.Background),
+            )
+        }
+        Text(updateStatus(state), style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
+        when (val s = state) {
+            is UpdateState.Ready -> PrimaryButton(
+                "Instalar versão ${s.release.version}",
+                onClick = { if (updater.canInstall()) updater.installNow() else updater.openInstallPermission() },
+            )
+            UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> Unit
+            else -> PrimaryButton("Verificar atualizações", onClick = updater::checkNow)
+        }
+    }
+}
+
+private fun updateStatus(state: UpdateState): String = when (state) {
+    UpdateState.Idle -> "Versão ${BuildConfig.VERSION_NAME}."
+    UpdateState.Checking -> "Procurando atualizações…"
+    UpdateState.UpToDate -> "Você está na versão mais recente (${BuildConfig.VERSION_NAME})."
+    is UpdateState.Downloading -> "Baixando a versão ${state.release.version}… ${(state.progress * 100).toInt()}%"
+    is UpdateState.Ready -> "A versão ${state.release.version} está pronta para instalar."
+    is UpdateState.Installing -> "Instalando a versão ${state.release.version}…"
+    is UpdateState.Failed -> state.message
 }
 
 @Composable

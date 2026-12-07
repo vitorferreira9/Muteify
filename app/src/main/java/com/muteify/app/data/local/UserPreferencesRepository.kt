@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,8 @@ data class UserPreferences(
     val onboardingDone: Boolean,
     val displayName: String,
     val playbackProvider: PlaybackProvider,
+    /** Download new versions from GitHub and install them when the app is idle. */
+    val autoUpdate: Boolean,
 )
 
 class UserPreferencesRepository(context: Context) {
@@ -27,7 +30,19 @@ class UserPreferencesRepository(context: Context) {
             onboardingDone = prefs[ONBOARDING_DONE] ?: false,
             displayName = prefs[DISPLAY_NAME].orEmpty(),
             playbackProvider = PlaybackProvider.fromId(prefs[PLAYBACK_PROVIDER]),
+            autoUpdate = prefs[AUTO_UPDATE] ?: true,
         )
+    }
+
+    /** When the app last asked GitHub for a new version, in epoch milliseconds. */
+    val lastUpdateCheck: Flow<Long> = store.data.map { it[LAST_UPDATE_CHECK] ?: 0L }
+
+    suspend fun setAutoUpdate(enabled: Boolean) {
+        store.edit { it[AUTO_UPDATE] = enabled }
+    }
+
+    suspend fun setLastUpdateCheck(epochMs: Long) {
+        store.edit { it[LAST_UPDATE_CHECK] = epochMs }
     }
 
     suspend fun completeOnboarding(displayName: String) {
@@ -49,5 +64,7 @@ class UserPreferencesRepository(context: Context) {
         val PLAYBACK_PROVIDER = stringPreferencesKey("playback_provider")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val DISPLAY_NAME = stringPreferencesKey("display_name")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_update")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
     }
 }

@@ -24,6 +24,7 @@ import com.muteify.app.core.playback.PlaybackService
 import com.muteify.app.data.lyrics.LyricsRepository
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.sync.PlaylistSyncService
+import com.muteify.app.data.update.AppUpdater
 import com.muteify.app.data.youtube.YouTubeMusicClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,9 @@ class AppContainer(application: Application) {
     val lyrics: LyricsRepository by lazy { LyricsRepository(http, application.cacheDir) }
     val player: PlayerController by lazy {
         PlayerController(matching).apply { onActive = { PlaybackService.start(application) } }
+    }
+    val updater: AppUpdater by lazy {
+        AppUpdater(application, http, preferences, applicationScope, isPlaying = { player.state.value.isPlaying })
     }
 }
 

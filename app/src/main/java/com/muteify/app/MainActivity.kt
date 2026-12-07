@@ -16,6 +16,7 @@ import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.MuteifyTheme
 import com.muteify.app.data.local.UserPreferences
 import com.muteify.app.feature.onboarding.OnboardingScreen
+import com.muteify.app.feature.update.UpdateDialog
 import com.muteify.app.navigation.MuteifyApp
 import kotlinx.coroutines.launch
 
@@ -34,7 +35,9 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        val preferencesRepository = (application as MuteifyApplication).container.preferences
+        val container = (application as MuteifyApplication).container
+        val preferencesRepository = container.preferences
+        if (savedInstanceState == null) container.updater.checkOnLaunch()
         var preferencesLoaded = false
         splash.setKeepOnScreenCondition { !preferencesLoaded }
 
@@ -48,6 +51,7 @@ class MainActivity : ComponentActivity() {
                     preferencesLoaded = true
                     if (prefs.onboardingDone) {
                         MuteifyApp()
+                        UpdateDialog()
                     } else {
                         OnboardingScreen(
                             onFinish = { name -> scope.launch { preferencesRepository.completeOnboarding(name) } },
@@ -56,5 +60,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // A downloaded update installs while nobody is looking and nothing is playing.
+        if (!isChangingConfigurations) (application as MuteifyApplication).container.updater.onAppBackgrounded()
     }
 }

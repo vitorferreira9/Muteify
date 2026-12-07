@@ -31,6 +31,16 @@ android {
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Where the app looks for new versions. -PupdateApi=<url> points it elsewhere, for
+        // testing the updater against a local server.
+        val updateApi = findProperty("updateApi") as String?
+        buildConfigField(
+            "String",
+            "UPDATE_API",
+            "\"${updateApi ?: "https://api.github.com/repos/vitorferreira9/Muteify/releases/latest"}\"",
+        )
+        // Release builds update themselves; debug builds only when given a test source.
+        buildConfigField("boolean", "UPDATES_ENABLED", (updateApi != null).toString())
     }
 
     signingConfigs {
@@ -46,6 +56,7 @@ android {
 
     buildTypes {
         release {
+            buildConfigField("boolean", "UPDATES_ENABLED", "true")
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true

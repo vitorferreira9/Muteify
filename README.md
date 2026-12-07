@@ -151,11 +151,19 @@ Dependency injection is a small hand-written container, with no code generation.
 
 ## Releases
 
-Releases are automated. Pushing a tag such as `v1.2.0` runs
-[`release.yml`](.github/workflows/release.yml), which runs the tests, builds and signs the
-APK, and publishes a GitHub release with notes generated from the merged pull requests.
-Tags with a suffix, such as `v1.3.0-beta.1`, are published as pre-releases. See
-[CONTRIBUTING.md](CONTRIBUTING.md#releases) for the details.
+Releases are automated with [Release Please](https://github.com/googleapis/release-please).
+Commits on `main` follow [Conventional Commits](https://www.conventionalcommits.org)
+(`feat:`, `fix:`), and Release Please keeps a release pull request with the next version
+and its changelog. Merging it tags the version, and
+[`release.yml`](.github/workflows/release.yml) runs the tests, builds and signs the APK and
+attaches it to the release. See [CONTRIBUTING.md](CONTRIBUTING.md#releases) for the
+details.
+
+**Updates.** Installed copies check the latest release when opened (at most every six
+hours), download the new APK and verify its SHA-256. Android only accepts it if it is
+signed with the same key. The first update asks you to allow Muteify to install apps and
+to confirm. After that, on Android 12 and newer, updates install on their own when the app
+is in the background and nothing is playing. You can turn this off in Settings.
 
 ## Contributing
 
