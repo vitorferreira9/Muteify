@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/vitorferreira9/Muteify/compare/v0.5.0...v0.6.0) (2026-12-07)
+
+
+### Features
+
+* cover color on the mini player and lyrics ([2906c14](https://github.com/vitorferreira9/Muteify/commit/2906c146617158ba246b2380a50e38446af04887))
+* cover-colored Now Playing and swipe gestures on the mini player ([1880504](https://github.com/vitorferreira9/Muteify/commit/188050454abf78bc034c9482410c40e599ef5444))
+
+
+### Bug Fixes
+
+* one home mix per main artist ([188b4e6](https://github.com/vitorferreira9/Muteify/commit/188b4e65583c90f978fa5055199c49111ecce4d5))
+
 ## [0.5.0](https://github.com/vitorferreira9/Muteify/compare/v0.4.0...v0.5.0) (2026-12-07)
 
 
