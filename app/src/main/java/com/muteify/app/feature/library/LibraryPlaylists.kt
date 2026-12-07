@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.muteify.app.core.common.countOf
@@ -86,6 +88,18 @@ fun FolderArtwork() {
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Outlined.Folder, null, tint = MuteifyColors.TextSecondary, modifier = Modifier.size(26.dp))
+    }
+}
+
+/** Cover of the liked songs entry: a white heart on the brand gradient. */
+@Composable
+fun LikedSongsArtwork() {
+    Box(
+        Modifier.size(52.dp).clip(MaterialTheme.shapes.small)
+            .background(Brush.linearGradient(listOf(MuteifyColors.Violet, MuteifyColors.Lavender))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Favorite, null, tint = MuteifyColors.OnMedia, modifier = Modifier.size(24.dp))
     }
 }
 

@@ -60,8 +60,9 @@ private val tabs = listOf(
     LibraryTab.PLAYLISTS to "Playlists",
     LibraryTab.ALBUMS to "Álbuns",
     LibraryTab.ARTISTS to "Artistas",
-    LibraryTab.FAVORITES to "Favoritos",
 )
+
+private const val LIKED_TITLE = "Músicas curtidas"
 
 @Composable
 fun LibraryScreen(
@@ -86,6 +87,8 @@ fun LibraryScreen(
     var openFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
     val openFolder = state.folders.firstOrNull { it.id == openFolderId }?.takeIf { tab == LibraryTab.PLAYLISTS }
     BackHandler(enabled = openFolder != null) { openFolderId = null }
+    // Liked songs open like a folder from the playlists tab, not from a chip of their own.
+    BackHandler(enabled = tab == LibraryTab.FAVORITES) { tab = LibraryTab.PLAYLISTS }
     val entries = remember(state.playlists, state.folders, openFolder?.id) {
         libraryEntries(state.playlists, state.folders, openFolder?.id)
     }
@@ -149,7 +152,10 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 modifier = Modifier.padding(bottom = Spacing.md),
             ) {
-                items(tabs) { (id, label) -> MuteifyChip(label, selected = tab == id, onClick = { tab = id }) }
+                items(tabs) { (id, label) ->
+                    val selected = tab == id || (id == LibraryTab.PLAYLISTS && tab == LibraryTab.FAVORITES)
+                    MuteifyChip(label, selected = selected, onClick = { tab = id })
+                }
             }
         }
         if (state.loading) return@LazyColumn
@@ -157,6 +163,17 @@ fun LibraryScreen(
             LibraryTab.PLAYLISTS -> {
                 val folder = openFolder
                 if (folder == null) {
+                    item(key = "liked") {
+                        TrackRow(
+                            title = LIKED_TITLE,
+                            subtitle = metaLine("Playlist", songCount(state.favorites.size)),
+                            artworkSeed = LIKED_TITLE,
+                            onClick = { tab = LibraryTab.FAVORITES },
+                            pinned = true,
+                            artwork = { LikedSongsArtwork() },
+                            modifier = rowModifier,
+                        )
+                    }
                     emptyIf(state.playlists.isEmpty() && state.folders.isEmpty()) {
                         EmptyState(
                             Icons.Outlined.LibraryAdd,
@@ -168,8 +185,9 @@ fun LibraryScreen(
                     }
                 } else {
                     item {
-                        FolderHeader(
-                            folder,
+                        SubpageHeader(
+                            folder.name,
+                            folderCount(folder.playlistCount),
                             onBack = { openFolderId = null },
                             menu = { folderMenu(folder) },
                         )
@@ -252,6 +270,13 @@ fun LibraryScreen(
                 }
             }
             LibraryTab.FAVORITES -> {
+                item {
+                    SubpageHeader(
+                        LIKED_TITLE,
+                        songCount(state.favorites.size),
+                        onBack = { tab = LibraryTab.PLAYLISTS },
+                    )
+                }
                 emptyIf(state.favorites.isEmpty()) {
                     EmptyState(Icons.Outlined.FavoriteBorder, "Sem favoritos", "Toque no coração de uma música para salvá-la aqui.")
                 }
@@ -263,9 +288,9 @@ fun LibraryScreen(
     }
 }
 
-/** Title row of an open folder: back arrow, name, count and its menu. */
+/** Title row of an open folder or the liked songs: back arrow, name, count and an optional menu. */
 @Composable
-private fun FolderHeader(folder: PlaylistFolder, onBack: () -> Unit, menu: @Composable () -> Unit) {
+private fun SubpageHeader(title: String, subtitle: String, onBack: () -> Unit, menu: @Composable () -> Unit = {}) {
     Row(
         Modifier.padding(start = Spacing.xs, end = Spacing.md, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -274,8 +299,8 @@ private fun FolderHeader(folder: PlaylistFolder, onBack: () -> Unit, menu: @Comp
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar")
         }
         Column(Modifier.weight(1f)) {
-            Text(folder.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(folderCount(folder.playlistCount), style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
         }
         menu()
     }

@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,8 +42,6 @@ import com.muteify.app.core.common.VARIOUS_ARTISTS
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.ProfileAvatar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.ErrorText
@@ -68,7 +65,6 @@ import com.muteify.app.navigation.LibraryTab
 @Composable
 fun HomeScreen(
     onOpenPlaylist: (Long) -> Unit,
-    onOpenFavorites: () -> Unit,
     onOpenLibrary: (tab: String) -> Unit,
     onImport: () -> Unit,
     onOpenCollection: (kind: String, id: Long, title: String) -> Unit,
@@ -94,7 +90,6 @@ fun HomeScreen(
             Header(
                 name = state.displayName,
                 onOpenProfile = onOpenSettings,
-                onOpenFavorites = onOpenFavorites,
             )
         }
         item {
@@ -246,11 +241,11 @@ private fun PlaylistTile(playlist: PlaylistSummary, playing: Boolean, onClick: (
 
 private val TileHeight = 56.dp
 
-/** Avatar (opens Ajustes), a greeting for the time of day, and the favorites heart. */
+/** Avatar (opens Ajustes) and a greeting for the time of day. */
 @Composable
-private fun Header(name: String, onOpenProfile: () -> Unit, onOpenFavorites: () -> Unit) {
+private fun Header(name: String, onOpenProfile: () -> Unit) {
     Row(
-        Modifier.statusBarsPadding().padding(start = Spacing.screen, end = Spacing.sm, top = Spacing.md),
+        Modifier.statusBarsPadding().padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProfileAvatar(name, onClick = onOpenProfile)
@@ -263,9 +258,6 @@ private fun Header(name: String, onOpenProfile: () -> Unit, onOpenFavorites: () 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onOpenFavorites) {
-            Icon(Icons.Outlined.FavoriteBorder, "Favoritos", tint = MuteifyColors.TextPrimary)
-        }
     }
 }
 

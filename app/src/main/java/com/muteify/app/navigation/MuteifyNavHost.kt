@@ -104,7 +104,6 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                     composable<HomeRoute> {
                         HomeScreen(
                             onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
-                            onOpenFavorites = { navController.navigate(LibraryRoute(LibraryTab.FAVORITES)) },
                             onOpenLibrary = { tab -> navController.navigate(LibraryRoute(tab)) },
                             onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
                             onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
