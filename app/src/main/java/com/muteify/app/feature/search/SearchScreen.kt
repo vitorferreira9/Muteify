@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Close
@@ -73,6 +74,7 @@ import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.design.playlistArtworkSeed
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
+import com.muteify.app.data.youtube.YtArtistRef
 import com.muteify.app.data.youtube.YtMusicItem
 import com.muteify.app.feature.common.AddToPlaylistDialog
 import com.muteify.app.feature.common.MuteifyTextField
@@ -97,7 +99,7 @@ private val Genres = listOf(
 )
 
 @Composable
-fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
+fun SearchScreen(onOpenPlaylist: (Long) -> Unit, onOpenArtist: (browseId: String, name: String) -> Unit) {
     val viewModel = appViewModel { SearchViewModel(it.library, it.youTubeMusic, it.lyrics, it.preferences, it.player) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val remote by viewModel.remote.collectAsStateWithLifecycle()
@@ -216,8 +218,24 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                 item { CheckingLyrics() }
             }
 
-            // 2. The best YouTube Music result, unless the lyrics already answered.
-            val top = remoteItems.firstOrNull()?.takeIf { lyricMatches.isEmpty() && loaded?.checkingLyrics != true }
+            // 2. The best YouTube Music result, unless the lyrics already answered: the artist the
+            // query names, otherwise the first song.
+            val artist = loaded?.artist
+            if (artist != null) {
+                item { ListSectionHeader("Melhor resultado") }
+                item {
+                    ArtistResultCard(
+                        artist,
+                        onClick = {
+                            focus.clearFocus()
+                            viewModel.remember()
+                            onOpenArtist(artist.browseId, artist.name)
+                        },
+                        modifier = Modifier.padding(horizontal = Spacing.screen),
+                    )
+                }
+            }
+            val top = remoteItems.firstOrNull()?.takeIf { artist == null && lyricMatches.isEmpty() && loaded?.checkingLyrics != true }
             if (top != null) {
                 item { ListSectionHeader("Melhor resultado") }
                 item {
@@ -269,6 +287,7 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                             ListSectionHeader(
                                 when {
                                     top != null -> "Mais músicas"
+                                    artist != null -> "Músicas"
                                     lyricMatches.isNotEmpty() -> "Outras versões e resultados"
                                     else -> "No YouTube Music"
                                 },
@@ -446,6 +465,47 @@ private fun TopResultCard(item: YtMusicItem, playing: Boolean, onClick: () -> Un
                 Icon(Icons.Filled.PlayArrow, "Tocar ${item.title}", tint = MuteifyColors.OnLime, modifier = Modifier.size(28.dp))
             }
         }
+    }
+}
+
+/** Best result when the query names an artist: round photo, name and "Artista". */
+@Composable
+private fun ArtistResultCard(artist: YtArtistRef, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(MuteifyColors.Surface)
+            .clickable(onClick = onClick)
+            .padding(Spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GeneratedArtwork(
+            seed = artist.name,
+            label = artist.name,
+            modifier = Modifier.size(88.dp),
+            cornerRadius = 44.dp,
+            showLabel = false,
+            imageUrl = artist.thumbnailUrl,
+        )
+        Spacer(Modifier.width(Spacing.lg))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                artist.name,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                metaLine("Artista", artist.subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MuteifyColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Abrir ${artist.name}", tint = MuteifyColors.TextSecondary)
     }
 }
 

@@ -21,11 +21,14 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data class PlaylistRoute(val playlistId: Long)
 @Serializable data class CollectionRoute(val kind: String, val id: Long, val title: String)
+/** An artist's YouTube Music page, opened from search. */
+@Serializable data class ArtistRoute(val browseId: String, val name: String)
+/** An album, single or EP on YouTube Music. */
+@Serializable data class AlbumRoute(val browseId: String, val title: String)
 
 object LibraryTab {
     const val PLAYLISTS = "playlists"
     const val ALBUMS = "albums"
-    const val ARTISTS = "artists"
     const val FAVORITES = "favorites"
 }
 

@@ -47,9 +47,32 @@ class YouTubeMusicClient(private val http: OkHttpClient) {
             },
         )
 
+    /** Artists whose name matches [query], best first. */
+    suspend fun searchArtists(query: String): List<YtArtistRef> =
+        YtArtistParser.searchArtists(
+            post("search") {
+                put("query", query)
+                put("params", SearchFilter.ARTISTS.params)
+            },
+        )
+
+    /** An artist's page: top songs, albums, singles and similar artists. */
+    suspend fun artist(browseId: String): YtArtistPage =
+        YtArtistParser.artistPage(browse(browseId))
+            ?: throw ImportException("Resposta inesperada do YouTube Music.")
+
+    /** An album, single or EP with its tracks. */
+    suspend fun album(browseId: String): YtAlbumPage =
+        YtArtistParser.albumPage(browse(browseId))
+            ?: throw ImportException("Resposta inesperada do YouTube Music.")
+
+    /** First page of songs of a playlist (VL…), such as an artist's full top songs. */
+    suspend fun playlistSongs(browseId: String): List<YtMusicItem> = YtMusicParser.items(browse(browseId))
+
     enum class SearchFilter(val params: String) {
         SONGS("EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"),
         VIDEOS("EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"),
+        ARTISTS("EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"),
     }
 
     private suspend fun post(endpoint: String, body: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): JsonElement {

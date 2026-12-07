@@ -16,6 +16,9 @@ object PlaybackSource {
 
     fun mix(artistId: Long) = "mix:$artistId"
 
+    /** An artist's or album's YouTube Music page, by its browse id. */
+    fun remote(browseId: String) = "yt:$browseId"
+
     const val RECENT = "recent"
     const val SEARCH = "search"
 }

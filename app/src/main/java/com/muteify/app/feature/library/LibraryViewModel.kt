@@ -13,7 +13,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.muteify.app.domain.model.AlbumSummary
-import com.muteify.app.domain.model.ArtistSummary
 import com.muteify.app.domain.model.PlaylistFolder
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.domain.model.Track
@@ -28,7 +27,6 @@ data class LibraryUiState(
     val loading: Boolean = true,
     val playlists: List<PlaylistSummary> = emptyList(),
     val albums: List<AlbumSummary> = emptyList(),
-    val artists: List<ArtistSummary> = emptyList(),
     val favorites: List<Track> = emptyList(),
     val folders: List<PlaylistFolder> = emptyList(),
 )
@@ -37,11 +35,10 @@ class LibraryViewModel(private val library: LibraryRepository) : ViewModel() {
     val state: StateFlow<LibraryUiState> = combine(
         library.observePlaylists(),
         library.observeAlbums(),
-        library.observeArtists(),
         library.observeFavorites(),
         library.observeFolders(),
-    ) { playlists, albums, artists, favorites, folders ->
-        LibraryUiState(false, playlists, albums, artists, favorites, folders)
+    ) { playlists, albums, favorites, folders ->
+        LibraryUiState(false, playlists, albums, favorites, folders)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     fun setPinned(playlist: PlaylistSummary, pinned: Boolean) {

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +58,6 @@ import com.muteify.app.navigation.LibraryTab
 private val tabs = listOf(
     LibraryTab.PLAYLISTS to "Playlists",
     LibraryTab.ALBUMS to "Álbuns",
-    LibraryTab.ARTISTS to "Artistas",
 )
 
 private const val LIKED_TITLE = "Músicas curtidas"
@@ -250,21 +248,6 @@ fun LibraryScreen(
                         artworkUrl = a.artworkUrl,
                         onClick = { onOpenCollection(CollectionKind.ALBUM, a.id, a.title) },
                         highlighted = playback.isFrom(PlaybackSource.collection(CollectionKind.ALBUM, a.id)),
-                        modifier = rowModifier,
-                    )
-                }
-            }
-            LibraryTab.ARTISTS -> {
-                emptyIf(state.artists.isEmpty()) {
-                    EmptyState(Icons.Outlined.Person, "Nenhum artista", "Artistas aparecem conforme você importa músicas.")
-                }
-                items(state.artists, key = { it.id }) { a ->
-                    TrackRow(
-                        title = a.name,
-                        subtitle = songCount(a.trackCount),
-                        artworkSeed = a.name,
-                        onClick = { onOpenCollection(CollectionKind.ARTIST, a.id, a.name) },
-                        highlighted = playback.isFrom(PlaybackSource.collection(CollectionKind.ARTIST, a.id)),
                         modifier = rowModifier,
                     )
                 }

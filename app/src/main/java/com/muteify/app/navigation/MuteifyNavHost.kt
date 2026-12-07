@@ -1,5 +1,7 @@
 package com.muteify.app.navigation
 
+import com.muteify.app.feature.artist.AlbumScreen
+import com.muteify.app.feature.artist.ArtistScreen
 import com.muteify.app.feature.player.PlayerBar
 import com.muteify.app.feature.player.HiddenPlayerHost
 import androidx.compose.foundation.layout.WindowInsets
@@ -111,7 +113,10 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                         )
                     }
                     composable<SearchRoute> {
-                        SearchScreen(onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) })
+                        SearchScreen(
+                            onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                            onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
+                        )
                     }
                     composable<LibraryRoute> { entry ->
                         LibraryScreen(
@@ -135,6 +140,25 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                         PlaylistDetailScreen(
                             playlistId = entry.toRoute<PlaylistRoute>().playlistId,
                             onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable<ArtistRoute> { entry ->
+                        val route = entry.toRoute<ArtistRoute>()
+                        ArtistScreen(
+                            browseId = route.browseId,
+                            name = route.name,
+                            onBack = { navController.popBackStack() },
+                            onOpenAlbum = { id, title -> navController.navigate(AlbumRoute(id, title)) },
+                            onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
+                        )
+                    }
+                    composable<AlbumRoute> { entry ->
+                        val route = entry.toRoute<AlbumRoute>()
+                        AlbumScreen(
+                            browseId = route.browseId,
+                            title = route.title,
+                            onBack = { navController.popBackStack() },
+                            onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
                         )
                     }
                     composable<CollectionRoute> { entry ->

@@ -21,6 +21,7 @@ import com.muteify.app.data.lyrics.looksLikeLyrics
 import com.muteify.app.data.lyrics.lyricSnippet
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.youtube.YouTubeMusicClient
+import com.muteify.app.data.youtube.YtArtistRef
 import com.muteify.app.data.youtube.YtMusicItem
 import com.muteify.app.domain.model.MusicProvider
 import com.muteify.app.domain.model.PlaylistSummary
@@ -67,6 +68,8 @@ sealed interface RemoteResults {
         val items: List<YtMusicItem>,
         val lyricMatches: List<LyricResult> = emptyList(),
         val checkingLyrics: Boolean = false,
+        /** The artist the query names, shown as the best result and opening their page. */
+        val artist: YtArtistRef? = null,
     ) : RemoteResults
 
     data class Failed(val message: String) : RemoteResults
@@ -114,8 +117,15 @@ class SearchViewModel(
             }
             emit(RemoteResults.Loading)
             val lyricQuery = looksLikeLyrics(q)
+            var artist: YtArtistRef? = null
             val items = try {
-                youTubeMusic.search(if (lyricQuery) lyricSnippet(q) else q, YouTubeMusicClient.SearchFilter.SONGS).take(MAX_REMOTE)
+                coroutineScope {
+                    // A line of a song never names an artist; skip that search for one.
+                    val artistSearch = if (lyricQuery) null else async { artistNamed(q) }
+                    val songs = youTubeMusic.search(if (lyricQuery) lyricSnippet(q) else q, YouTubeMusicClient.SearchFilter.SONGS).take(MAX_REMOTE)
+                    artist = artistSearch?.await()
+                    songs
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -123,7 +133,7 @@ class SearchViewModel(
                 return@transformLatest
             }
             if (!lyricQuery || items.isEmpty()) {
-                emit(RemoteResults.Loaded(items))
+                emit(RemoteResults.Loaded(items, artist = artist))
                 return@transformLatest
             }
             // Show the plain results right away, then move the confirmed ones up.
@@ -154,6 +164,25 @@ class SearchViewModel(
                 val versions = items.filter { songKey(it) == key }
                 LyricResult(versions.firstOrNull { cleanTitle(it.title) == it.title } ?: versions.first(), hit.line)
             }
+    }
+
+    /**
+     * The first artist YouTube Music finds, when the query is (the start of) their name:
+     * "jorge verc" finds Jorge Vercillo, while "mpb" names no one. Failures just leave it out.
+     */
+    private suspend fun artistNamed(query: String): YtArtistRef? {
+        val key = textKey(query)
+        val found = try {
+            youTubeMusic.searchArtists(query)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        }
+        return found.take(ARTIST_CANDIDATES).firstOrNull { artist ->
+            val name = textKey(artist.name)
+            name.isNotEmpty() && ((key.length >= 3 && name.startsWith(key)) || key.startsWith(name))
+        }
     }
 
     /** "Amor de Índio" and "Amor De Índio (Ao Vivo)" are the same song. */
@@ -239,6 +268,8 @@ class SearchViewModel(
 
     private companion object {
         const val MAX_REMOTE = 20
+        /** Artists checked against the query: a misspelled name can put the right one second. */
+        const val ARTIST_CANDIDATES = 3
         /** How many results have their lyrics checked: the right song is nearly always in the top few. */
         const val LYRIC_CANDIDATES = 6
         const val LYRIC_TIMEOUT_MS = 4_000L

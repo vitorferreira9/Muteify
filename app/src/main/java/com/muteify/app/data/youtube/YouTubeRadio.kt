@@ -51,6 +51,9 @@ class YouTubeRadio(
             .map { toQueueItem(it, suggested = false) }
     }
 
+    /** YouTube Music songs (an artist's or album's) as a queue; each joins the library when it plays. */
+    fun queueItems(items: List<YtMusicItem>): List<QueueItem> = items.map { toQueueItem(it, suggested = false) }
+
     /** A song not yet in the library: saved by [trackIdFor] when its turn comes. */
     private fun toQueueItem(item: YtMusicItem, suggested: Boolean): QueueItem {
         val track = YouTubeImporter.toTrack(item, MusicProvider.YOUTUBE_MUSIC, album = item.album)

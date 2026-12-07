@@ -334,7 +334,7 @@ private val SmallCover = 124.dp
 
 /** A titled, horizontally scrolling row of [CoverCard]s, with an optional error under it. */
 @Composable
-private fun Carousel(
+internal fun Carousel(
     title: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
@@ -355,9 +355,10 @@ private fun Carousel(
 /**
  * Cover with a title and subtitle under it. [badge] labels the cover's corner ("MIX");
  * [loading] darkens it under a spinner while it opens.
+ * Shared with the artist page.
  */
 @Composable
-private fun CoverCard(
+internal fun CoverCard(
     seed: String,
     title: String,
     subtitle: String,
@@ -366,6 +367,8 @@ private fun CoverCard(
     size: Dp = LargeCover,
     badge: String? = null,
     loading: Boolean = false,
+    /** A circle, for artists. */
+    round: Boolean = false,
 ) {
     // No rounded clip on the column: its bottom corner cut the first letter of the subtitle.
     Column(
@@ -373,7 +376,13 @@ private fun CoverCard(
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Box {
-            GeneratedArtwork(seed = seed, label = title, modifier = Modifier.size(size), imageUrl = imageUrl)
+            GeneratedArtwork(
+                seed = seed,
+                label = title,
+                modifier = Modifier.size(size),
+                cornerRadius = if (round) size / 2 else 18.dp,
+                imageUrl = imageUrl,
+            )
             if (badge != null) {
                 Text(
                     badge,
