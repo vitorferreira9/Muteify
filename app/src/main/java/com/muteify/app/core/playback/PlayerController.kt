@@ -58,10 +58,12 @@ data class PlaybackState(
     val message: String? = null,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.OFF,
-    /** Playlist the queue came from, so its screen can show play/pause for it. */
-    val sourceId: Long? = null,
+    /** Where the queue came from ([PlaybackSource]), so only that list marks what plays. */
+    val source: String? = null,
     /** Increases with every new queue; the UI opens Now Playing when it changes. */
     val session: Int = 0,
+    /** Increases when Now Playing should open without a new queue (see [PlayerController.play]). */
+    val expandRequest: Int = 0,
     /** Sleep timer: when to pause, in [SystemClock.elapsedRealtime] milliseconds. */
     val sleepAt: Long? = null,
     /** Sleep timer set to pause when the current song ends. */
@@ -72,6 +74,12 @@ data class PlaybackState(
     val current: QueueItem? get() = queue.getOrNull(index)
     val hasNext: Boolean get() = index < queue.lastIndex || (repeat == RepeatMode.ALL && queue.isNotEmpty())
     val isPlaying: Boolean get() = status == PlayerStatus.PLAYING || status == PlayerStatus.BUFFERING
+
+    /** Whether the queue came from [source] (paused counts too). */
+    fun isFrom(source: String): Boolean = this.source == source && current != null
+
+    /** Whether library track [trackId] is the current song of a queue from [source]. */
+    fun isCurrent(source: String, trackId: Long): Boolean = isFrom(source) && current?.trackId == trackId
 }
 
 /**
@@ -132,10 +140,20 @@ class PlayerController(private val matching: MatchingService) {
     /** Video the last suggestions came from, so the same radio is not asked for twice. */
     private var extendedFrom: String? = null
 
-    fun play(queue: List<QueueItem>, startIndex: Int, sourceId: Long? = null) {
+    /**
+     * Starts [queue] at [startIndex]. Tapping the song that is already playing from the same
+     * [source] does not restart it: it resumes if paused and opens Now Playing.
+     */
+    fun play(queue: List<QueueItem>, startIndex: Int, source: String? = null) {
         if (queue.isEmpty()) return
         val start = startIndex.coerceIn(queue.indices)
         val old = _state.value
+        val current = old.current
+        if (source != null && old.source == source && current != null && sameSong(current, queue[start])) {
+            resume()
+            _state.update { it.copy(expandRequest = it.expandRequest + 1) }
+            return
+        }
         originalQueue = queue
         extendJob?.cancel()
         extendedFrom = null
@@ -144,8 +162,9 @@ class PlayerController(private val matching: MatchingService) {
             index = start,
             shuffle = false,
             repeat = old.repeat,
-            sourceId = sourceId,
+            source = source,
             session = old.session + 1,
+            expandRequest = old.expandRequest,
             sleepAt = old.sleepAt,
             sleepAtEndOfTrack = old.sleepAtEndOfTrack,
         )
@@ -659,6 +678,10 @@ class PlayerController(private val matching: MatchingService) {
         const val AUTOPLAY_REMAINING = 1
         const val AUTOPLAY_BATCH = 25
         const val TAG = "MuteifyPlayer"
+
+        /** Same library track, or the same video for songs not saved yet. */
+        fun sameSong(a: QueueItem, b: QueueItem): Boolean =
+            (a.isSaved && a.trackId == b.trackId) || (a.videoId != null && a.videoId == b.videoId)
 
         /** Same song for autoplay, whatever its source: title and artist, case ignored. */
         fun songKey(item: QueueItem): String = "${item.title.trim().lowercase()}|${item.artist.trim().lowercase()}"

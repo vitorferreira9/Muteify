@@ -82,8 +82,8 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                             artworkUrl = song.artworkUrl,
                             leadingIndex = index + 1,
                             onClick = { viewModel.playPopular(index) },
-                            highlighted = playback.current?.videoId == song.videoId ||
-                                (playback.current?.title == song.title && playback.current?.artist == song.artist),
+                            highlighted = playback.isFrom(viewModel.popularSource) &&
+                                playback.current?.videoId == song.videoId,
                             modifier = Modifier.padding(horizontal = Spacing.md),
                         ) {
                             TrackMenu(queueItem = { song })
@@ -109,7 +109,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                 viewModel::toggleFavorite,
                 Modifier.padding(horizontal = Spacing.md),
                 index = index + 1,
-                playing = playback.current?.trackId == track.id,
+                playing = playback.isCurrent(viewModel.source, track.id),
                 onClick = { viewModel.play(index) },
             )
         }

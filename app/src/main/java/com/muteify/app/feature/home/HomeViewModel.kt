@@ -2,6 +2,7 @@ package com.muteify.app.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.charts.Chart
@@ -70,7 +71,7 @@ class HomeViewModel(
                 if (queue.isEmpty()) {
                     _mixError.value = "Não foi possível montar o Mix ${mix.artistName} agora."
                 } else {
-                    player.play(queue, 0)
+                    player.play(queue, 0, PlaybackSource.mix(mix.artistId))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -134,7 +135,7 @@ class HomeViewModel(
 
     /** Plays a recently played song; autoplay carries on with songs like it. */
     fun play(track: Track) {
-        player.play(listOf(track.toQueueItem()), 0)
+        player.play(listOf(track.toQueueItem()), 0, PlaybackSource.RECENT)
     }
 
     fun setFilter(value: HomeFilter) {

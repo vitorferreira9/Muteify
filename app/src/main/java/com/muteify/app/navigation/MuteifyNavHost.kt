@@ -82,8 +82,9 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     val controller = appContainer().player
     val playback by controller.state.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(true) }
-    // A new queue opens Now Playing; shuffling or skipping inside it does not.
-    LaunchedEffect(playback.session) { if (playback.session > 0) expanded = true }
+    // A new queue opens Now Playing, and so does tapping the song already playing;
+    // shuffling or skipping inside the queue does not.
+    LaunchedEffect(playback.session, playback.expandRequest) { if (playback.session > 0) expanded = true }
     // Created at launch, not on the first play: the IFrame API is loaded and ready by the
     // time a song is picked, which saves a few seconds on the first track.
     val video = rememberYouTubePlayerView(controller)

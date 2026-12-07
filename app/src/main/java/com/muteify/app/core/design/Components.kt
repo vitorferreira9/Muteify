@@ -250,7 +250,10 @@ fun TrackRow(
     artworkUrl: String? = null,
     leadingIndex: Int? = null,
     onClick: (() -> Unit)? = null,
-    /** Marks the track that is playing now: lime title and an equalizer in place of the number. */
+    /**
+     * Marks what is playing now: lime title and an equalizer, in place of the number when
+     * there is one, otherwise after the text (a playlist row).
+     */
     highlighted: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
@@ -264,12 +267,7 @@ fun TrackRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         if (leadingIndex != null && highlighted) {
-            Icon(
-                Icons.Filled.GraphicEq,
-                contentDescription = "Tocando agora",
-                tint = MuteifyColors.Lime,
-                modifier = Modifier.size(width = 24.dp, height = 16.dp),
-            )
+            PlayingIndicator()
         } else if (leadingIndex != null) {
             Text(
                 "$leadingIndex",
@@ -303,8 +301,20 @@ fun TrackRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (leadingIndex == null && highlighted) PlayingIndicator()
         trailing()
     }
+}
+
+/** Lime equalizer that marks the song or playlist playing now. */
+@Composable
+fun PlayingIndicator(modifier: Modifier = Modifier) {
+    Icon(
+        Icons.Filled.GraphicEq,
+        contentDescription = "Tocando agora",
+        tint = MuteifyColors.Lime,
+        modifier = modifier.size(width = 24.dp, height = 16.dp),
+    )
 }
 
 @Composable

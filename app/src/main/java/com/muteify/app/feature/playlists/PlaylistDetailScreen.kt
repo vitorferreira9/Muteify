@@ -43,9 +43,10 @@ import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.design.FullScreenMessage
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
+import com.muteify.app.core.playback.PlaybackSource
+import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.toQueueItem
-import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.data.matching.MatchingService
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -119,13 +120,13 @@ class PlaylistDetailViewModel(
         player.play(
             playable.map { it.track.toQueueItem() },
             playable.indexOf(start),
-            sourceId = playlistId,
+            source = PlaybackSource.playlist(playlistId),
         )
     }
 
     /** Pauses or resumes when this playlist is the queue; otherwise starts it (anywhere, if shuffling). */
     fun playOrPause(entries: List<PlaylistEntry>, missing: Set<Long>) {
-        if (player.state.value.sourceId == playlistId && player.state.value.current != null) {
+        if (player.state.value.isFrom(PlaybackSource.playlist(playlistId))) {
             player.toggle()
             return
         }
@@ -205,7 +206,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 PlaylistActions(
-                    playingThis = playback.sourceId == playlist.id && playback.current != null,
+                    playingThis = playback.isFrom(PlaybackSource.playlist(playlist.id)),
                     isPlaying = playback.isPlaying,
                     shuffle = playback.shuffle,
                     canPlay = ready.match.matched > 0,
@@ -235,7 +236,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                     .then(if (playlist.isLocal) reorder.itemModifier(this, entry.position) else Modifier),
                 index = i + 1,
                 unavailable = entry.track.id in ready.missing,
-                playing = playback.current?.trackId == entry.track.id,
+                playing = playback.isCurrent(PlaybackSource.playlist(playlist.id), entry.track.id),
                 onClick = { viewModel.play(reorder.shown, ready.missing, i) },
                 moreActions = { close ->
                     if (playlist.isLocal) {

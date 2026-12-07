@@ -37,6 +37,8 @@ import com.muteify.app.core.design.ScreenTitle
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
 import com.muteify.app.feature.common.TrackListItem
+import com.muteify.app.appContainer
+import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.navigation.BottomBarClearance
 import com.muteify.app.navigation.CollectionKind
 import com.muteify.app.navigation.LibraryTab
@@ -57,6 +59,7 @@ fun LibraryScreen(
 ) {
     val viewModel = appViewModel { LibraryViewModel(it.library) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val playback by appContainer().player.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     val rowModifier = Modifier.padding(horizontal = Spacing.md)
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -118,6 +121,7 @@ fun LibraryScreen(
                         artworkSeed = playlistArtworkSeed(p.id),
                         artworkUrl = p.artworkUrl,
                         onClick = { onOpenPlaylist(p.id) },
+                        highlighted = playback.isFrom(PlaybackSource.playlist(p.id)),
                         modifier = rowModifier,
                     )
                 }
@@ -133,6 +137,7 @@ fun LibraryScreen(
                         artworkSeed = a.title,
                         artworkUrl = a.artworkUrl,
                         onClick = { onOpenCollection(CollectionKind.ALBUM, a.id, a.title) },
+                        highlighted = playback.isFrom(PlaybackSource.collection(CollectionKind.ALBUM, a.id)),
                         modifier = rowModifier,
                     )
                 }
@@ -147,6 +152,7 @@ fun LibraryScreen(
                         subtitle = songCount(a.trackCount),
                         artworkSeed = a.name,
                         onClick = { onOpenCollection(CollectionKind.ARTIST, a.id, a.name) },
+                        highlighted = playback.isFrom(PlaybackSource.collection(CollectionKind.ARTIST, a.id)),
                         modifier = rowModifier,
                     )
                 }

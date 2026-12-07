@@ -2,6 +2,7 @@ package com.muteify.app.feature.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.core.playback.toQueueItem
@@ -72,6 +73,11 @@ class CollectionViewModel(
 
     val playback = player.state
 
+    /** Queue sources of this page's two lists, so each marks only its own playing song. */
+    val source = PlaybackSource.collection(kind, id)
+    val popularSource = PlaybackSource.popular(id)
+    private val mixSource = PlaybackSource.mix(id)
+
     /** The name to search and show: the first of "BK, FYE & Nansy". */
     val artistName: String = mainArtist(title)
 
@@ -102,13 +108,13 @@ class CollectionViewModel(
     /** Plays the page's library songs from [index]. */
     fun play(index: Int) {
         val list = tracks.value ?: return
-        player.play(list.map { it.toQueueItem() }, index)
+        player.play(list.map { it.toQueueItem() }, index, source)
     }
 
     /** Plays the popular songs from [index]; each joins the library only when it plays. */
     fun playPopular(index: Int) {
         val songs = (_popular.value as? PopularSongs.Loaded)?.songs ?: return
-        player.play(songs, index)
+        player.play(songs, index, popularSource)
     }
 
     /** The artist's mix: a library song of theirs (or their top song) and its radio. */
@@ -124,7 +130,7 @@ class CollectionViewModel(
                         ?.let { top -> listOf(top) + radio.related(top.videoId!!).map { it.copy(suggested = false) }.filter { it.videoId != top.videoId } }
                         .orEmpty()
                 }
-                if (queue.isNotEmpty()) player.play(queue, 0)
+                if (queue.isNotEmpty()) player.play(queue, 0, mixSource)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

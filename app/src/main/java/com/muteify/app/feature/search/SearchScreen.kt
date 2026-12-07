@@ -16,8 +16,9 @@ import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.feature.common.TrackMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
+import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.common.formatDuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
@@ -159,12 +160,12 @@ class SearchViewModel(
     }
 
     fun playLocal(track: Track) {
-        player.play(listOf(track.toQueueItem()), 0)
+        player.play(listOf(track.toQueueItem()), 0, PlaybackSource.SEARCH)
     }
 
     /** Plays a YouTube Music result; it joins the library so it can be played and favorited. */
     fun playRemote(item: YtMusicItem) {
-        viewModelScope.launch { player.play(listOf(queueItemFor(item)), 0) }
+        viewModelScope.launch { player.play(listOf(queueItemFor(item)), 0, PlaybackSource.SEARCH) }
     }
 
     /** A YouTube Music result as a queue entry, saved to the library first. */
@@ -258,7 +259,8 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                             artworkSeed = item.artists.firstOrNull() ?: item.title,
                             artworkUrl = item.thumbnailUrl,
                             onClick = { viewModel.playRemote(item) },
-                            highlighted = playback.current?.title == item.title && playback.current?.artworkUrl == item.thumbnailUrl,
+                            highlighted = playback.isFrom(PlaybackSource.SEARCH) &&
+                                playback.current?.title == item.title && playback.current?.artworkUrl == item.thumbnailUrl,
                             modifier = Modifier.padding(horizontal = Spacing.md),
                         ) {
                             TrackMenu(queueItem = { viewModel.queueItemFor(item) }) { close ->
@@ -282,6 +284,7 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                         artworkSeed = playlistArtworkSeed(playlist.id),
                         artworkUrl = playlist.artworkUrl,
                         onClick = { onOpenPlaylist(playlist.id) },
+                        highlighted = playback.isFrom(PlaybackSource.playlist(playlist.id)),
                         modifier = Modifier.padding(horizontal = Spacing.md),
                     )
                 }
@@ -293,7 +296,7 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit) {
                         track,
                         viewModel::toggleFavorite,
                         Modifier.padding(horizontal = Spacing.md),
-                        playing = playback.current?.trackId == track.id,
+                        playing = playback.isCurrent(PlaybackSource.SEARCH, track.id),
                         onClick = { viewModel.playLocal(track) },
                     )
                 }
