@@ -35,6 +35,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import com.muteify.app.domain.model.MixSeed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,11 +66,14 @@ fun HomeScreen(
     onImport: () -> Unit,
     onOpenCollection: (kind: String, id: Long, title: String) -> Unit,
 ) {
-    val viewModel = appViewModel { HomeViewModel(it.library, it.preferences, it.charts, it.player) }
+    val viewModel = appViewModel { HomeViewModel(it.library, it.preferences, it.charts, it.player, it.radio) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val chartCards by viewModel.chartCards.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val chartError by viewModel.chartError.collectAsStateWithLifecycle()
+    val mixes by viewModel.mixes.collectAsStateWithLifecycle()
+    val openingMix by viewModel.openingMix.collectAsStateWithLifecycle()
+    val mixError by viewModel.mixError.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -113,6 +118,9 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+        if (mixes.isNotEmpty() && state.shows(HomeFilter.PLAYLISTS)) {
+            item { MixesRow(mixes, openingMix, mixError, onOpen = viewModel::playMix) }
         }
         if (state.filter == HomeFilter.ALL || state.filter == HomeFilter.PLAYLISTS) {
             item {
@@ -293,6 +301,51 @@ private fun CoverCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** "Mix <artist>" cards: each plays the artist's most played song and then its radio. */
+@Composable
+private fun MixesRow(mixes: List<MixSeed>, opening: Long?, error: String?, onOpen: (MixSeed) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        SectionHeader("Seus mixes", Modifier.padding(horizontal = Spacing.screen))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.screen),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+        ) {
+            items(mixes, key = { it.artistId }) { mix ->
+                Box {
+                    CoverCard(
+                        seed = mix.artistName,
+                        title = "Mix ${mix.artistName}",
+                        subtitle = "${mix.artistName} e parecidos",
+                        imageUrl = mix.artworkUrl,
+                        onClick = { onOpen(mix) },
+                    )
+                    Text(
+                        "MIX",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MuteifyColors.Background,
+                        modifier = Modifier
+                            .padding(Spacing.sm)
+                            .background(MuteifyColors.Lime, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                    if (opening == mix.artistId) {
+                        Box(
+                            Modifier.size(156.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = MuteifyColors.Lime, strokeWidth = 3.dp)
+                        }
+                    }
+                }
+            }
+        }
+        error?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.Error, modifier = Modifier.padding(horizontal = Spacing.screen))
+        }
     }
 }
 

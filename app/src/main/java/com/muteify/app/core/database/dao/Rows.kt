@@ -35,3 +35,13 @@ data class AlbumSummaryRow(
     @ColumnInfo(name = "track_count") val trackCount: Int,
     @ColumnInfo(name = "artwork_uri") val artworkUri: String? = null,
 )
+
+/** An artist to make a mix of: plays in the period, songs in the library, the song to start from. */
+data class MixSeedRow(
+    val id: Long,
+    val name: String,
+    val plays: Int,
+    @ColumnInfo(name = "track_count") val trackCount: Int,
+    @ColumnInfo(name = "seed_track_id") val seedTrackId: Long,
+    @ColumnInfo(name = "artwork_uri") val artworkUri: String?,
+)

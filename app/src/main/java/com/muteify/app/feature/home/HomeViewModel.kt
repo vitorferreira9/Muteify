@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.data.charts.Chart
+import com.muteify.app.data.youtube.YouTubeRadio
+import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.data.charts.ChartCard
 import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.importer.ImportException
@@ -40,11 +42,45 @@ data class HomeUiState(
 }
 
 class HomeViewModel(
-    library: LibraryRepository,
+    private val library: LibraryRepository,
     preferences: UserPreferencesRepository,
     private val charts: ChartsRepository,
     private val player: PlayerController,
+    private val radio: YouTubeRadio,
 ) : ViewModel() {
+    /** "Mix <artist>" cards: radios of the artists played most lately. */
+    val mixes: StateFlow<List<MixSeed>> =
+        library.observeMixSeeds(limit = 6).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Artist whose mix is being put together, for a spinner on its card. */
+    private val _openingMix = MutableStateFlow<Long?>(null)
+    val openingMix: StateFlow<Long?> = _openingMix.asStateFlow()
+    private val _mixError = MutableStateFlow<String?>(null)
+    val mixError: StateFlow<String?> = _mixError.asStateFlow()
+
+    fun playMix(mix: MixSeed) {
+        if (_openingMix.value != null) return
+        _openingMix.value = mix.artistId
+        _mixError.value = null
+        viewModelScope.launch {
+            try {
+                val seed = library.track(mix.seedTrackId)
+                    ?.let { QueueItem(it.id, it.title, it.artist, it.artworkUrl, it.durationMs) }
+                val queue = seed?.let { radio.mix(it) }.orEmpty()
+                if (queue.isEmpty()) {
+                    _mixError.value = "Não foi possível montar o Mix ${mix.artistName} agora."
+                } else {
+                    player.play(queue, 0)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _mixError.value = (e as? ImportException)?.message ?: "Não foi possível montar o Mix ${mix.artistName} agora."
+            } finally {
+                _openingMix.value = null
+            }
+        }
+    }
     private val filter = MutableStateFlow(HomeFilter.ALL)
 
     val chartCards: StateFlow<List<ChartCard>> = charts.cards

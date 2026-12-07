@@ -63,10 +63,11 @@ class AppContainer(application: Application) {
         PlaylistSyncService(library, linkImporter, matching, applicationScope)
     }
     val lyrics: LyricsRepository by lazy { LyricsRepository(http, application.cacheDir) }
+    val radio: YouTubeRadio by lazy { YouTubeRadio(youTubeMusic, library, preferences, matching) }
     val player: PlayerController by lazy {
         PlayerController(matching).apply {
             onActive = { PlaybackService.start(application) }
-            autoplay = YouTubeRadio(youTubeMusic, library, preferences)
+            autoplay = radio
             onPlayed = { trackId, positionMs, completed ->
                 applicationScope.launch { library.recordPlay(trackId, positionMs, completed) }
             }

@@ -70,3 +70,6 @@ data class ImportedTrack(
     val externalId: String? = null,
     val artworkUrl: String? = null,
 )
+
+/** A Home mix: YouTube Music's radio from [artistName]'s most played song. */
+data class MixSeed(val artistId: Long, val artistName: String, val seedTrackId: Long, val artworkUrl: String?)

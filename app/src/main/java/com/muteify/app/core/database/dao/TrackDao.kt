@@ -99,4 +99,22 @@ interface TrackDao {
             "GROUP BY track_id) h ON h.track_id = t.id ORDER BY h.last_played DESC LIMIT :limit",
     )
     fun observeRecentlyPlayed(limit: Int): Flow<List<TrackRow>>
+
+    /**
+     * Artists for the Home mixes: most played since [since] first, then those with the most
+     * songs in the library. Each comes with its most played song, the mix's seed and cover.
+     */
+    @Query(
+        "SELECT a.id, a.name, " +
+            "(SELECT COUNT(*) FROM playback_history h JOIN tracks ht ON ht.id = h.track_id " +
+            "WHERE ht.artist_id = a.id AND h.played_at > :since) AS plays, " +
+            "COUNT(t.id) AS track_count, " +
+            "(SELECT st.id FROM tracks st WHERE st.artist_id = a.id ORDER BY " +
+            "(SELECT COUNT(*) FROM playback_history sh WHERE sh.track_id = st.id) DESC, st.id LIMIT 1) AS seed_track_id, " +
+            "(SELECT st.artwork_uri FROM tracks st WHERE st.artist_id = a.id AND st.artwork_uri IS NOT NULL ORDER BY " +
+            "(SELECT COUNT(*) FROM playback_history sh WHERE sh.track_id = st.id) DESC, st.id LIMIT 1) AS artwork_uri " +
+            "FROM artists a JOIN tracks t ON t.artist_id = a.id GROUP BY a.id " +
+            "ORDER BY plays DESC, track_count DESC, a.name COLLATE NOCASE LIMIT :limit",
+    )
+    fun observeMixSeeds(since: Long, limit: Int): Flow<List<MixSeedRow>>
 }

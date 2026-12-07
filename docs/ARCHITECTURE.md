@@ -165,6 +165,22 @@ on screen until the database sends it back.
 - Each `QueueItem` has a `uid`, so the same track twice is two entries. `QueueSheet`
   lists what comes next; `moveInQueue` and `removeFromQueue` edit it, and with shuffle
   off the original order follows the edits.
+- `playNext` inserts right after the current song; `addToQueue` inserts before the first
+  autoplay suggestion, so your own picks play before suggested songs. Both update the
+  original order too, and start playback if nothing is playing. `feature/common/TrackMenu`
+  is the shared ⋮ menu that calls them.
+- Sleep timer (`feature/player/SleepTimer.kt`): `setSleepTimer(minutes)` pauses after a
+  delay; `sleepAtEndOfTrack` pauses when the current song ends. `PlaybackState.sleepAt`
+  and `sleepAtEndOfTrack` survive a new `play`; `stop` cancels the timer.
+- History: `onPlayed` fires once per queue entry after 30 s of playback or at its end,
+  and `LibraryRepository.recordPlay` writes a `playback_history` row. "Recently played"
+  on Home is the latest play per track. "Your mixes" groups the last 30 days of plays by
+  main artist (`mainArtist` drops "feat.", "&" and co-artists) and seeds
+  `YouTubeRadio.mix` with that artist's most played track: the seed plays first, then
+  YouTube Music's radio for its video.
+- Artist pages (`feature/library/CollectionScreen.kt`): `YouTubeRadio.popular` searches
+  YouTube Music songs for the main artist and keeps the top 10 whose artists include
+  them; "Play mix" uses the first library track as seed.
 - Autoplay (`core/playback/AutoplaySource.kt`, `data/youtube/YouTubeRadio.kt`): once the
   current song resolves and at most one song is left after it (repeat off), the
   controller asks the `AutoplaySource` for songs like the current video:

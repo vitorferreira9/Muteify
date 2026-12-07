@@ -13,6 +13,7 @@ import com.muteify.app.core.database.entity.PlaybackHistoryEntity
 import com.muteify.app.core.database.entity.PlaylistEntity
 import com.muteify.app.core.database.entity.PlaylistTrackEntity
 import com.muteify.app.core.database.entity.TrackEntity
+import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.ArtistSummary
 import com.muteify.app.domain.model.ImportedTrack
@@ -48,8 +49,16 @@ class LibraryRepository(
 
     fun observeRecentTracks(limit: Int): Flow<List<Track>> = tracks.observeRecent(limit).map(::toTracks)
 
+    suspend fun track(id: Long): Track? = tracks.findById(id)?.toModel(isFavorite = tracks.isFavorite(id))
+
     /** Songs the user listened to, latest first, each once. */
     fun observeRecentlyPlayed(limit: Int): Flow<List<Track>> = tracks.observeRecentlyPlayed(limit).map(::toTracks)
+
+    /** Artists to offer mixes of, favoring what was played in the last [days] days. */
+    fun observeMixSeeds(limit: Int, days: Int = 30): Flow<List<MixSeed>> =
+        tracks.observeMixSeeds(since = clock() - days * 86_400_000L, limit = limit).map { rows ->
+            rows.map { MixSeed(it.id, mainArtist(it.name), it.seedTrackId, it.artworkUri) }
+        }
 
     /** Records a listen: the history behind "Recently played" and, later, the mixes. */
     suspend fun recordPlay(trackId: Long, positionMs: Long, completed: Boolean) =
@@ -257,6 +266,10 @@ data class SyncChange(val added: Int, val removed: Int) {
         }
     }
 }
+
+/** "BK, FYE & Nansy" is stored as one artist; the first name is the one to show and search. */
+internal fun mainArtist(name: String): String =
+    name.split(",", " & ", " feat. ", " ft. ").first().trim().ifEmpty { name }
 
 private fun toTracks(rows: List<TrackRow>): List<Track> = rows.map { it.track.toModel(it.isFavorite) }
 

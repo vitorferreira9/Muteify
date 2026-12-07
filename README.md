@@ -61,6 +61,11 @@ stay in a local database on the device.
 **Discover**
 - Home shows Spotify's charts: Top 50 Brazil, Top Brazil, Top 50 Global, Top 50 USA and
   Today's Top Hits. Opening one imports it.
+- Recently played: the songs you listened to for at least 30 seconds, newest first.
+- Your mixes: one mix per artist you play most (last 30 days), built from YouTube Music's
+  radio for one of their songs.
+- Artist pages: play a mix of the artist, their popular songs from YouTube Music, and the
+  songs of theirs already in your library.
 - Search covers your library and YouTube Music. Play a result right away, or add it to a
   playlist.
 
@@ -76,6 +81,9 @@ stay in a local database on the device.
   car) and move it to another connected device through Android's output switcher. With the
   "Nearby devices" permission, paired Bluetooth devices are listed by name.
 - Queue: see what plays next, tap a song to jump to it, drag to reorder, or remove it.
+  The ⋮ menu on any song (library, playlist, search, artist) has "Play next" and "Add to
+  queue".
+- Sleep timer: pause after 5 to 90 minutes, or at the end of the current song.
 - Autoplay: when the queue is about to end, songs like the one playing are added, as
   YouTube Music's radio would play them, so the music never stops. Play one song from
   search and a whole radio follows. Suggested songs are marked in the queue and join the
