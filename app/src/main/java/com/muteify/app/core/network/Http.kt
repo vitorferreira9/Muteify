@@ -1,28 +1,48 @@
 package com.muteify.app.core.network
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import com.muteify.app.data.importer.ImportException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.job
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** Longest a request may keep its caller waiting, from connecting to the last byte. */
+private const val REQUEST_TIMEOUT_MS = 25_000L
+
+private const val OFFLINE = "Sem conexão com o serviço. Verifique a internet e tente de novo."
 
 /**
- * One shared client: connection pool and cache are reused by importers and image loading.
- * [OkHttpClient.Builder.callTimeout] bounds a whole request, so a server that answers byte
- * by byte cannot keep a sync or a song spinning for minutes.
+ * One shared client: connection pool and cache are reused by importers, image loading and
+ * the updater. HTTP/2 pings find connections the network dropped without notice, and the
+ * pool is emptied when the device switches networks, so no request waits on a dead socket.
  */
-fun createHttpClient(): OkHttpClient = OkHttpClient.Builder()
-    .connectTimeout(10, TimeUnit.SECONDS)
-    .readTimeout(15, TimeUnit.SECONDS)
-    .callTimeout(25, TimeUnit.SECONDS)
-    .retryOnConnectionFailure(true)
-    .build()
+fun createHttpClient(context: Context): OkHttpClient {
+    val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .pingInterval(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+    context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = client.connectionPool.evictAll()
+            override fun onLost(network: Network) = client.connectionPool.evictAll()
+        },
+    )
+    return client
+}
 
 data class HttpResult(val code: Int, val body: String)
 
@@ -40,19 +60,26 @@ suspend fun OkHttpClient.postJson(url: String, json: String, headers: Map<String
     )
 
 /**
- * Runs the call on the IO pool. Cancelling the coroutine cancels the call too, so a song
- * the user skipped or a screen they left stops using the network at once.
+ * Runs the call on OkHttp's threads and suspends until it is answered. Cancelling the
+ * coroutine, or [REQUEST_TIMEOUT_MS] passing, cancels the call and releases the caller at
+ * once, even while the call is still stuck in a lookup or a socket.
  */
 private suspend fun OkHttpClient.execute(request: Request): HttpResult =
-    withContext(Dispatchers.IO) {
-        val call = newCall(request)
-        val cancelOnAbort = coroutineContext.job.invokeOnCompletion { if (it != null) call.cancel() }
-        try {
-            call.execute().use { response -> HttpResult(response.code, response.body.string()) }
-        } catch (e: IOException) {
-            ensureActive()
-            throw ImportException("Sem conexão com o serviço. Verifique a internet e tente de novo.", e)
-        } finally {
-            cancelOnAbort.dispose()
+    withTimeoutOrNull(REQUEST_TIMEOUT_MS) { newCall(request).await() } ?: throw ImportException(OFFLINE)
+
+private suspend fun Call.await(): HttpResult = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onResponse(call: Call, response: Response) {
+            try {
+                continuation.resume(response.use { HttpResult(it.code, it.body.string()) })
+            } catch (e: IOException) {
+                onFailure(call, e)
+            }
         }
-    }
+
+        override fun onFailure(call: Call, e: IOException) {
+            continuation.resumeWithException(ImportException(OFFLINE, e))
+        }
+    })
+}

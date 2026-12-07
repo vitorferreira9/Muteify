@@ -47,7 +47,7 @@ class AppContainer(application: Application) {
     val database: MuteifyDatabase by lazy { MuteifyDatabase.create(application) }
     val library: LibraryRepository by lazy { LibraryRepository(database) }
     val preferences: UserPreferencesRepository by lazy { UserPreferencesRepository(application) }
-    val http: OkHttpClient by lazy { createHttpClient() }
+    val http: OkHttpClient by lazy { createHttpClient(application) }
     /** Work that must outlive a screen, such as matching a playlist after it is saved. */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val youTubeMusic: YouTubeMusicClient by lazy { YouTubeMusicClient(http) }
