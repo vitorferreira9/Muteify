@@ -2,10 +2,13 @@ package com.muteify.app.feature.artist
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
+import com.muteify.app.core.common.runCatchingCancellable
+import com.muteify.app.core.common.userMessage
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
-import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.data.youtube.YouTubeRadio
 import com.muteify.app.data.youtube.YtAlbumPage
@@ -21,23 +24,20 @@ import kotlinx.coroutines.launch
 sealed interface RemotePage<out T> {
     data object Loading : RemotePage<Nothing>
     data class Loaded<T>(val page: T) : RemotePage<T>
-    data class Failed(val message: String) : RemotePage<Nothing>
+    data class Failed(val message: UiText) : RemotePage<Nothing>
 }
 
 private const val EXPANDED_SONGS = 10
 
-private const val LOAD_ERROR = "Não foi possível abrir no YouTube Music agora."
+private val LOAD_ERROR = UiText.of(R.string.error_ytm_open)
 
 /** Runs [load] and reports it as a [RemotePage], retried by calling again. */
 private suspend fun <T> loadPage(target: MutableStateFlow<RemotePage<T>>, load: suspend () -> T) {
     target.value = RemotePage.Loading
-    target.value = try {
-        RemotePage.Loaded(load())
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        RemotePage.Failed((e as? ImportException)?.message ?: LOAD_ERROR)
-    }
+    target.value = runCatchingCancellable { load() }.fold(
+        onSuccess = { RemotePage.Loaded(it) },
+        onFailure = { RemotePage.Failed(it.userMessage(LOAD_ERROR)) },
+    )
 }
 
 /**

@@ -14,9 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.R
 import com.muteify.app.appViewModel
+import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.FullScreenMessage
@@ -41,11 +44,11 @@ fun AlbumScreen(
     val page = when (val s = state) {
         RemotePage.Loading -> return Column {
             BackRow(onBack)
-            FullScreenMessage("Carregando $title…")
+            FullScreenMessage(stringResource(R.string.loading_named, title))
         }
         is RemotePage.Failed -> return Column {
             BackRow(onBack)
-            EmptyState(Icons.Outlined.CloudOff, title, s.message, actionLabel = "Tentar de novo", onAction = viewModel::load)
+            EmptyState(Icons.Outlined.CloudOff, title, s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = viewModel::load)
         }
         is RemotePage.Loaded -> s.page
     }
@@ -59,7 +62,7 @@ fun AlbumScreen(
             CollectionHeader(
                 title = page.title,
                 // "Álbum • 2025": the kind goes above the title, the year below.
-                eyebrow = page.kind?.substringBefore("•")?.trim() ?: "Álbum",
+                eyebrow = page.kind?.substringBefore("•")?.trim() ?: stringResource(R.string.label_album),
                 meta = metaLine(page.kind?.substringAfter("•", "")?.trim()?.ifEmpty { null }, page.meta?.replace(" • ", " · ")),
                 artworkSeed = page.title,
                 artworkUrl = page.thumbnailUrl,
@@ -81,7 +84,7 @@ fun AlbumScreen(
         if (page.tracks.isNotEmpty()) {
             item {
                 Row(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm)) {
-                    PrimaryButton("Tocar", onClick = { viewModel.play(0) })
+                    PrimaryButton(stringResource(R.string.action_play), onClick = { viewModel.play(0) })
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.muteify.app.data.importer.spotify
 
+import com.muteify.app.R
 import com.muteify.app.core.AppInfo
 import com.muteify.app.core.network.getText
 import com.muteify.app.data.importer.ImportException
@@ -31,13 +32,13 @@ class SpotifyImporter(private val http: OkHttpClient) {
         val response = http.getText(embedUrl, BROWSER_HEADERS)
         when (response.code) {
             200 -> Unit
-            404 -> throw ImportException("Não encontrado. A playlist pode ser privada ou ter sido removida.")
-            429 -> throw ImportException("O Spotify limitou as requisições. Tente de novo em alguns minutos.")
-            else -> throw ImportException("O Spotify respondeu com erro ${response.code}.")
+            404 -> throw ImportException(R.string.error_spotify_not_found)
+            429 -> throw ImportException(R.string.error_spotify_rate_limited)
+            else -> throw ImportException(R.string.error_spotify_http, response.code)
         }
         val entity = SpotifyEmbedParser.parse(response.body)
         if (entity.tracks.isEmpty()) {
-            throw ImportException("Nenhuma música pública encontrada nesse link.")
+            throw ImportException(R.string.error_no_public_tracks_link)
         }
         val atCap = link.kind == ImportLink.Spotify.Kind.PLAYLIST && entity.tracks.size >= EMBED_LIMIT
         val total = if (atCap) publicSongCount(link.id) else null
@@ -59,7 +60,7 @@ class SpotifyImporter(private val http: OkHttpClient) {
     /** Name and cover of a playlist, from one embed request (no track covers). */
     suspend fun preview(playlistId: String): Pair<String, String?> {
         val response = http.getText("https://open.spotify.com/embed/playlist/$playlistId", BROWSER_HEADERS)
-        if (response.code != 200) throw ImportException("O Spotify respondeu com erro ${response.code}.")
+        if (response.code != 200) throw ImportException(R.string.error_spotify_http, response.code)
         val entity = SpotifyEmbedParser.parse(response.body)
         return entity.name to entity.imageUrl
     }

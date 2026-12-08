@@ -56,11 +56,26 @@ interface TrackDao {
     @Query("$TRACK_WITH_FAVORITE WHERE f.track_id IS NOT NULL ORDER BY f.added_at DESC")
     fun observeFavorites(): Flow<List<TrackRow>>
 
+    /** Matching tracks the user kept: favorited or in a playlist. */
     @Query(
-        "$TRACK_WITH_FAVORITE WHERE t.title_key LIKE '%' || :key || '%' " +
-            "OR t.artist_key LIKE '%' || :key || '%' ORDER BY t.title COLLATE NOCASE LIMIT :limit",
+        "$TRACK_WITH_FAVORITE WHERE (t.title_key LIKE '%' || :key || '%' OR t.artist_key LIKE '%' || :key || '%') " +
+            "AND (f.track_id IS NOT NULL OR EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.track_id = t.id)) " +
+            "ORDER BY t.title COLLATE NOCASE LIMIT :limit",
     )
-    fun search(key: String, limit: Int): Flow<List<TrackRow>>
+    fun searchSaved(key: String, limit: Int): Flow<List<TrackRow>>
+
+    /**
+     * Matching tracks that were only played (from search, a mix, a chart), not kept; the
+     * latest played first.
+     */
+    @Query(
+        "$TRACK_WITH_FAVORITE JOIN (SELECT track_id, MAX(played_at) AS last_played FROM playback_history " +
+            "GROUP BY track_id) h ON h.track_id = t.id " +
+            "WHERE (t.title_key LIKE '%' || :key || '%' OR t.artist_key LIKE '%' || :key || '%') " +
+            "AND f.track_id IS NULL AND NOT EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.track_id = t.id) " +
+            "ORDER BY h.last_played DESC LIMIT :limit",
+    )
+    fun searchPlayed(key: String, limit: Int): Flow<List<TrackRow>>
 
     @Query("$TRACK_WITH_FAVORITE WHERE t.artist_id = :artistId ORDER BY t.title COLLATE NOCASE")
     fun observeByArtist(artistId: Long): Flow<List<TrackRow>>

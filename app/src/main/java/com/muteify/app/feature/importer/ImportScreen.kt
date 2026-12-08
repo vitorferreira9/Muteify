@@ -24,13 +24,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.R
 import com.muteify.app.appViewModel
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
@@ -52,7 +56,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ImportScreen(onSaved: (playlistId: Long) -> Unit) {
-    val viewModel = appViewModel { ImportViewModel(it.linkImporter, it.library) }
+    val viewModel = appViewModel { ImportViewModel(it.linkImporter, it.library, it.context) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.savedPlaylistId) {
@@ -69,9 +73,9 @@ fun ImportScreen(onSaved: (playlistId: Long) -> Unit) {
     ) {
         item {
             ScreenTitle(
-                "Importar",
+                stringResource(R.string.action_import),
                 Modifier.statusBarsPadding().padding(horizontal = Spacing.screen),
-                subtitle = "Cole o link de uma playlist, álbum ou música",
+                subtitle = stringResource(R.string.import_subtitle),
             )
         }
         val preview = state.preview
@@ -97,7 +101,7 @@ private fun LazyListScope.linkForm(state: ImportUiState, viewModel: ImportViewMo
                     onKeyboardAction = { viewModel.load() },
                     modifier = Modifier.weight(1f),
                 )
-                CircleIconButton(Icons.Outlined.ContentPaste, "Colar link", {
+                CircleIconButton(Icons.Outlined.ContentPaste, stringResource(R.string.import_paste_link), {
                     scope.launch {
                         val text = clipboard.getClipEntry()?.clipData
                             ?.takeIf { it.itemCount > 0 }
@@ -106,29 +110,29 @@ private fun LazyListScope.linkForm(state: ImportUiState, viewModel: ImportViewMo
                     }
                 })
             }
-            state.error?.let { ErrorText(it) }
+            state.error?.let { ErrorText(it.asString()) }
             if (state.loading) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     LoadingSpinner(size = 20.dp)
-                    Text("Lendo a playlist…", style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
+                    Text(stringResource(R.string.import_reading), style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
                 }
             } else {
                 PrimaryButton(
-                    "Buscar playlist",
+                    stringResource(R.string.import_fetch),
                     onClick = viewModel::load,
                     enabled = viewModel.link.text.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text("Funciona com", style = MaterialTheme.typography.labelMedium, color = MuteifyColors.TextTertiary)
+                Text(stringResource(R.string.import_works_with), style = MaterialTheme.typography.labelMedium, color = MuteifyColors.TextTertiary)
                 Text(
                     MusicProvider.entries.joinToString(" · ") { it.label },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MuteifyColors.TextSecondary,
                 )
                 Text(
-                    "Só playlists públicas. O ${AppInfo.NAME} guarda título, artista, duração e capa; nada de áudio.",
+                    stringResource(R.string.import_privacy_note, AppInfo.NAME),
                     style = MaterialTheme.typography.bodySmall,
                     color = MuteifyColors.TextTertiary,
                 )
@@ -165,19 +169,19 @@ private fun LazyListScope.preview(preview: ImportedPlaylist, state: ImportUiStat
             }
             MuteifyTextField(
                 state = viewModel.name,
-                placeholder = "Nome da playlist",
+                placeholder = stringResource(R.string.playlist_name),
                 maxLength = ImportViewModel.NAME_MAX,
                 modifier = Modifier.fillMaxWidth(),
             )
-            state.error?.let { ErrorText(it) }
+            state.error?.let { ErrorText(it.asString()) }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PrimaryButton(
-                    if (state.saving) "Salvando…" else "Salvar playlist",
+                    stringResource(if (state.saving) R.string.import_saving else R.string.import_save),
                     onClick = viewModel::save,
                     enabled = !state.saving,
                     modifier = Modifier.weight(1f),
                 )
-                SecondaryButton("Outro link", onClick = viewModel::reset, enabled = !state.saving)
+                SecondaryButton(stringResource(R.string.import_other_link), onClick = viewModel::reset, enabled = !state.saving)
             }
         }
     }
@@ -198,26 +202,21 @@ private fun LazyListScope.preview(preview: ImportedPlaylist, state: ImportUiStat
 }
 
 /** Warnings about what could not be read, so a partial import is never silent. */
+@Composable
 private fun notices(preview: ImportedPlaylist): List<String> = buildList {
     if (preview.truncated) {
         val total = preview.totalAvailable
         add(
             when {
                 preview.provider == MusicProvider.SPOTIFY && total != null ->
-                    "Sem login o Spotify mostra só as primeiras ${preview.tracks.size} de $total músicas."
+                    stringResource(R.string.import_spotify_truncated_total, preview.tracks.size, total)
                 preview.provider == MusicProvider.SPOTIFY ->
-                    "Sem login o Spotify mostra no máximo ${preview.tracks.size} músicas; a playlist pode ter mais."
-                else -> "Playlist muito longa: foram lidas as primeiras ${preview.tracks.size + preview.skipped}."
+                    stringResource(R.string.import_spotify_truncated, preview.tracks.size)
+                else -> stringResource(R.string.import_truncated, preview.tracks.size + preview.skipped)
             },
         )
     }
     if (preview.skipped > 0) {
-        add(
-            if (preview.skipped == 1) {
-                "1 item privado ou indisponível foi ignorado."
-            } else {
-                "${preview.skipped} itens privados ou indisponíveis foram ignorados."
-            },
-        )
+        add(pluralStringResource(R.plurals.import_skipped, preview.skipped, preview.skipped))
     }
 }

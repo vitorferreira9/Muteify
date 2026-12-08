@@ -16,8 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.muteify.app.R
 import com.muteify.app.core.design.CircleIconButton
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
@@ -39,7 +41,7 @@ fun CollectionHeader(
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CircleIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar", onBack)
+            CircleIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack)
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), content = actions)
         }

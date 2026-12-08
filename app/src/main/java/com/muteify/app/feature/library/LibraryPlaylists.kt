@@ -12,9 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -36,10 +36,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.muteify.app.core.common.countOf
+import com.muteify.app.R
+import com.muteify.app.core.common.playlistCount
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.domain.model.PlaylistFolder
@@ -122,7 +124,7 @@ private fun MoreButton(description: String, content: @Composable (close: () -> U
 @Composable
 private fun PinItem(pinned: Boolean, onToggle: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(if (pinned) "Desafixar" else "Fixar") },
+        text = { Text(stringResource(if (pinned) R.string.unpin else R.string.pin)) },
         leadingIcon = { Icon(Icons.Outlined.PushPin, null, tint = if (pinned) MuteifyColors.Lime else MuteifyColors.TextPrimary) },
         onClick = onToggle,
     )
@@ -131,14 +133,14 @@ private fun PinItem(pinned: Boolean, onToggle: () -> Unit) {
 /** The "+" of the library title: a new playlist or a new folder. */
 @Composable
 fun CreateMenu(onPlaylist: () -> Unit, onFolder: () -> Unit) {
-    MenuButton({ Icon(Icons.Outlined.Add, "Criar", tint = MuteifyColors.TextPrimary, modifier = Modifier.size(30.dp)) }) { close ->
+    MenuButton({ Icon(Icons.Outlined.Add, stringResource(R.string.action_create), tint = MuteifyColors.TextPrimary, modifier = Modifier.size(30.dp)) }) { close ->
         DropdownMenuItem(
-            text = { Text("Playlist") },
+            text = { Text(stringResource(R.string.label_playlist)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null) },
             onClick = { close(); onPlaylist() },
         )
         DropdownMenuItem(
-            text = { Text("Pasta") },
+            text = { Text(stringResource(R.string.label_folder)) },
             leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
             onClick = { close(); onFolder() },
         )
@@ -153,16 +155,16 @@ fun PlaylistRowMenu(
     onMove: () -> Unit,
     onRemoveFromFolder: () -> Unit,
 ) {
-    MoreButton("Opções de ${playlist.name}") { close ->
+    MoreButton(stringResource(R.string.playlist_options, playlist.name)) { close ->
         PinItem(playlist.pinned) { close(); onPin(!playlist.pinned) }
         DropdownMenuItem(
-            text = { Text("Mover para pasta") },
+            text = { Text(stringResource(R.string.move_to_folder)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) },
             onClick = { close(); onMove() },
         )
         if (playlist.folderId != null) {
             DropdownMenuItem(
-                text = { Text("Tirar da pasta") },
+                text = { Text(stringResource(R.string.remove_from_folder)) },
                 leadingIcon = { Icon(Icons.Outlined.FolderOff, null) },
                 onClick = { close(); onRemoveFromFolder() },
             )
@@ -173,15 +175,15 @@ fun PlaylistRowMenu(
 /** Overflow menu of a folder: pin, rename, delete. */
 @Composable
 fun FolderMenu(folder: PlaylistFolder, onPin: (Boolean) -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
-    MoreButton("Opções da pasta ${folder.name}") { close ->
+    MoreButton(stringResource(R.string.folder_options, folder.name)) { close ->
         PinItem(folder.pinned) { close(); onPin(!folder.pinned) }
         DropdownMenuItem(
-            text = { Text("Renomear") },
+            text = { Text(stringResource(R.string.action_rename)) },
             leadingIcon = { Icon(Icons.Outlined.Edit, null) },
             onClick = { close(); onRename() },
         )
         DropdownMenuItem(
-            text = { Text("Excluir pasta", color = MuteifyColors.Error) },
+            text = { Text(stringResource(R.string.delete_folder), color = MuteifyColors.Error) },
             leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MuteifyColors.Error) },
             onClick = { close(); onDelete() },
         )
@@ -199,18 +201,18 @@ fun MoveToFolderDialog(
 ) {
     var creating by remember { mutableStateOf(false) }
     if (creating) {
-        NameDialog("Nova pasta", "Nome da pasta", "Criar", onDismiss = { creating = false }, onConfirm = onCreate)
+        NameDialog(stringResource(R.string.new_folder), stringResource(R.string.folder_name), stringResource(R.string.action_create), onDismiss = { creating = false }, onConfirm = onCreate)
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Mover \"${playlist.name}\"") },
+        title = { Text(stringResource(R.string.move_playlist_title, playlist.name)) },
         text = {
             LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 item {
                     PickRow(onClick = { creating = true }) {
                         Icon(Icons.Outlined.CreateNewFolder, null, tint = MuteifyColors.Lime, modifier = Modifier.size(44.dp).padding(10.dp))
-                        Text("Nova pasta", style = MaterialTheme.typography.titleSmall, color = MuteifyColors.Lime)
+                        Text(stringResource(R.string.new_folder), style = MaterialTheme.typography.titleSmall, color = MuteifyColors.Lime)
                     }
                 }
                 items(folders.filter { it.id != playlist.folderId }, key = { it.id }) { folder ->
@@ -225,7 +227,7 @@ fun MoveToFolderDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
         containerColor = MuteifyColors.SurfaceHigh,
     )
 }
@@ -234,12 +236,13 @@ fun MoveToFolderDialog(
 fun ConfirmDeleteFolderDialog(folder: PlaylistFolder, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Excluir a pasta \"${folder.name}\"?") },
-        text = { Text("As playlists dela voltam para a biblioteca; nenhuma é excluída.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Excluir", color = MuteifyColors.Error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        title = { Text(stringResource(R.string.delete_folder_title, folder.name)) },
+        text = { Text(stringResource(R.string.delete_folder_message)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_delete), color = MuteifyColors.Error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
         containerColor = MuteifyColors.SurfaceHigh,
     )
 }
 
-fun folderCount(count: Int) = countOf(count, "playlist", "playlists")
+@Composable
+fun folderCount(count: Int) = playlistCount(count)

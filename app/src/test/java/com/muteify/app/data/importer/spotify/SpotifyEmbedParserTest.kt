@@ -1,11 +1,11 @@
 package com.muteify.app.data.importer.spotify
 
 import com.muteify.app.data.importer.ImportException
+import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import java.util.Base64
 
 /** Fixtures follow the structure observed on open.spotify.com/embed pages. */
 class SpotifyEmbedParserTest {

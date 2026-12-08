@@ -13,26 +13,30 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.muteify.app.core.common.AppLocale
 import com.muteify.app.core.database.MuteifyDatabase
 import com.muteify.app.core.network.createHttpClient
+import com.muteify.app.core.playback.PlaybackService
 import com.muteify.app.core.playback.PlayerController
-import com.muteify.app.data.youtube.YouTubeRadio
 import com.muteify.app.data.charts.ChartsRepository
+import com.muteify.app.data.explore.ExploreRepository
 import com.muteify.app.data.importer.LinkImporter
+import com.muteify.app.data.importer.PlaylistLinkOpener
 import com.muteify.app.data.importer.spotify.SpotifyImporter
 import com.muteify.app.data.importer.youtube.YouTubeImporter
-import com.muteify.app.core.playback.PlaybackService
+import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.lyrics.LyricsRepository
 import com.muteify.app.data.matching.MatchingService
+import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.update.AppUpdater
+import com.muteify.app.data.youtube.GenreCovers
 import com.muteify.app.data.youtube.YouTubeMusicClient
+import com.muteify.app.data.youtube.YouTubeRadio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import com.muteify.app.data.local.UserPreferencesRepository
-import com.muteify.app.data.repository.LibraryRepository
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 
@@ -44,6 +48,8 @@ private const val COVER_CACHE_BYTES = 256L * 1024 * 1024
  * time and code generation without paying for itself yet.
  */
 class AppContainer(application: Application) {
+    /** Application context, for strings resolved outside the UI (in the current language). */
+    val context: Context = application
     val database: MuteifyDatabase by lazy { MuteifyDatabase.create(application) }
     val library: LibraryRepository by lazy { LibraryRepository(database) }
     val preferences: UserPreferencesRepository by lazy { UserPreferencesRepository(application) }
@@ -55,7 +61,8 @@ class AppContainer(application: Application) {
     val linkImporter: LinkImporter by lazy {
         LinkImporter(spotify = spotify, youtube = YouTubeImporter(youTubeMusic))
     }
-    val charts: ChartsRepository by lazy { ChartsRepository(spotify, linkImporter, library) }
+    private val playlistLinks: PlaylistLinkOpener by lazy { PlaylistLinkOpener(linkImporter, library) }
+    val charts: ChartsRepository by lazy { ChartsRepository(spotify, playlistLinks, context) }
     val matching: MatchingService by lazy {
         MatchingService(database.providerSourceDao(), database.trackDao(), youTubeMusic, applicationScope)
     }
@@ -63,6 +70,8 @@ class AppContainer(application: Application) {
         PlaylistSyncService(library, linkImporter, matching, applicationScope)
     }
     val lyrics: LyricsRepository by lazy { LyricsRepository(http, application.cacheDir) }
+    val genreCovers: GenreCovers by lazy { GenreCovers(application, youTubeMusic) }
+    val explore: ExploreRepository by lazy { ExploreRepository(application, youTubeMusic, playlistLinks) }
     val radio: YouTubeRadio by lazy { YouTubeRadio(youTubeMusic, library, preferences, matching) }
     val player: PlayerController by lazy {
         PlayerController(matching).apply {
@@ -80,6 +89,8 @@ class AppContainer(application: Application) {
 
 class MuteifyApplication : Application(), SingletonImageLoader.Factory {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLocale.wrap(base))
 
     override fun newImageLoader(context: Context): ImageLoader =
         ImageLoader.Builder(context)

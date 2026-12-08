@@ -2,10 +2,11 @@ package com.muteify.app.core.playback
 
 import android.os.SystemClock
 import android.util.Log
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
 import com.muteify.app.data.matching.MatchingService
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,68 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-
-/**
- * A track waiting to play; the YouTube video is looked up only when its turn comes. [uid]
- * tells apart two entries of the same track, so the queue can be reordered and edited.
- *
- * A [suggested] song was added by autoplay: it joins the library only when it plays, so
- * until then [trackId] is 0 and [videoId] says what to play.
- */
-data class QueueItem(
-    val trackId: Long,
-    val title: String,
-    val artist: String,
-    val artworkUrl: String?,
-    val durationMs: Long?,
-    val uid: Long = nextUid.incrementAndGet(),
-    val videoId: String? = null,
-    val suggested: Boolean = false,
-) {
-    /** Saved in the library; a suggestion is not until its turn comes. */
-    val isSaved: Boolean get() = trackId > 0
-
-    private companion object {
-        val nextUid = AtomicLong()
-    }
-}
-
-enum class PlayerStatus { IDLE, RESOLVING, BUFFERING, PLAYING, PAUSED }
-
-enum class RepeatMode { OFF, ALL, ONE }
-
-data class PlaybackState(
-    val queue: List<QueueItem> = emptyList(),
-    val index: Int = -1,
-    val status: PlayerStatus = PlayerStatus.IDLE,
-    val positionMs: Long = 0,
-    val durationMs: Long = 0,
-    val message: String? = null,
-    val shuffle: Boolean = false,
-    val repeat: RepeatMode = RepeatMode.OFF,
-    /** Where the queue came from ([PlaybackSource]), so only that list marks what plays. */
-    val source: String? = null,
-    /** Increases with every new queue; the UI opens Now Playing when it changes. */
-    val session: Int = 0,
-    /** Increases when Now Playing should open without a new queue (see [PlayerController.play]). */
-    val expandRequest: Int = 0,
-    /** Sleep timer: when to pause, in [SystemClock.elapsedRealtime] milliseconds. */
-    val sleepAt: Long? = null,
-    /** Sleep timer set to pause when the current song ends. */
-    val sleepAtEndOfTrack: Boolean = false,
-) {
-    val sleepTimerOn: Boolean get() = sleepAt != null || sleepAtEndOfTrack
-
-    val current: QueueItem? get() = queue.getOrNull(index)
-    val hasNext: Boolean get() = index < queue.lastIndex || (repeat == RepeatMode.ALL && queue.isNotEmpty())
-    val isPlaying: Boolean get() = status == PlayerStatus.PLAYING || status == PlayerStatus.BUFFERING
-
-    /** Whether the queue came from [source] (paused counts too). */
-    fun isFrom(source: String): Boolean = this.source == source && current != null
-
-    /** Whether library track [trackId] is the current song of a queue from [source]. */
-    fun isCurrent(source: String, trackId: Long): Boolean = isFrom(source) && current?.trackId == trackId
-}
 
 /**
  * Queue and state for the official YouTube embedded player. The player itself lives in a
@@ -361,14 +300,14 @@ class PlayerController(private val matching: MatchingService) {
                 Log.w(TAG, "could not resolve ${item.title}", e)
                 if (_state.value.current?.uid == item.uid) {
                     _state.update {
-                        it.copy(status = PlayerStatus.PAUSED, message = "Não foi possível carregar \"${item.title}\". Verifique a internet e toque em tocar.")
+                        it.copy(status = PlayerStatus.PAUSED, message = UiText.of(R.string.player_error_load, item.title))
                     }
                 }
                 return@launch
             }
             if (_state.value.current?.uid != item.uid) return@launch
             if (id == null) {
-                skipUnplayable("\"${item.title}\" não foi encontrada no YouTube Music.")
+                skipUnplayable(UiText.of(R.string.player_error_not_found, item.title))
                 return@launch
             }
             videoId = id
@@ -437,7 +376,7 @@ class PlayerController(private val matching: MatchingService) {
                         // Without a video id, the play button looks the song up again.
                         videoId = null
                         _state.update {
-                            it.copy(status = PlayerStatus.PAUSED, message = "A música não começou a tocar. Verifique a internet e toque em tocar.")
+                            it.copy(status = PlayerStatus.PAUSED, message = UiText.of(R.string.player_error_not_started))
                         }
                         return@launch
                     }
@@ -461,7 +400,7 @@ class PlayerController(private val matching: MatchingService) {
         }
         if (_state.value.current?.uid != item.uid) return null
         if (trackId == null) {
-            skipUnplayable("\"${item.title}\" não pode tocar agora.")
+            skipUnplayable(UiText.of(R.string.player_error_cannot_play, item.title))
             return null
         }
         val saved = item.copy(trackId = trackId)
@@ -534,7 +473,7 @@ class PlayerController(private val matching: MatchingService) {
         }
     }
 
-    private fun skipUnplayable(message: String) {
+    private fun skipUnplayable(message: UiText) {
         // Not hasNext: with repeat-all a queue of unplayable tracks would loop forever.
         if (_state.value.index < _state.value.queue.lastIndex) {
             _state.update { it.copy(index = it.index + 1, positionMs = 0, durationMs = 0, message = message) }
@@ -583,7 +522,7 @@ class PlayerController(private val matching: MatchingService) {
             _state.update { it.copy(status = PlayerStatus.BUFFERING) }
         } else {
             autoplayPending = false
-            _state.update { it.copy(status = PlayerStatus.PAUSED, message = "O player do YouTube reiniciou. Toque em tocar para continuar.") }
+            _state.update { it.copy(status = PlayerStatus.PAUSED, message = UiText.of(R.string.player_error_restarted)) }
         }
     }
 
@@ -672,12 +611,12 @@ class PlayerController(private val matching: MatchingService) {
                 val tried = refused.getOrPut(item.trackId) { mutableSetOf() }
                 tried += id
                 if (tried.size > MAX_ALTERNATIVES) {
-                    skipUnplayable("\"${item.title}\" não pode tocar no player do YouTube.")
+                    skipUnplayable(UiText.of(R.string.player_error_embed, item.title))
                 } else {
                     load(autoplay = true)
                 }
             }
-            else -> skipUnplayable("Erro do player do YouTube ao tocar \"${item.title}\".")
+            else -> skipUnplayable(UiText.of(R.string.player_error_generic, item.title))
         }
     }
 

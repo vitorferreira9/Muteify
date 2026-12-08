@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.muteify.app.R
 import com.muteify.app.appContainer
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.playback.QueueItem
@@ -43,23 +45,23 @@ fun TrackMenu(
         scope.launch {
             val item = queueItem()
             if (next) player.playNext(item) else player.addToQueue(item)
-            Toast.makeText(context, if (next) "Vai tocar a seguir" else "Adicionada à fila", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (next) R.string.toast_play_next else R.string.toast_added_to_queue, Toast.LENGTH_SHORT).show()
         }
         Unit
     }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, "Opções da música", tint = MuteifyColors.TextSecondary)
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.track_options), tint = MuteifyColors.TextSecondary)
         }
         DropdownMenu(expanded = open, onDismissRequest = close, containerColor = MuteifyColors.SurfaceHigh) {
             if (enabled) {
                 DropdownMenuItem(
-                    text = { Text("Tocar a seguir") },
+                    text = { Text(stringResource(R.string.play_next)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, null) },
                     onClick = { enqueue(true) },
                 )
                 DropdownMenuItem(
-                    text = { Text("Adicionar à fila") },
+                    text = { Text(stringResource(R.string.add_to_queue)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.QueueMusic, null) },
                     onClick = { enqueue(false) },
                 )

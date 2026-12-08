@@ -1,5 +1,7 @@
 package com.muteify.app.data.importer
 
+import androidx.annotation.StringRes
+import com.muteify.app.core.common.UiText
 import com.muteify.app.domain.model.ImportedTrack
 import com.muteify.app.domain.model.MusicProvider
 
@@ -20,4 +22,6 @@ data class ImportedPlaylist(
 )
 
 /** Failure with a message meant for the user. */
-class ImportException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class ImportException(val text: UiText, cause: Throwable? = null) : Exception(text.toString(), cause) {
+    constructor(@StringRes message: Int, vararg args: Any) : this(UiText.of(message, *args))
+}

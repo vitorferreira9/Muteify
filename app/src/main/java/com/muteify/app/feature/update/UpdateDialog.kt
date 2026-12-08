@@ -17,8 +17,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.R
 import com.muteify.app.appContainer
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
@@ -46,16 +48,16 @@ fun UpdateDialog() {
     AlertDialog(
         onDismissRequest = { dismissed = ready.release.version },
         containerColor = MuteifyColors.SurfaceHigh,
-        title = { Text("Nova versão ${ready.release.version}") },
+        title = { Text(stringResource(R.string.update_new_version, ready.release.version)) },
         text = { ReleaseNotes(ready.release, permissionNeeded = !canInstall) },
         confirmButton = {
             TextButton(onClick = { if (updater.canInstall()) updater.installNow() else updater.openInstallPermission() }) {
-                Text(if (canInstall) "Atualizar" else "Permitir", color = MuteifyColors.Lime)
+                Text(stringResource(if (canInstall) R.string.update_action else R.string.action_allow), color = MuteifyColors.Lime)
             }
         },
         dismissButton = {
             TextButton(onClick = { dismissed = ready.release.version }) {
-                Text("Depois", color = MuteifyColors.TextSecondary)
+                Text(stringResource(R.string.update_later), color = MuteifyColors.TextSecondary)
             }
         },
     )
@@ -68,7 +70,7 @@ private fun ReleaseNotes(release: Release, permissionNeeded: Boolean) {
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(
-            "A atualização já foi baixada. O app fecha para instalar; depois é só abrir de novo.",
+            stringResource(R.string.update_ready_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MuteifyColors.TextSecondary,
         )
@@ -77,7 +79,7 @@ private fun ReleaseNotes(release: Release, permissionNeeded: Boolean) {
         }
         if (permissionNeeded) {
             Text(
-                "Para instalar, permita que o Muteify instale apps. Depois volte e toque em Atualizar.",
+                stringResource(R.string.update_permission_message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MuteifyColors.TextTertiary,
             )

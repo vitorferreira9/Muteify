@@ -1,5 +1,8 @@
 package com.muteify.app.domain.model
 
+import androidx.annotation.StringRes
+import com.muteify.app.R
+
 data class Track(
     val id: Long,
     val title: String,
@@ -55,8 +58,8 @@ enum class MusicProvider(val id: String, val label: String) {
 }
 
 /** Where playback audio comes from. The user picks one in Settings. */
-enum class PlaybackProvider(val id: String, val label: String, val description: String) {
-    YOUTUBE("youtube", "YouTube Music", "Cada música importada é procurada no YouTube Music."),
+enum class PlaybackProvider(val id: String, val label: String, @StringRes val description: Int) {
+    YOUTUBE("youtube", "YouTube Music", R.string.provider_youtube_description),
     ;
 
     companion object {

@@ -3,7 +3,13 @@ package com.muteify.app.core.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
 import com.muteify.app.data.importer.ImportException
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
@@ -13,15 +19,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Longest a request may keep its caller waiting, from connecting to the last byte. */
 private const val REQUEST_TIMEOUT_MS = 25_000L
 
-private const val OFFLINE = "Sem conexão com o serviço. Verifique a internet e tente de novo."
+private val OFFLINE = UiText.of(R.string.error_offline)
 
 /**
  * One shared client: connection pool and cache are reused by importers, image loading and

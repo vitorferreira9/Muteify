@@ -2,6 +2,7 @@ package com.muteify.app.feature.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
@@ -9,16 +10,16 @@ import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.repository.mainArtist
 import com.muteify.app.data.youtube.YouTubeRadio
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.PlaylistFolder
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.domain.model.Track
 import com.muteify.app.navigation.CollectionKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -119,13 +120,8 @@ class CollectionViewModel(
     init {
         if (kind == CollectionKind.ARTIST) {
             viewModelScope.launch {
-                _popular.value = try {
-                    PopularSongs.Loaded(radio.popular(artistName))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    PopularSongs.Failed
-                }
+                _popular.value = runCatchingCancellable { radio.popular(artistName) }
+                    .fold(onSuccess = { PopularSongs.Loaded(it) }, onFailure = { PopularSongs.Failed })
             }
         }
     }

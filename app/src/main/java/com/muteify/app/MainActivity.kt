@@ -1,5 +1,6 @@
 package com.muteify.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -12,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.core.common.AppLocale
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.MuteifyTheme
 import com.muteify.app.data.local.UserPreferences
@@ -21,6 +23,8 @@ import com.muteify.app.navigation.MuteifyApp
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()

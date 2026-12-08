@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.mediarouter.app.SystemOutputSwitcherDialogController
+import com.muteify.app.R
 
 /** What kind of thing the music comes out of; picks the icon. */
 enum class OutputKind { PHONE, HEADPHONES, SPEAKER, CAR, WATCH, OTHER }
@@ -71,7 +72,8 @@ fun rememberAudioOutputs(refreshKey: Any? = null): AudioOutputs {
     return outputs
 }
 
-private val Phone = AudioOutput("phone", "Este celular", OutputKind.PHONE, connected = true)
+private fun phone(context: Context) =
+    AudioOutput("phone", context.getString(R.string.output_this_phone), OutputKind.PHONE, connected = true)
 
 /**
  * Media goes to the most recently connected external device, in Android's order:
@@ -82,9 +84,9 @@ private fun readOutputs(context: Context, audio: AudioManager): AudioOutputs {
     val external = devices
         .filter { it.type in MediaOutputTypes }
         .sortedBy { MediaOutputTypes.indexOf(it.type) }
-        .map { it.toOutput() }
+        .map { it.toOutput(context) }
         .distinctBy { it.key }
-    val connected = external + Phone
+    val connected = external + phone(context)
     val connectedNames = external.map { it.name }.toSet()
     val paired = pairedBluetooth(context).filter { it.name !in connectedNames }
     return AudioOutputs(active = connected.first(), connected = connected, paired = paired)
@@ -105,15 +107,15 @@ private val MediaOutputTypes = buildList {
     add(AudioDeviceInfo.TYPE_HDMI)
 }
 
-private fun AudioDeviceInfo.toOutput(): AudioOutput {
+private fun AudioDeviceInfo.toOutput(context: Context): AudioOutput {
     val bluetooth = type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
         (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
     val label = productName?.toString()?.trim().orEmpty()
     val name = when {
         label.isNotEmpty() && !label.equals(Build.MODEL, ignoreCase = true) -> label
-        bluetooth -> "Dispositivo Bluetooth"
+        bluetooth -> context.getString(R.string.output_bluetooth)
         type == AudioDeviceInfo.TYPE_HDMI -> "HDMI"
-        else -> "Fone com fio"
+        else -> context.getString(R.string.output_wired)
     }
     val kind = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_SPEAKER -> OutputKind.SPEAKER

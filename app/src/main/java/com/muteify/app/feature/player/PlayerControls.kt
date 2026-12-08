@@ -1,8 +1,6 @@
 package com.muteify.app.feature.player
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,25 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
@@ -45,28 +32,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
-import coil3.compose.AsyncImage
+import com.muteify.app.R
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.design.MuteifyColors
-import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
-import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.core.playback.RepeatMode
 
 
@@ -84,15 +64,15 @@ internal fun Controls(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showModes) ModeButton(Icons.Filled.Shuffle, "Aleatório", active = state.shuffle, onClick = controller::toggleShuffle)
+        if (showModes) ModeButton(Icons.Filled.Shuffle, stringResource(R.string.shuffle), active = state.shuffle, onClick = controller::toggleShuffle)
         IconButton(onClick = controller::previous, modifier = Modifier.size((iconSize + 16).dp)) {
-            Icon(Icons.Filled.SkipPrevious, "Anterior", tint = MuteifyColors.OnMedia, modifier = Modifier.size(iconSize.dp))
+            Icon(Icons.Filled.SkipPrevious, stringResource(R.string.action_previous), tint = MuteifyColors.OnMedia, modifier = Modifier.size(iconSize.dp))
         }
         PlayPauseIcon(state, controller::toggle, size = playSize, container = MuteifyColors.OnMedia, content = Color.Black)
         IconButton(onClick = controller::next, enabled = state.hasNext, modifier = Modifier.size((iconSize + 16).dp)) {
             Icon(
                 Icons.Filled.SkipNext,
-                "Próxima",
+                stringResource(R.string.action_next),
                 tint = if (state.hasNext) MuteifyColors.OnMedia else MuteifyColors.OnMediaDisabled,
                 modifier = Modifier.size(iconSize.dp),
             )
@@ -100,9 +80,9 @@ internal fun Controls(
         if (showModes) ModeButton(
             if (state.repeat == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
             when (state.repeat) {
-                RepeatMode.OFF -> "Repetir"
-                RepeatMode.ALL -> "Repetindo a fila"
-                RepeatMode.ONE -> "Repetindo a música"
+                RepeatMode.OFF -> stringResource(R.string.repeat_off)
+                RepeatMode.ALL -> stringResource(R.string.repeat_all)
+                RepeatMode.ONE -> stringResource(R.string.repeat_one)
             },
             active = state.repeat != RepeatMode.OFF,
             onClick = controller::cycleRepeat,
@@ -135,13 +115,14 @@ internal fun SeekBar(state: PlaybackState, controller: PlayerController, modifie
     val fraction = dragging ?: if (duration > 0) (state.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val seek = { f: Float -> if (duration > 0) controller.seekTo((f * duration).toLong()) }
     Column(modifier.fillMaxWidth()) {
+        val seekLabel = stringResource(R.string.seek_action)
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .height(28.dp)
                 .semantics {
                     progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                    setProgress("Mudar posição") { seek(it.coerceIn(0f, 1f)); true }
+                    setProgress(seekLabel) { seek(it.coerceIn(0f, 1f)); true }
                 }
                 .pointerInput(duration) {
                     detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)) }

@@ -5,13 +5,16 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
+import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.textKey
+import com.muteify.app.core.common.userMessage
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.core.playback.toQueueItem
-import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.youtube.YouTubeImporter
 import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.lyrics.LyricsRepository
@@ -48,7 +51,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 data class SearchUiState(
     val query: String = "",
+    /** Favorited or in a playlist. */
     val tracks: List<Track> = emptyList(),
+    /** Played before (from search, a mix…) but not kept. */
+    val played: List<Track> = emptyList(),
     val playlists: List<PlaylistSummary> = emptyList(),
 )
 
@@ -72,7 +78,7 @@ sealed interface RemoteResults {
         val artist: YtArtistRef? = null,
     ) : RemoteResults
 
-    data class Failed(val message: String) : RemoteResults
+    data class Failed(val message: UiText) : RemoteResults
 }
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -94,8 +100,12 @@ class SearchViewModel(
             if (q.isBlank()) {
                 flowOf(SearchUiState(query = q))
             } else {
-                combine(library.searchTracks(q), library.searchPlaylists(q)) { tracks, playlists ->
-                    SearchUiState(q, tracks, playlists)
+                combine(
+                    library.searchSavedTracks(q),
+                    library.searchPlayedTracks(q),
+                    library.searchPlaylists(q),
+                ) { tracks, played, playlists ->
+                    SearchUiState(q, tracks, played, playlists)
                 }
             }
         }
@@ -129,7 +139,7 @@ class SearchViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emit(RemoteResults.Failed((e as? ImportException)?.message ?: SEARCH_ERROR))
+                emit(RemoteResults.Failed(e.userMessage(SEARCH_ERROR)))
                 return@transformLatest
             }
             if (!lyricQuery || items.isEmpty()) {
@@ -172,13 +182,7 @@ class SearchViewModel(
      */
     private suspend fun artistNamed(query: String): YtArtistRef? {
         val key = textKey(query)
-        val found = try {
-            youTubeMusic.searchArtists(query)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return null
-        }
+        val found = runCatchingCancellable { youTubeMusic.searchArtists(query) }.getOrNull() ?: return null
         return found.take(ARTIST_CANDIDATES).firstOrNull { artist ->
             val name = textKey(artist.name)
             name.isNotEmpty() && ((key.length >= 3 && name.startsWith(key)) || key.startsWith(name))
@@ -196,9 +200,9 @@ class SearchViewModel(
 
     val playback: StateFlow<PlaybackState> = player.state
 
-    private val _notice = MutableStateFlow<String?>(null)
+    private val _notice = MutableStateFlow<UiText?>(null)
     /** Short confirmation after adding a song, shown as a snackbar. */
-    val notice: StateFlow<String?> = _notice.asStateFlow()
+    val notice: StateFlow<UiText?> = _notice.asStateFlow()
 
     fun noticeShown() {
         _notice.value = null
@@ -252,7 +256,7 @@ class SearchViewModel(
     fun addTo(item: YtMusicItem, playlist: PlaylistSummary) {
         viewModelScope.launch {
             library.addToPlaylist(playlist.id, item.toImported())
-            _notice.value = "Adicionada a ${playlist.name}"
+            _notice.value = UiText.of(R.string.search_added_to, playlist.name)
         }
     }
 
@@ -260,7 +264,7 @@ class SearchViewModel(
         viewModelScope.launch {
             val id = library.createPlaylist(name)
             library.addToPlaylist(id, item.toImported())
-            _notice.value = "Playlist \"$name\" criada"
+            _notice.value = UiText.of(R.string.search_playlist_created, name)
         }
     }
 
@@ -273,6 +277,6 @@ class SearchViewModel(
         /** How many results have their lyrics checked: the right song is nearly always in the top few. */
         const val LYRIC_CANDIDATES = 6
         const val LYRIC_TIMEOUT_MS = 4_000L
-        const val SEARCH_ERROR = "Não foi possível buscar no YouTube Music agora."
+        val SEARCH_ERROR = UiText.of(R.string.error_search)
     }
 }

@@ -26,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.muteify.app.R
 import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.GeneratedArtwork
@@ -39,7 +41,7 @@ import com.muteify.app.domain.model.PlaylistSummary
 /** Asks for the name of a new playlist of the user's own. */
 @Composable
 fun NewPlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) =
-    NameDialog("Nova playlist", "Nome da playlist", "Criar", onDismiss = onDismiss, onConfirm = onCreate)
+    NameDialog(stringResource(R.string.new_playlist), stringResource(R.string.playlist_name), stringResource(R.string.action_create), onDismiss = onDismiss, onConfirm = onCreate)
 
 /** Asks for a name (a new folder, a rename); [initial] fills the field. */
 @Composable
@@ -59,7 +61,7 @@ fun NameDialog(
         confirmButton = {
             TextButton(onClick = { onConfirm(name.text.toString().trim()) }, enabled = name.text.isNotBlank()) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
         containerColor = MuteifyColors.SurfaceHigh,
     )
 }
@@ -85,7 +87,7 @@ fun AddToPlaylistDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("Adicionar à playlist")
+                Text(stringResource(R.string.add_to_playlist))
                 Text(
                     trackTitle,
                     style = MaterialTheme.typography.bodyMedium,
@@ -100,7 +102,7 @@ fun AddToPlaylistDialog(
                 item {
                     PickRow(onClick = { creating = true }) {
                         Icon(Icons.Outlined.Add, null, tint = MuteifyColors.Lime, modifier = Modifier.size(44.dp).padding(10.dp))
-                        Text("Nova playlist", style = MaterialTheme.typography.titleSmall, color = MuteifyColors.Lime)
+                        Text(stringResource(R.string.new_playlist), style = MaterialTheme.typography.titleSmall, color = MuteifyColors.Lime)
                     }
                 }
                 items(playlists, key = { it.id }) { playlist ->
@@ -122,7 +124,7 @@ fun AddToPlaylistDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
         containerColor = MuteifyColors.SurfaceHigh,
     )
 }

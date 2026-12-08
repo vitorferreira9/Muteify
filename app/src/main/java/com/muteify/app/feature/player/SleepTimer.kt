@@ -23,7 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.muteify.app.R
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.MuteifySheet
@@ -63,14 +66,13 @@ fun SleepTimerButton(state: PlaybackState, controller: PlayerController, modifie
     ) {
         Icon(
             Icons.Outlined.Bedtime,
-            contentDescription = if (on) "Timer para dormir ligado" else "Timer para dormir",
+            contentDescription = stringResource(if (on) R.string.sleep_timer_on else R.string.sleep_timer),
             tint = tint,
             modifier = Modifier.size(22.dp),
         )
         val label = when {
-            state.sleepAtEndOfTrack -> "Fim"
-            minutesLeft != null -> "$minutesLeft min"
-            else -> null
+            state.sleepAtEndOfTrack -> stringResource(R.string.sleep_end_short)
+            else -> minutesLeft?.let { stringResource(R.string.sleep_minutes_short, it) }
         }
         if (label != null) Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
     }
@@ -81,19 +83,19 @@ fun SleepTimerButton(state: PlaybackState, controller: PlayerController, modifie
 private fun SleepTimerSheet(state: PlaybackState, controller: PlayerController, onDismiss: () -> Unit) {
     MuteifySheet(onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = Spacing.lg)) {
-            SheetTitle("Timer para dormir")
+            SheetTitle(stringResource(R.string.sleep_timer))
             Durations.forEach { minutes ->
                 SheetOption(durationLabel(minutes), onClick = {
                     controller.setSleepTimer(minutes)
                     onDismiss()
                 })
             }
-            SheetOption("Fim da música", selected = state.sleepAtEndOfTrack, onClick = {
+            SheetOption(stringResource(R.string.sleep_end_of_track), selected = state.sleepAtEndOfTrack, onClick = {
                 controller.sleepAtEndOfTrack()
                 onDismiss()
             })
             if (state.sleepTimerOn) {
-                SheetOption("Desligar timer", color = MuteifyColors.Error, onClick = {
+                SheetOption(stringResource(R.string.sleep_off), color = MuteifyColors.Error, onClick = {
                     controller.cancelSleepTimer()
                     onDismiss()
                 })
@@ -102,14 +104,15 @@ private fun SleepTimerSheet(state: PlaybackState, controller: PlayerController, 
     }
 }
 
-/** "5 minutos", "1 hora", "1 hora e 30 minutos". */
+/** "5 minutes", "1 hour", "1 hour and 30 minutes". */
+@Composable
 private fun durationLabel(minutes: Int): String {
     val hours = minutes / 60
     val rest = minutes % 60
-    val hourText = if (hours == 1) "1 hora" else "$hours horas"
+    val hourText = pluralStringResource(R.plurals.hours, hours, hours)
     return when {
-        hours == 0 -> "$minutes minutos"
+        hours == 0 -> pluralStringResource(R.plurals.minutes, minutes, minutes)
         rest == 0 -> hourText
-        else -> "$hourText e $rest minutos"
+        else -> stringResource(R.string.sleep_hours_minutes, hourText, pluralStringResource(R.plurals.minutes, rest, rest))
     }
 }

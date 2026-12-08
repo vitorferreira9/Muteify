@@ -1,28 +1,10 @@
 package com.muteify.app.feature.library
 
-import com.muteify.app.feature.common.NewPlaylistDialog
-import com.muteify.app.feature.common.NameDialog
-import com.muteify.app.domain.model.PlaylistFolder
-import com.muteify.app.domain.model.PlaylistSummary
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextOverflow
-import com.muteify.app.core.design.MuteifyColors
-import androidx.compose.material3.Icon
-import com.muteify.app.core.design.playlistArtworkSeed
-import com.muteify.app.core.common.VARIOUS_ARTISTS
-import com.muteify.app.core.common.metaLine
-import com.muteify.app.core.common.songCount
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,36 +13,57 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.R
+import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
 import com.muteify.app.core.common.formatDuration
+import com.muteify.app.core.common.metaLine
+import com.muteify.app.core.common.songCount
+import com.muteify.app.core.common.variousArtists
 import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.MuteifyChip
+import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.ScreenTitle
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
-import com.muteify.app.feature.common.TrackListItem
-import com.muteify.app.appContainer
+import com.muteify.app.core.design.playlistArtworkSeed
 import com.muteify.app.core.playback.PlaybackSource
+import com.muteify.app.domain.model.PlaylistFolder
+import com.muteify.app.domain.model.PlaylistSummary
+import com.muteify.app.feature.common.NameDialog
+import com.muteify.app.feature.common.NewPlaylistDialog
+import com.muteify.app.feature.common.TrackListItem
 import com.muteify.app.navigation.BottomBarClearance
 import com.muteify.app.navigation.CollectionKind
 import com.muteify.app.navigation.LibraryTab
 
 private val tabs = listOf(
-    LibraryTab.PLAYLISTS to "Playlists",
-    LibraryTab.ALBUMS to "Álbuns",
+    LibraryTab.PLAYLISTS to R.string.label_playlists,
+    LibraryTab.ALBUMS to R.string.label_albums,
 )
 
-private const val LIKED_TITLE = "Músicas curtidas"
+/** Seed of the Liked songs cover, kept in one language so its colors never change. */
+private const val LIKED_SEED = "Músicas curtidas"
 
 @Composable
 fun LibraryScreen(
@@ -103,13 +106,13 @@ fun LibraryScreen(
         )
     }
     if (creatingFolder) {
-        NameDialog("Nova pasta", "Nome da pasta", "Criar", onDismiss = { creatingFolder = false }) {
+        NameDialog(stringResource(R.string.new_folder), stringResource(R.string.folder_name), stringResource(R.string.action_create), onDismiss = { creatingFolder = false }) {
             creatingFolder = false
             viewModel.createFolder(it)
         }
     }
     renamingFolder?.let { folder ->
-        NameDialog("Renomear pasta", "Nome da pasta", "Salvar", initial = folder.name, onDismiss = { renamingFolder = null }) {
+        NameDialog(stringResource(R.string.rename_folder), stringResource(R.string.folder_name), stringResource(R.string.action_save), initial = folder.name, onDismiss = { renamingFolder = null }) {
             renamingFolder = null
             viewModel.renameFolder(folder, it)
         }
@@ -140,7 +143,7 @@ fun LibraryScreen(
                 Modifier.statusBarsPadding().padding(start = Spacing.screen, end = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ScreenTitle("Biblioteca", Modifier.weight(1f))
+                ScreenTitle(stringResource(R.string.nav_library), Modifier.weight(1f))
                 CreateMenu(onPlaylist = { creating = true }, onFolder = { creatingFolder = true })
             }
         }
@@ -152,7 +155,7 @@ fun LibraryScreen(
             ) {
                 items(tabs) { (id, label) ->
                     val selected = tab == id || (id == LibraryTab.PLAYLISTS && tab == LibraryTab.FAVORITES)
-                    MuteifyChip(label, selected = selected, onClick = { tab = id })
+                    MuteifyChip(stringResource(label), selected = selected, onClick = { tab = id })
                 }
             }
         }
@@ -163,9 +166,9 @@ fun LibraryScreen(
                 if (folder == null) {
                     item(key = "liked") {
                         TrackRow(
-                            title = LIKED_TITLE,
-                            subtitle = metaLine("Playlist", songCount(state.favorites.size)),
-                            artworkSeed = LIKED_TITLE,
+                            title = stringResource(R.string.liked_songs),
+                            subtitle = metaLine(stringResource(R.string.label_playlist), songCount(state.favorites.size)),
+                            artworkSeed = LIKED_SEED,
                             onClick = { tab = LibraryTab.FAVORITES },
                             pinned = true,
                             artwork = { LikedSongsArtwork() },
@@ -175,9 +178,9 @@ fun LibraryScreen(
                     emptyIf(state.playlists.isEmpty() && state.folders.isEmpty()) {
                         EmptyState(
                             Icons.Outlined.LibraryAdd,
-                            "Nenhuma playlist ainda",
-                            "Importe uma lista de músicas para começar.",
-                            actionLabel = "Importar",
+                            stringResource(R.string.library_empty_title),
+                            stringResource(R.string.library_empty_message),
+                            actionLabel = stringResource(R.string.action_import),
                             onAction = onImport,
                         )
                     }
@@ -193,8 +196,8 @@ fun LibraryScreen(
                     emptyIf(folder.playlistCount == 0) {
                         EmptyState(
                             Icons.Outlined.Folder,
-                            "Pasta vazia",
-                            "Use o menu ⋮ de uma playlist e escolha \"Mover para pasta\".",
+                            stringResource(R.string.folder_empty_title),
+                            stringResource(R.string.folder_empty_message),
                         )
                     }
                 }
@@ -238,12 +241,12 @@ fun LibraryScreen(
             }
             LibraryTab.ALBUMS -> {
                 emptyIf(state.albums.isEmpty()) {
-                    EmptyState(Icons.Outlined.Album, "Nenhum álbum", "Álbuns aparecem quando as músicas importadas trazem essa informação.")
+                    EmptyState(Icons.Outlined.Album, stringResource(R.string.albums_empty_title), stringResource(R.string.albums_empty_message))
                 }
                 items(state.albums, key = { it.id }) { a ->
                     TrackRow(
                         title = a.title,
-                        subtitle = metaLine(a.artist ?: VARIOUS_ARTISTS, songCount(a.trackCount)),
+                        subtitle = metaLine(a.artist ?: variousArtists(), songCount(a.trackCount)),
                         artworkSeed = a.title,
                         artworkUrl = a.artworkUrl,
                         onClick = { onOpenCollection(CollectionKind.ALBUM, a.id, a.title) },
@@ -255,13 +258,13 @@ fun LibraryScreen(
             LibraryTab.FAVORITES -> {
                 item {
                     SubpageHeader(
-                        LIKED_TITLE,
+                        stringResource(R.string.liked_songs),
                         songCount(state.favorites.size),
                         onBack = { tab = LibraryTab.PLAYLISTS },
                     )
                 }
                 emptyIf(state.favorites.isEmpty()) {
-                    EmptyState(Icons.Outlined.FavoriteBorder, "Sem favoritos", "Toque no coração de uma música para salvá-la aqui.")
+                    EmptyState(Icons.Outlined.FavoriteBorder, stringResource(R.string.favorites_empty_title), stringResource(R.string.favorites_empty_message))
                 }
                 items(state.favorites, key = { it.id }) { track ->
                     TrackListItem(track, viewModel::toggleFavorite, rowModifier)
@@ -279,7 +282,7 @@ private fun SubpageHeader(title: String, subtitle: String, onBack: () -> Unit, m
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar")
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

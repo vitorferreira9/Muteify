@@ -1,19 +1,19 @@
 package com.muteify.app.data.importer.spotify
 
+import com.muteify.app.R
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.path
 import com.muteify.app.data.importer.string
 import com.muteify.app.domain.model.ImportedTrack
 import com.muteify.app.domain.model.MusicProvider
+import kotlin.io.encoding.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import kotlin.io.encoding.Base64
 
 /** What the public embed page exposes about a playlist, album or track. */
 data class SpotifyEntity(
@@ -46,14 +46,14 @@ object SpotifyEmbedParser {
         } ?: scripts["resource"]?.let { raw -> json.parseToJsonElement(decodeBase64(raw)) }
 
         val obj = entity as? JsonObject
-            ?: throw ImportException("O Spotify mudou o formato da página pública e o Muteify ainda não sabe lê-lo.")
+            ?: throw ImportException(R.string.error_spotify_format)
         return toEntity(obj)
     }
 
     private fun toEntity(e: JsonObject): SpotifyEntity {
         val type = e.string("type") ?: "playlist"
-        val name = e.string("name") ?: e.string("title") ?: "Sem título"
-        val album = if (type == "album") name else null
+        val name = e.string("name") ?: e.string("title").orEmpty()
+        val album = if (type == "album") name.ifEmpty { null } else null
         val rawTracks = (e["trackList"] as? JsonArray)?.map { it.jsonObject } ?: listOf(e)
         val image = largestImage(e)
         // Album and single-track embeds share one cover; playlist tracks carry none.

@@ -46,10 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import com.muteify.app.R
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.MuteifySheet
@@ -108,7 +109,7 @@ fun DevicesButton(modifier: Modifier = Modifier, compact: Boolean = false) {
     ) {
         Icon(
             if (external) active.kind.icon else Icons.Filled.DevicesOther,
-            contentDescription = "Dispositivos: tocando em ${active.name}",
+            contentDescription = stringResource(R.string.devices_description, active.name),
             tint = if (external) MuteifyColors.Lime else MuteifyColors.OnMediaStrong,
             modifier = Modifier.size(if (compact) 20.dp else 22.dp),
         )
@@ -154,26 +155,26 @@ private fun DevicesSheet(
                 .navigationBarsPadding()
                 .padding(bottom = Spacing.lg),
         ) {
-            SheetTitle("Tocando em")
-            OutputRow(outputs.active, subtitle = "Tocando agora", active = true, onClick = null)
+            SheetTitle(stringResource(R.string.devices_playing_on))
+            OutputRow(outputs.active, subtitle = stringResource(R.string.now_playing), active = true, onClick = null)
 
             val others = outputs.connected.drop(1)
             if (others.isNotEmpty()) {
-                SheetTitle("Conectados")
+                SheetTitle(stringResource(R.string.devices_connected))
                 others.forEach { output ->
-                    OutputRow(output, subtitle = "Toque para tocar aqui", active = false, onClick = { context.openOutputSwitcher() })
+                    OutputRow(output, subtitle = stringResource(R.string.devices_tap_to_play), active = false, onClick = { context.openOutputSwitcher() })
                 }
             }
-            SheetOption("Trocar saída de áudio", icon = Icons.Filled.SwapHoriz, onClick = { context.openOutputSwitcher() })
+            SheetOption(stringResource(R.string.devices_switch_output), icon = Icons.Filled.SwapHoriz, onClick = { context.openOutputSwitcher() })
 
             if (outputs.paired.isNotEmpty()) {
-                SheetTitle("Pareados")
+                SheetTitle(stringResource(R.string.devices_paired))
                 outputs.paired.forEach { output ->
-                    OutputRow(output, subtitle = "Toque para conectar", active = false, onClick = { context.openBluetoothSettings() })
+                    OutputRow(output, subtitle = stringResource(R.string.devices_tap_to_connect), active = false, onClick = { context.openBluetoothSettings() })
                 }
             }
             if (!hasPermission) PermissionCard(onRequestPermission)
-            SheetOption("Configurações de Bluetooth", icon = Icons.Filled.Bluetooth, onClick = { context.openBluetoothSettings() })
+            SheetOption(stringResource(R.string.devices_bluetooth_settings), icon = Icons.Filled.Bluetooth, onClick = { context.openBluetoothSettings() })
         }
     }
 }
@@ -217,13 +218,13 @@ private fun PermissionCard(onRequestPermission: () -> Unit) {
             .padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Text("Veja seus dispositivos", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.devices_permission_title), style = MaterialTheme.typography.titleSmall)
         Text(
-            "Permita \"Dispositivos próximos\" para o Muteify mostrar seus fones, caixas de som e carro pelo nome.",
+            stringResource(R.string.devices_permission_message),
             style = MaterialTheme.typography.bodySmall,
             color = MuteifyColors.TextSecondary,
         )
-        TextButton(onClick = onRequestPermission) { Text("Permitir", color = MuteifyColors.Lime) }
+        TextButton(onClick = onRequestPermission) { Text(stringResource(R.string.action_allow), color = MuteifyColors.Lime) }
     }
 }
 

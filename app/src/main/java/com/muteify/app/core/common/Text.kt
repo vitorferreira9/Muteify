@@ -1,5 +1,9 @@
 package com.muteify.app.core.common
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.muteify.app.R
 import java.text.Normalizer
 import java.util.Locale
 
@@ -41,12 +45,15 @@ fun parseDuration(text: String): Long? {
 }
 
 /** Album artist shown when a compilation has none. */
-const val VARIOUS_ARTISTS = "Vários artistas"
+@Composable
+fun variousArtists(): String = stringResource(R.string.various_artists)
 
 /** Joins the parts that are present with " · ": "Djavan · 3:45". */
 fun metaLine(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
 
-/** "1 música", "12 músicas": [count] with the word that agrees with it. */
-fun countOf(count: Int, one: String, many: String): String = if (count == 1) "1 $one" else "$count $many"
+/** "1 song", "12 songs": [count] with the word that agrees with it, in the device's language. */
+@Composable
+fun songCount(count: Int): String = pluralStringResource(R.plurals.song_count, count, count)
 
-fun songCount(count: Int): String = countOf(count, "música", "músicas")
+@Composable
+fun playlistCount(count: Int): String = pluralStringResource(R.plurals.playlist_count, count, count)

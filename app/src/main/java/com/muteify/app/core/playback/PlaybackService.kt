@@ -14,6 +14,7 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
+import android.media.session.PlaybackState as SessionState
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -29,20 +30,20 @@ import com.muteify.app.MainActivity
 import com.muteify.app.MuteifyApplication
 import com.muteify.app.R
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.AppLocale
 import com.muteify.app.data.repository.LibraryRepository
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import android.media.session.PlaybackState as SessionState
 
 /**
  * Keeps music playing with the screen off or the app in the background: a media-playback
@@ -52,6 +53,8 @@ import android.media.session.PlaybackState as SessionState
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackService : Service() {
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var controller: PlayerController
@@ -191,14 +194,14 @@ class PlaybackService : Service() {
                     .addCustomAction(
                         SessionState.CustomAction.Builder(
                             CUSTOM_SHUFFLE,
-                            if (state.shuffle) "Desligar aleatório" else "Aleatório",
+                            getString(if (state.shuffle) R.string.shuffle_off else R.string.shuffle),
                             if (state.shuffle) R.drawable.ic_notif_shuffle_on else R.drawable.ic_notif_shuffle,
                         ).build(),
                     )
                     .addCustomAction(
                         SessionState.CustomAction.Builder(
                             CUSTOM_FAVORITE,
-                            if (isFavorite) "Remover dos favoritos" else "Favoritar",
+                            getString(if (isFavorite) R.string.favorite_remove else R.string.favorite),
                             if (isFavorite) R.drawable.ic_notif_favorite else R.drawable.ic_notif_favorite_border,
                         ).build(),
                     )
@@ -255,12 +258,12 @@ class PlaybackService : Service() {
     private fun buildNotification(state: PlaybackState, item: QueueItem): Notification {
         val playing = state.isPlaying
         val actions = listOf(
-            action(android.R.drawable.ic_media_previous, "Anterior", ACTION_PREVIOUS),
-            if (playing) action(android.R.drawable.ic_media_pause, "Pausar", ACTION_TOGGLE)
-            else action(android.R.drawable.ic_media_play, "Tocar", ACTION_TOGGLE),
-            action(android.R.drawable.ic_media_next, "Próxima", ACTION_NEXT),
-            if (isFavorite) action(R.drawable.ic_notif_favorite, "Remover dos favoritos", ACTION_FAVORITE)
-            else action(R.drawable.ic_notif_favorite_border, "Favoritar", ACTION_FAVORITE),
+            action(android.R.drawable.ic_media_previous, getString(R.string.action_previous), ACTION_PREVIOUS),
+            if (playing) action(android.R.drawable.ic_media_pause, getString(R.string.action_pause), ACTION_TOGGLE)
+            else action(android.R.drawable.ic_media_play, getString(R.string.action_play), ACTION_TOGGLE),
+            action(android.R.drawable.ic_media_next, getString(R.string.action_next), ACTION_NEXT),
+            if (isFavorite) action(R.drawable.ic_notif_favorite, getString(R.string.favorite_remove), ACTION_FAVORITE)
+            else action(R.drawable.ic_notif_favorite_border, getString(R.string.favorite), ACTION_FAVORITE),
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_muteify)

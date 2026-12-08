@@ -5,6 +5,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import com.muteify.app.R
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.FavoriteButton
@@ -27,7 +29,7 @@ fun TrackListItem(
     moreActions: @Composable (close: () -> Unit) -> Unit = {},
 ) {
     val subtitle = if (unavailable) {
-        metaLine(track.artist, "não encontrada para tocar")
+        metaLine(track.artist, stringResource(R.string.track_not_playable))
     } else {
         metaLine(track.artist, track.album)
     }

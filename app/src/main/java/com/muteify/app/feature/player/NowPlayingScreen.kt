@@ -38,10 +38,12 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.muteify.app.R
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.FavoriteButton
 import com.muteify.app.core.design.GeneratedArtwork
@@ -186,10 +188,10 @@ private fun CoverBackdrop(artworkUrl: String?) {
 private fun NowPlayingHeader(state: PlaybackState, onCollapse: () -> Unit, onOpenQueue: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse) {
-            Icon(Icons.Filled.KeyboardArrowDown, "Minimizar player", tint = MuteifyColors.OnMedia)
+            Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.player_minimize), tint = MuteifyColors.OnMedia)
         }
         Text(
-            "Tocando agora",
+            stringResource(R.string.now_playing),
             style = MaterialTheme.typography.labelLarge,
             color = MuteifyColors.OnMediaStrong,
             modifier = Modifier.weight(1f),
@@ -201,7 +203,7 @@ private fun NowPlayingHeader(state: PlaybackState, onCollapse: () -> Unit, onOpe
             Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = MuteifyColors.OnMediaMuted)
             Spacer(Modifier.width(Spacing.xs))
             Text(
-                "${state.index + 1} de ${state.queue.size}",
+                stringResource(R.string.queue_position, state.index + 1, state.queue.size),
                 style = MaterialTheme.typography.labelMedium,
                 color = MuteifyColors.OnMediaMuted,
             )
@@ -251,7 +253,7 @@ private fun NowPlayingDetails(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SleepTimerButton(state, controller)
                 IconButton(onClick = onOpenQueue) {
-                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Fila", tint = MuteifyColors.OnMediaStrong)
+                    Icon(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.queue), tint = MuteifyColors.OnMediaStrong)
                 }
             }
         }

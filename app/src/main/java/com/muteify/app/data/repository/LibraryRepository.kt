@@ -2,8 +2,8 @@ package com.muteify.app.data.repository
 
 import androidx.room.withTransaction
 import com.muteify.app.core.AppInfo
-import com.muteify.app.core.common.textKey
 import com.muteify.app.core.common.playlistCoverFrom
+import com.muteify.app.core.common.textKey
 import com.muteify.app.core.database.MuteifyDatabase
 import com.muteify.app.core.database.dao.PlaylistSummaryRow
 import com.muteify.app.core.database.dao.TrackRow
@@ -15,10 +15,10 @@ import com.muteify.app.core.database.entity.PlaylistEntity
 import com.muteify.app.core.database.entity.PlaylistFolderEntity
 import com.muteify.app.core.database.entity.PlaylistTrackEntity
 import com.muteify.app.core.database.entity.TrackEntity
-import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.ArtistSummary
 import com.muteify.app.domain.model.ImportedTrack
+import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.domain.model.MusicProvider
 import com.muteify.app.domain.model.PlaylistEntry
 import com.muteify.app.domain.model.PlaylistFolder
@@ -114,8 +114,13 @@ class LibraryRepository(
     fun observeAlbums(): Flow<List<AlbumSummary>> =
         tracks.observeAlbums().map { rows -> rows.map { AlbumSummary(it.id, it.title, it.artistName, it.trackCount, it.artworkUri) } }
 
-    fun searchTracks(query: String, limit: Int = 50): Flow<List<Track>> =
-        tracks.search(textKey(query), limit).map(::toTracks)
+    /** Songs matching [query] that are favorited or in a playlist. */
+    fun searchSavedTracks(query: String, limit: Int = 50): Flow<List<Track>> =
+        tracks.searchSaved(textKey(query), limit).map(::toTracks)
+
+    /** Songs matching [query] that were played but not kept, latest first. */
+    fun searchPlayedTracks(query: String, limit: Int = 20): Flow<List<Track>> =
+        tracks.searchPlayed(textKey(query), limit).map(::toTracks)
 
     fun searchPlaylists(query: String): Flow<List<PlaylistSummary>> =
         playlists.search(query.trim()).map { rows -> rows.map { it.toModel() } }

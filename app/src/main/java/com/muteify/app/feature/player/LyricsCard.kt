@@ -21,8 +21,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.muteify.app.R
 import com.muteify.app.appContainer
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.MuteifyColors
@@ -73,15 +75,15 @@ fun LyricsCard(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(
-            "Letra",
+            stringResource(R.string.lyrics_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MuteifyColors.OnMedia,
             modifier = Modifier.padding(horizontal = Spacing.lg),
         )
         when (lyrics) {
-            LyricsUiState.Loading -> Note("Buscando a letra…")
-            LyricsUiState.Missing -> Note("Letra não encontrada para esta música.")
+            LyricsUiState.Loading -> Note(stringResource(R.string.lyrics_loading))
+            LyricsUiState.Missing -> Note(stringResource(R.string.lyrics_missing))
             is LyricsUiState.Found -> when (val l = lyrics.lyrics) {
                 is Lyrics.Synced -> SyncedLines(l, positionMs, onSeek)
                 is Lyrics.Plain -> Text(
@@ -91,11 +93,11 @@ fun LyricsCard(
                     color = MuteifyColors.OnMedia,
                     modifier = Modifier.padding(horizontal = Spacing.lg),
                 )
-                Lyrics.Instrumental -> Note("Instrumental: sem letra.")
+                Lyrics.Instrumental -> Note(stringResource(R.string.lyrics_instrumental))
             }
         }
         Text(
-            "Letras: LRCLIB",
+            stringResource(R.string.lyrics_credit),
             style = MaterialTheme.typography.labelSmall,
             color = MuteifyColors.OnMediaMuted,
             modifier = Modifier.padding(horizontal = Spacing.lg),

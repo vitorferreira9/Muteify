@@ -3,7 +3,6 @@ package com.muteify.app.feature.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -28,39 +26,43 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.LocalTime
+import com.muteify.app.R
 import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
-import com.muteify.app.core.playback.PlaybackSource
-import com.muteify.app.core.design.PlayingIndicator
-import com.muteify.app.core.common.VARIOUS_ARTISTS
+import com.muteify.app.core.common.UiText
+import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
-import com.muteify.app.core.design.ProfileAvatar
+import com.muteify.app.core.common.variousArtists
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.EmptyState
-import com.muteify.app.core.design.ErrorText
 import com.muteify.app.core.design.GeneratedArtwork
-import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyChip
 import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.PlayingIndicator
+import com.muteify.app.core.design.ProfileAvatar
 import com.muteify.app.core.design.SectionHeader
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.design.playlistArtworkSeed
+import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.data.charts.Chart
 import com.muteify.app.data.charts.ChartCard
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.domain.model.PlaylistSummary
+import com.muteify.app.feature.common.Carousel
+import com.muteify.app.feature.common.CoverCard
+import com.muteify.app.feature.common.SmallCover
 import com.muteify.app.navigation.BottomBarClearance
 import com.muteify.app.navigation.CollectionKind
 import com.muteify.app.navigation.LibraryTab
+import java.time.LocalTime
 
 @Composable
 fun HomeScreen(
@@ -98,7 +100,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 items(HomeFilter.entries) { filter ->
-                    MuteifyChip(filter.label, selected = filter == state.filter, onClick = { viewModel.setFilter(filter) })
+                    MuteifyChip(stringResource(filter.label), selected = filter == state.filter, onClick = { viewModel.setFilter(filter) })
                 }
             }
         }
@@ -113,7 +115,7 @@ fun HomeScreen(
         }
         if (state.recentlyPlayed.isNotEmpty() && state.shows(HomeFilter.TRACKS)) {
             item {
-                Carousel("Tocadas recentemente") {
+                Carousel(stringResource(R.string.home_recently_played)) {
                     items(state.recentlyPlayed, key = { it.id }) { track ->
                         CoverCard(
                             seed = track.album ?: track.artist,
@@ -139,9 +141,9 @@ fun HomeScreen(
             item {
                 EmptyState(
                     icon = Icons.Outlined.LibraryAdd,
-                    title = "Sua biblioteca está vazia",
-                    message = "Cole o link de uma playlist do Spotify, YouTube ou YouTube Music para trazê-la ao Muteify.",
-                    actionLabel = "Importar músicas",
+                    title = stringResource(R.string.home_empty_title),
+                    message = stringResource(R.string.home_empty_message),
+                    actionLabel = stringResource(R.string.home_import_songs),
                     onAction = onImport,
                 )
             }
@@ -153,7 +155,7 @@ fun HomeScreen(
         }
         if (state.playlists.isNotEmpty() && state.shows(HomeFilter.PLAYLISTS)) {
             item {
-                Carousel("Playlists recentes", actionLabel = "Ver todas", onAction = { onOpenLibrary(LibraryTab.PLAYLISTS) }) {
+                Carousel(stringResource(R.string.home_recent_playlists), actionLabel = stringResource(R.string.home_see_all_playlists), onAction = { onOpenLibrary(LibraryTab.PLAYLISTS) }) {
                     items(state.playlists, key = { it.id }) { playlist ->
                         CoverCard(
                             seed = playlistArtworkSeed(playlist.id),
@@ -171,7 +173,7 @@ fun HomeScreen(
         }
         if (state.recentTracks.isNotEmpty() && state.shows(HomeFilter.TRACKS)) {
             item {
-                SectionHeader("Adicionadas recentemente", Modifier.padding(horizontal = Spacing.screen))
+                SectionHeader(stringResource(R.string.home_recently_added), Modifier.padding(horizontal = Spacing.screen))
             }
             items(state.recentTracks, key = { "track-${it.id}" }) { track ->
                 TrackRow(
@@ -261,21 +263,22 @@ private fun Header(name: String, onOpenProfile: () -> Unit) {
     }
 }
 
-/** "Bom dia, Vitor" / "Boa tarde" / "Boa noite", by the phone's clock. */
+/** "Good morning, Vitor" / "Good afternoon" / "Good evening", by the phone's clock. */
+@Composable
 private fun greeting(name: String): String {
     val hour = LocalTime.now().hour
     val part = when (hour) {
-        in 5..11 -> "Bom dia"
-        in 12..17 -> "Boa tarde"
-        else -> "Boa noite"
+        in 5..11 -> stringResource(R.string.greeting_morning)
+        in 12..17 -> stringResource(R.string.greeting_afternoon)
+        else -> stringResource(R.string.greeting_evening)
     }
-    return if (name.isBlank()) part else "$part, ${name.trim().substringBefore(' ')}"
+    return if (name.isBlank()) part else stringResource(R.string.greeting_named, part, name.trim().substringBefore(' '))
 }
 
 @Composable
 private fun FeaturedCard(playlist: PlaylistSummary, onClick: () -> Unit) {
     Column(Modifier.padding(horizontal = Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Text("Da sua biblioteca", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.home_from_library), style = MaterialTheme.typography.titleLarge)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -316,12 +319,12 @@ private fun AlbumsRow(
     onOpenLibrary: (String) -> Unit,
     onOpenCollection: (String, Long, String) -> Unit,
 ) {
-    Carousel("Álbuns", actionLabel = "Ver todos", onAction = { onOpenLibrary(LibraryTab.ALBUMS) }) {
+    Carousel(stringResource(R.string.label_albums), actionLabel = stringResource(R.string.home_see_all_albums), onAction = { onOpenLibrary(LibraryTab.ALBUMS) }) {
         items(albums, key = { it.id }) { album ->
             CoverCard(
                 seed = album.title,
                 title = album.title,
-                subtitle = album.artist ?: VARIOUS_ARTISTS,
+                subtitle = album.artist ?: variousArtists(),
                 imageUrl = album.artworkUrl,
                 onClick = { onOpenCollection(CollectionKind.ALBUM, album.id, album.title) },
             )
@@ -329,105 +332,18 @@ private fun AlbumsRow(
     }
 }
 
-private val LargeCover = 156.dp
-private val SmallCover = 124.dp
-
-/** A titled, horizontally scrolling row of [CoverCard]s, with an optional error under it. */
-@Composable
-internal fun Carousel(
-    title: String,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-    error: String? = null,
-    content: LazyListScope.() -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader(title, Modifier.padding(horizontal = Spacing.screen), actionLabel, onAction)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = Spacing.screen),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-            content = content,
-        )
-        error?.let { ErrorText(it, Modifier.padding(horizontal = Spacing.screen)) }
-    }
-}
-
-/**
- * Cover with a title and subtitle under it. [badge] labels the cover's corner ("MIX");
- * [loading] darkens it under a spinner while it opens.
- * Shared with the artist page.
- */
-@Composable
-internal fun CoverCard(
-    seed: String,
-    title: String,
-    subtitle: String,
-    imageUrl: String?,
-    onClick: () -> Unit,
-    size: Dp = LargeCover,
-    badge: String? = null,
-    loading: Boolean = false,
-    /** A circle, for artists. */
-    round: Boolean = false,
-) {
-    // No rounded clip on the column: its bottom corner cut the first letter of the subtitle.
-    Column(
-        Modifier.width(size).clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Box {
-            GeneratedArtwork(
-                seed = seed,
-                label = title,
-                modifier = Modifier.size(size),
-                cornerRadius = if (round) size / 2 else 18.dp,
-                imageUrl = imageUrl,
-            )
-            if (badge != null) {
-                Text(
-                    badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MuteifyColors.Background,
-                    modifier = Modifier
-                        .padding(Spacing.sm)
-                        .background(MuteifyColors.Lime, Corners.Badge)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
-            if (loading) {
-                Box(
-                    Modifier.size(size).clip(Corners.Cover).background(MuteifyColors.Scrim),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LoadingSpinner()
-                }
-            }
-        }
-        Spacer(Modifier.size(Spacing.xs))
-        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MuteifyColors.TextSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /** "Mix <artist>" cards: each plays the artist's most played song and then its radio. */
 @Composable
-private fun MixesRow(mixes: List<MixSeed>, opening: Long?, error: String?, onOpen: (MixSeed) -> Unit) {
-    Carousel("Seus mixes", error = error) {
+private fun MixesRow(mixes: List<MixSeed>, opening: Long?, error: UiText?, onOpen: (MixSeed) -> Unit) {
+    Carousel(stringResource(R.string.home_your_mixes), error = error?.asString()) {
         items(mixes, key = { it.artistId }) { mix ->
             CoverCard(
                 seed = mix.artistName,
-                title = "Mix ${mix.artistName}",
-                subtitle = "${mix.artistName} e parecidos",
+                title = stringResource(R.string.mix_named, mix.artistName),
+                subtitle = stringResource(R.string.home_mix_subtitle, mix.artistName),
                 imageUrl = mix.artworkUrl,
                 onClick = { onOpen(mix) },
-                badge = "MIX",
+                badge = stringResource(R.string.home_mix_badge),
                 loading = opening == mix.artistId,
             )
         }
@@ -435,13 +351,13 @@ private fun MixesRow(mixes: List<MixSeed>, opening: Long?, error: String?, onOpe
 }
 
 @Composable
-private fun ChartsRow(cards: List<ChartCard>, opening: String?, error: String?, onOpen: (Chart) -> Unit) {
-    Carousel("Em alta no Spotify", error = error) {
+private fun ChartsRow(cards: List<ChartCard>, opening: String?, error: UiText?, onOpen: (Chart) -> Unit) {
+    Carousel(stringResource(R.string.home_trending_spotify), error = error?.asString()) {
         items(cards, key = { it.chart.playlistId }) { card ->
             CoverCard(
                 seed = card.chart.title,
                 title = card.chart.title,
-                subtitle = card.chart.subtitle,
+                subtitle = stringResource(card.chart.subtitle),
                 imageUrl = card.imageUrl,
                 onClick = { onOpen(card.chart) },
                 loading = opening == card.chart.playlistId,

@@ -1,37 +1,26 @@
 package com.muteify.app.navigation
 
-import com.muteify.app.feature.artist.AlbumScreen
-import com.muteify.app.feature.artist.ArtistScreen
-import com.muteify.app.feature.player.PlayerBar
-import com.muteify.app.feature.player.HiddenPlayerHost
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
-import com.muteify.app.core.playback.PlayerController
-import com.muteify.app.core.playback.PlaybackState
-import androidx.compose.foundation.layout.fillMaxWidth
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.muteify.app.appContainer
-import com.muteify.app.feature.player.NowPlayingScreen
-import com.muteify.app.feature.player.rememberYouTubePlayerView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -40,14 +29,24 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.muteify.app.appContainer
 import com.muteify.app.core.design.ambientGlow
+import com.muteify.app.core.playback.PlaybackState
+import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.feature.artist.AlbumScreen
+import com.muteify.app.feature.artist.ArtistScreen
 import com.muteify.app.feature.home.HomeScreen
 import com.muteify.app.feature.importer.ImportScreen
 import com.muteify.app.feature.library.CollectionScreen
 import com.muteify.app.feature.library.LibraryScreen
+import com.muteify.app.feature.player.HiddenPlayerHost
+import com.muteify.app.feature.player.NowPlayingScreen
+import com.muteify.app.feature.player.PlayerBar
+import com.muteify.app.feature.player.rememberYouTubePlayerView
 import com.muteify.app.feature.playlists.PlaylistDetailScreen
 import com.muteify.app.feature.search.SearchScreen
 import com.muteify.app.feature.settings.SettingsScreen
+import kotlinx.coroutines.launch
 
 /**
  * Room left at the bottom of every screen so content can scroll clear of the bar, which is
@@ -183,7 +182,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 10.dp),
+                        .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 4.dp),
                 )
             }
         }

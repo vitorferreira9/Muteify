@@ -1,0 +1,67 @@
+package com.muteify.app.core.playback
+
+import android.os.SystemClock
+import com.muteify.app.core.common.UiText
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * A track waiting to play; the YouTube video is looked up only when its turn comes. [uid]
+ * tells apart two entries of the same track, so the queue can be reordered and edited.
+ *
+ * A [suggested] song was added by autoplay: it joins the library only when it plays, so
+ * until then [trackId] is 0 and [videoId] says what to play.
+ */
+data class QueueItem(
+    val trackId: Long,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String?,
+    val durationMs: Long?,
+    val uid: Long = nextUid.incrementAndGet(),
+    val videoId: String? = null,
+    val suggested: Boolean = false,
+) {
+    /** Saved in the library; a suggestion is not until its turn comes. */
+    val isSaved: Boolean get() = trackId > 0
+
+    private companion object {
+        val nextUid = AtomicLong()
+    }
+}
+
+enum class PlayerStatus { IDLE, RESOLVING, BUFFERING, PLAYING, PAUSED }
+
+enum class RepeatMode { OFF, ALL, ONE }
+
+data class PlaybackState(
+    val queue: List<QueueItem> = emptyList(),
+    val index: Int = -1,
+    val status: PlayerStatus = PlayerStatus.IDLE,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val message: UiText? = null,
+    val shuffle: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.OFF,
+    /** Where the queue came from ([PlaybackSource]), so only that list marks what plays. */
+    val source: String? = null,
+    /** Increases with every new queue; the UI opens Now Playing when it changes. */
+    val session: Int = 0,
+    /** Increases when Now Playing should open without a new queue (see [PlayerController.play]). */
+    val expandRequest: Int = 0,
+    /** Sleep timer: when to pause, in [SystemClock.elapsedRealtime] milliseconds. */
+    val sleepAt: Long? = null,
+    /** Sleep timer set to pause when the current song ends. */
+    val sleepAtEndOfTrack: Boolean = false,
+) {
+    val sleepTimerOn: Boolean get() = sleepAt != null || sleepAtEndOfTrack
+
+    val current: QueueItem? get() = queue.getOrNull(index)
+    val hasNext: Boolean get() = index < queue.lastIndex || (repeat == RepeatMode.ALL && queue.isNotEmpty())
+    val isPlaying: Boolean get() = status == PlayerStatus.PLAYING || status == PlayerStatus.BUFFERING
+
+    /** Whether the queue came from [source] (paused counts too). */
+    fun isFrom(source: String): Boolean = this.source == source && current != null
+
+    /** Whether library track [trackId] is the current song of a queue from [source]. */
+    fun isCurrent(source: String, trackId: Long): Boolean = isFrom(source) && current?.trackId == trackId
+}

@@ -1,6 +1,7 @@
 package com.muteify.app.data.matching
 
 import android.util.Log
+import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.database.dao.MatchProgressRow
 import com.muteify.app.core.database.dao.ProviderSourceDao
 import com.muteify.app.core.database.dao.TrackDao
@@ -15,11 +16,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -60,26 +62,38 @@ class MatchingService(
         synchronized(running) {
             if (running[playlistId]?.isActive == true) return
             _active.update { it + playlistId }
+            val startedAt = clock()
             running[playlistId] = scope.launch {
                 try {
-                    if (retryMisses) sources.forgetMisses(playlistId, PROVIDER)
-                    val tracks = sources.unresolvedTracks(playlistId, PROVIDER)
-                    coroutineScope {
-                        tracks.map { track ->
-                            async {
-                                background.withPermit {
-                                    // A failed search stays unresolved for a later run, without
-                                    // cancelling the other tracks of the batch.
-                                    runCatchingNonCancel { resolve(track) }
-                                }
-                            }
-                        }.awaitAll()
+                    // Misses are searched again when asked, and on their own once they are
+                    // old: a song can reach YouTube Music later, and a miss can be a hiccup.
+                    sources.forgetMisses(playlistId, PROVIDER, before = if (retryMisses) Long.MAX_VALUE else clock() - MISS_TTL_MS)
+                    resolveAll(sources.unresolvedTracks(playlistId, PROVIDER))
+                    // Songs missed in this run get one more, slower try: with many searches
+                    // at once YouTube Music sometimes answers poorly, and a lone search finds them.
+                    val missed = sources.recentMisses(playlistId, PROVIDER, since = startedAt)
+                    if (missed.isNotEmpty()) {
+                        delay(SECOND_PASS_DELAY_MS)
+                        // resolve() replaces the stored miss with what it finds.
+                        missed.forEach { track -> runCatchingCancellable { resolve(track) } }
                     }
                 } finally {
                     _active.update { it - playlistId }
                 }
             }
         }
+    }
+
+    private suspend fun resolveAll(tracks: List<TrackEntity>) = coroutineScope {
+        tracks.map { track ->
+            async {
+                background.withPermit {
+                    // A failed search stays unresolved for a later run, without
+                    // cancelling the other tracks of the batch.
+                    runCatchingCancellable { resolve(track) }
+                }
+            }
+        }.awaitAll()
     }
 
     /**
@@ -90,8 +104,9 @@ class MatchingService(
      */
     suspend fun videoFor(trackId: Long, exclude: Set<String> = emptySet()): String? {
         val cached = sources.find(trackId, PROVIDER)
-        if (cached != null && cached.externalId !in exclude) {
-            return cached.externalId.takeIf { cached.status == STATUS_MATCHED }
+        // A stored miss is searched again: the user asked for this song now.
+        if (cached != null && cached.status == STATUS_MATCHED && cached.externalId !in exclude) {
+            return cached.externalId
         }
         val track = tracks.findById(trackId) ?: return null
         resolve(track, exclude)
@@ -130,10 +145,13 @@ class MatchingService(
     /** Official audio first; music videos only when no song is close enough. */
     private suspend fun search(query: MatchQuery, exclude: Set<String>): MatchResult? {
         val text = TrackMatcher.searchQuery(query)
-        val songs = youtube.search(text, SearchFilter.SONGS).filter { it.videoId !in exclude }
-        TrackMatcher.best(query, songs)?.let { return it }
-        val videos = youtube.search(text, SearchFilter.VIDEOS).filter { it.videoId !in exclude }
-        return TrackMatcher.best(query, videos)
+        val songs = youtube.search(text, SearchFilter.SONGS)
+        TrackMatcher.best(query, songs.filter { it.videoId !in exclude })?.let { return it }
+        val videos = youtube.search(text, SearchFilter.VIDEOS)
+        // YouTube Music has results for nearly any words; none at all is a throttled or
+        // broken answer, not a missing song, so nothing is stored and a later run retries.
+        if (songs.isEmpty() && videos.isEmpty()) throw IllegalStateException("no results for '$text'")
+        return TrackMatcher.best(query, videos.filter { it.videoId !in exclude })
     }
 
     private suspend fun save(trackId: Long, videoId: String, score: Float) =
@@ -150,21 +168,14 @@ class MatchingService(
         expiresAt = null,
     )
 
-    private suspend fun runCatchingNonCancel(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Already logged by resolve().
-        }
-    }
-
     companion object {
         const val PROVIDER = "youtube"
         const val STATUS_MATCHED = "matched"
         const val STATUS_NOT_FOUND = "not_found"
         private const val CONCURRENCY = 3
+        /** A miss older than this is searched again on the next run. */
+        private const val MISS_TTL_MS = 12 * 60 * 60 * 1000L
+        private const val SECOND_PASS_DELAY_MS = 1_500L
         private const val TAG = "MuteifyMatch"
     }
 }

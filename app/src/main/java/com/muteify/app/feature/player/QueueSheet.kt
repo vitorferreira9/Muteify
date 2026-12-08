@@ -23,10 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.R
 import com.muteify.app.appContainer
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
@@ -57,16 +58,16 @@ fun QueueSheet(state: PlaybackState, controller: PlayerController, onDismiss: ()
             state = listState,
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding(),
         ) {
-            item(key = "now-title") { SheetTitle("Tocando agora") }
+            item(key = "now-title") { SheetTitle(stringResource(R.string.now_playing)) }
             item(key = "now") { QueueRow(current, playing = true, onClick = {}) }
             item(key = "next-title") {
                 SheetTitle(
                     when {
-                        upcoming.isNotEmpty() && upcoming.all { it.suggested } -> "A seguir: reprodução automática"
-                        upcoming.isNotEmpty() -> "A seguir"
-                        state.repeat == RepeatMode.ALL -> "A seguir: a fila recomeça"
-                        autoplayOn -> "A seguir: músicas parecidas"
-                        else -> "Nada a seguir"
+                        upcoming.isNotEmpty() && upcoming.all { it.suggested } -> stringResource(R.string.queue_up_next_autoplay)
+                        upcoming.isNotEmpty() -> stringResource(R.string.queue_up_next)
+                        state.repeat == RepeatMode.ALL -> stringResource(R.string.queue_up_next_restart)
+                        autoplayOn -> stringResource(R.string.queue_up_next_similar)
+                        else -> stringResource(R.string.queue_nothing_next)
                     },
                 )
             }
@@ -119,7 +120,7 @@ private fun QueueRow(
                 if (item.suggested) {
                     Icon(
                         Icons.Filled.AutoAwesome,
-                        contentDescription = "Recomendada",
+                        contentDescription = stringResource(R.string.queue_suggested),
                         tint = MuteifyColors.Lime,
                         modifier = Modifier.padding(end = 4.dp).size(14.dp),
                     )
@@ -135,11 +136,11 @@ private fun QueueRow(
         }
         if (onRemove != null) {
             IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Close, "Remover da fila", tint = MuteifyColors.TextSecondary)
+                Icon(Icons.Filled.Close, stringResource(R.string.queue_remove), tint = MuteifyColors.TextSecondary)
             }
             Icon(
                 Icons.Filled.DragHandle,
-                contentDescription = "Segure e arraste para reordenar",
+                contentDescription = stringResource(R.string.queue_drag),
                 tint = MuteifyColors.TextSecondary,
                 modifier = Modifier.padding(end = Spacing.sm),
             )

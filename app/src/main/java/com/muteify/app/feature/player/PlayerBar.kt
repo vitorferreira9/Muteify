@@ -37,9 +37,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.muteify.app.R
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.FavoriteButton
 import com.muteify.app.core.design.GeneratedArtwork
@@ -120,10 +122,10 @@ fun PlayerBar(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DevicesButton(compact = true)
                     FavoriteButton(isFavorite, onToggleFavorite, tint = MuteifyColors.OnMediaStrong, iconSize = 22.dp)
-                    if (wide) BarIcon(Icons.Filled.SkipPrevious, "Anterior", onClick = controller::previous)
+                    if (wide) BarIcon(Icons.Filled.SkipPrevious, stringResource(R.string.action_previous), onClick = controller::previous)
                     PlayPauseButton(state, controller::toggle)
-                    if (wide) BarIcon(Icons.Filled.SkipNext, "Próxima", enabled = state.hasNext, onClick = controller::next)
-                    if (wide) BarIcon(Icons.Filled.Close, "Parar", onClick = controller::stop)
+                    if (wide) BarIcon(Icons.Filled.SkipNext, stringResource(R.string.action_next), enabled = state.hasNext, onClick = controller::next)
+                    if (wide) BarIcon(Icons.Filled.Close, stringResource(R.string.action_stop), onClick = controller::stop)
                 }
             }
             ProgressLine(state)
@@ -139,7 +141,7 @@ private fun PlayPauseButton(state: PlaybackState, onClick: () -> Unit) {
         } else {
             Icon(
                 if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = if (state.isPlaying) "Pausar" else "Tocar",
+                contentDescription = stringResource(if (state.isPlaying) R.string.action_pause else R.string.action_play),
                 tint = MuteifyColors.OnMedia,
                 modifier = Modifier.size(28.dp),
             )

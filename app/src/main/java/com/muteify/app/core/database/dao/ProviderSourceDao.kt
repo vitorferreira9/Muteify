@@ -61,6 +61,18 @@ interface ProviderSourceDao {
     )
     fun observeStatuses(playlistId: Long, provider: String): Flow<List<TrackSourceRow>>
 
-    @Query("DELETE FROM provider_sources WHERE provider = :provider AND status = 'not_found' AND track_id IN (SELECT track_id FROM playlist_tracks WHERE playlist_id = :playlistId)")
-    suspend fun forgetMisses(playlistId: Long, provider: String)
+    /** The playlist's tracks found missing since [since]. */
+    @Query(
+        "SELECT t.* FROM provider_sources ps JOIN tracks t ON t.id = ps.track_id WHERE ps.provider = :provider " +
+            "AND ps.status = 'not_found' AND ps.resolved_at >= :since " +
+            "AND ps.track_id IN (SELECT track_id FROM playlist_tracks WHERE playlist_id = :playlistId)",
+    )
+    suspend fun recentMisses(playlistId: Long, provider: String, since: Long): List<TrackEntity>
+
+    /** Forgets the playlist's misses found before [before], so they are searched again. */
+    @Query(
+        "DELETE FROM provider_sources WHERE provider = :provider AND status = 'not_found' AND resolved_at < :before " +
+            "AND track_id IN (SELECT track_id FROM playlist_tracks WHERE playlist_id = :playlistId)",
+    )
+    suspend fun forgetMisses(playlistId: Long, provider: String, before: Long = Long.MAX_VALUE)
 }

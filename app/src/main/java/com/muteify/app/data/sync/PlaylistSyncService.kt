@@ -1,30 +1,32 @@
 package com.muteify.app.data.sync
 
 import android.util.Log
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.ImportLinkParser
 import com.muteify.app.data.importer.LinkImporter
 import com.muteify.app.data.importer.UnsupportedLinkException
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.repository.LibraryRepository
-import kotlinx.coroutines.CancellationException
 import com.muteify.app.domain.model.MusicProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /** What the last resync of a playlist did. */
 sealed interface SyncStatus {
     data object Running : SyncStatus
     data object UpToDate : SyncStatus
     data class Updated(val added: Int, val removed: Int) : SyncStatus
-    data class Failed(val message: String) : SyncStatus
+    data class Failed(val message: UiText) : SyncStatus
 }
 
 /**
@@ -61,15 +63,15 @@ class PlaylistSyncService(
             val result = try {
                 withTimeout(SYNC_TIMEOUT_MS) { run(playlistId) }
             } catch (e: TimeoutCancellationException) {
-                SyncStatus.Failed("A fonte demorou demais para responder. Tente de novo.")
+                SyncStatus.Failed(UiText.of(R.string.sync_error_timeout))
             } catch (e: CancellationException) {
                 // Never leave the spinner on: a later tap must be able to start a new sync.
                 statuses.update { it - playlistId }
                 throw e
             } catch (e: ImportException) {
-                SyncStatus.Failed(e.message ?: GENERIC_ERROR)
+                SyncStatus.Failed(e.text)
             } catch (e: UnsupportedLinkException) {
-                SyncStatus.Failed(e.message ?: GENERIC_ERROR)
+                SyncStatus.Failed(e.text)
             } catch (e: Exception) {
                 Log.w(TAG, "Sync of playlist $playlistId failed", e)
                 SyncStatus.Failed(GENERIC_ERROR)
@@ -83,7 +85,7 @@ class PlaylistSyncService(
         val url = library.playlistSourceUrl(playlistId)?.takeIf { it.isNotBlank() } ?: return SyncStatus.UpToDate
         val remote = importer.import(ImportLinkParser.parse(url), library.sourceIdsWithArtwork(MusicProvider.SPOTIFY))
         // An empty answer is more likely a provider hiccup than a playlist emptied on purpose.
-        if (remote.tracks.isEmpty()) return SyncStatus.Failed("A fonte não devolveu nenhuma música; nada foi alterado.")
+        if (remote.tracks.isEmpty()) return SyncStatus.Failed(UiText.of(R.string.sync_error_empty))
         val change = library.resyncPlaylist(playlistId, remote.tracks, remote.artworkUrl)
             ?: return SyncStatus.UpToDate
         // A matching run already going would not see the new tracks; start another after it.
@@ -99,6 +101,6 @@ class PlaylistSyncService(
         const val AUTO_INTERVAL_MS = 15 * 60 * 1000L
         /** Longest a resync may run before it is given up and reported as failed. */
         const val SYNC_TIMEOUT_MS = 90_000L
-        const val GENERIC_ERROR = "Não foi possível atualizar a playlist agora."
+        val GENERIC_ERROR = UiText.of(R.string.sync_error_generic)
     }
 }

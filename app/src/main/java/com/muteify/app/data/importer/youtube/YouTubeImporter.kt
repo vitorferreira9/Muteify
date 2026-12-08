@@ -1,5 +1,6 @@
 package com.muteify.app.data.importer.youtube
 
+import com.muteify.app.R
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.ImportLink
 import com.muteify.app.data.importer.ImportedPlaylist
@@ -28,7 +29,7 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
     private suspend fun importPlaylist(playlistId: String, provider: MusicProvider): ImportedPlaylist {
         val first = client.browse("VL$playlistId")
         val header = YtMusicParser.header(first)
-            ?: throw ImportException("Playlist não encontrada. Ela pode ser privada ou ter sido removida.")
+            ?: throw ImportException(R.string.error_youtube_playlist_not_found)
         val album = if (playlistId.startsWith("OLAK5uy_")) header.title else null
 
         val items = mutableListOf<YtMusicItem>()
@@ -58,7 +59,7 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
         items: List<YtMusicItem>,
         album: String?,
     ): ImportedPlaylist {
-        if (items.isEmpty()) throw ImportException("Nenhuma música pública nessa playlist.")
+        if (items.isEmpty()) throw ImportException(R.string.error_youtube_no_public_tracks)
         return ImportedPlaylist(
             title = title,
             owner = owner,
@@ -71,7 +72,7 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
 
     private suspend fun importVideo(videoId: String, provider: MusicProvider): ImportedPlaylist {
         val item = YtMusicParser.panelItems(client.next(videoId)).firstOrNull { it.videoId == videoId }
-            ?: throw ImportException("Vídeo não encontrado ou privado.")
+            ?: throw ImportException(R.string.error_youtube_video_not_found)
         val track = toTrack(item, provider, album = null)
         return ImportedPlaylist(
             title = track.title,

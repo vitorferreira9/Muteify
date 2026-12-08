@@ -24,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.muteify.app.R
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
 
@@ -55,7 +57,7 @@ fun PlaylistActions(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     Icons.Filled.Shuffle,
-                    contentDescription = if (shuffle) "Desligar aleatório" else "Ligar aleatório",
+                    contentDescription = stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on),
                     tint = if (shuffle) MuteifyColors.Lime else MuteifyColors.TextSecondary,
                     modifier = Modifier.size(28.dp),
                 )
@@ -80,7 +82,7 @@ fun PlaylistActions(
         ) {
             Icon(
                 if (showPause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = if (showPause) "Pausar playlist" else "Tocar playlist",
+                contentDescription = stringResource(if (showPause) R.string.playlist_pause else R.string.playlist_play),
                 tint = MuteifyColors.OnLime,
                 modifier = Modifier.size(32.dp),
             )

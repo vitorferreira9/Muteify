@@ -1,5 +1,6 @@
 package com.muteify.app.feature.settings
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +24,12 @@ import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,57 +49,32 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.muteify.app.BuildConfig
+import com.muteify.app.R
 import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.AppLanguage
+import com.muteify.app.core.common.AppLocale
+import com.muteify.app.core.common.asString
+import com.muteify.app.core.common.metaLine
+import com.muteify.app.core.common.playlistCount
 import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.ProfileAvatar
 import com.muteify.app.core.design.ScreenTitle
+import com.muteify.app.core.design.SingleChoiceDialog
 import com.muteify.app.core.design.Spacing
-import com.muteify.app.data.local.UserPreferences
-import com.muteify.app.data.local.UserPreferencesRepository
-import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.update.UpdateState
-import com.muteify.app.core.common.countOf
-import com.muteify.app.core.common.metaLine
 import com.muteify.app.feature.common.NameDialog
 import com.muteify.app.navigation.BottomBarClearance
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-
-class SettingsViewModel(private val preferences: UserPreferencesRepository, library: LibraryRepository) : ViewModel() {
-    /** "6 playlists · 12 favoritas", under the name on the profile card. */
-    val stats: StateFlow<String> = combine(library.observePlaylists(), library.observeFavorites()) { playlists, favorites ->
-        metaLine(countOf(playlists.size, "playlist", "playlists"), countOf(favorites.size, "favorita", "favoritas"))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
-
-    fun setAutoplay(enabled: Boolean) {
-        viewModelScope.launch { preferences.setAutoplay(enabled) }
-    }
-
-    fun setAutoUpdate(enabled: Boolean) {
-        viewModelScope.launch { preferences.setAutoUpdate(enabled) }
-    }
-
-    val state: StateFlow<UserPreferences?> =
-        preferences.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    fun saveName(name: String) {
-        viewModelScope.launch { preferences.setDisplayName(name.trim()) }
-    }
-}
 
 @Composable
 fun SettingsScreen() {
@@ -109,9 +87,9 @@ fun SettingsScreen() {
 
     if (editingName) {
         NameDialog(
-            title = "Seu nome",
-            placeholder = "Como quer ser chamado",
-            confirmLabel = "Salvar",
+            title = stringResource(R.string.settings_your_name),
+            placeholder = stringResource(R.string.settings_name_hint),
+            confirmLabel = stringResource(R.string.action_save),
             initial = loaded.displayName,
             onDismiss = { editingName = false },
         ) {
@@ -129,22 +107,28 @@ fun SettingsScreen() {
             .padding(BottomBarClearance),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        ScreenTitle("Ajustes")
-        ProfileCard(loaded.displayName, stats, onEdit = { editingName = true })
+        ScreenTitle(stringResource(R.string.nav_settings))
+        val statsText = stats?.let { (playlists, favorites) ->
+            metaLine(playlistCount(playlists), pluralStringResource(R.plurals.favorite_count, favorites, favorites))
+        }.orEmpty()
+        ProfileCard(loaded.displayName, statsText, onEdit = { editingName = true })
 
-        SectionLabel("Reprodução")
+        SectionLabel(stringResource(R.string.settings_general))
+        SettingsGroup { LanguageRow() }
+
+        SectionLabel(stringResource(R.string.settings_playback))
         SettingsGroup {
             SettingRow(
                 icon = Icons.Outlined.MusicNote,
-                title = "Fonte do áudio",
-                subtitle = loaded.playbackProvider.description,
+                title = stringResource(R.string.settings_audio_source),
+                subtitle = stringResource(loaded.playbackProvider.description),
                 trailing = { ValueText(loaded.playbackProvider.label) },
             )
             GroupDivider()
             SettingRow(
                 icon = Icons.Outlined.Radio,
-                title = "Reprodução automática",
-                subtitle = "Quando a fila acaba, continua com músicas parecidas.",
+                title = stringResource(R.string.settings_autoplay),
+                subtitle = stringResource(R.string.settings_autoplay_subtitle),
                 checked = loaded.autoplay,
                 onCheckedChange = viewModel::setAutoplay,
             )
@@ -152,28 +136,28 @@ fun SettingsScreen() {
 
         UpdatesGroup(autoUpdate = loaded.autoUpdate, onAutoUpdate = viewModel::setAutoUpdate)
 
-        SectionLabel("Privacidade")
+        SectionLabel(stringResource(R.string.settings_privacy))
         SettingsGroup {
             SettingRow(
                 icon = Icons.Outlined.Lock,
-                title = "Tudo fica neste aparelho",
-                subtitle = "Sem conta e sem servidor. Playlists, favoritos e ajustes não vão para o backup em nuvem.",
+                title = stringResource(R.string.settings_local_title),
+                subtitle = stringResource(R.string.settings_local_subtitle),
             )
         }
 
-        SectionLabel("Sobre")
+        SectionLabel(stringResource(R.string.settings_about))
         SettingsGroup {
-            SettingRow(Icons.Outlined.Info, "Versão", trailing = { ValueText(BuildConfig.VERSION_NAME) })
+            SettingRow(Icons.Outlined.Info, stringResource(R.string.settings_version), trailing = { ValueText(BuildConfig.VERSION_NAME) })
             GroupDivider()
             SettingRow(
                 icon = Icons.Outlined.Code,
-                title = "Código-fonte",
+                title = stringResource(R.string.settings_source_code),
                 subtitle = "github.com/${AppInfo.REPOSITORY}",
                 onClick = { uriHandler.openUri(AppInfo.REPOSITORY_URL) },
                 trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = MuteifyColors.TextTertiary, modifier = Modifier.size(18.dp)) },
             )
             GroupDivider()
-            SettingRow(Icons.Outlined.TextFields, "Tipografia", subtitle = "Plus Jakarta Sans · SIL OFL 1.1")
+            SettingRow(Icons.Outlined.TextFields, stringResource(R.string.settings_typography), subtitle = "Plus Jakarta Sans · SIL OFL 1.1")
         }
     }
 }
@@ -194,7 +178,7 @@ private fun ProfileCard(name: String, stats: String, onEdit: () -> Unit) {
         Spacer(Modifier.width(Spacing.lg))
         Column(Modifier.weight(1f)) {
             Text(
-                name.ifBlank { "Defina seu nome" },
+                name.ifBlank { stringResource(R.string.settings_set_name) },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -205,7 +189,7 @@ private fun ProfileCard(name: String, stats: String, onEdit: () -> Unit) {
             }
         }
         IconButton(onClick = onEdit) {
-            Icon(Icons.Outlined.Edit, "Editar nome", tint = MuteifyColors.TextSecondary)
+            Icon(Icons.Outlined.Edit, stringResource(R.string.settings_edit_name), tint = MuteifyColors.TextSecondary)
         }
     }
 }
@@ -215,12 +199,12 @@ private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
     val updater = appContainer().updater
     if (!updater.enabled) return
     val state by updater.state.collectAsStateWithLifecycle()
-    SectionLabel("Atualizações")
+    SectionLabel(stringResource(R.string.settings_updates))
     SettingsGroup {
         SettingRow(
             icon = Icons.Outlined.Autorenew,
-            title = "Atualizar automaticamente",
-            subtitle = "Baixa do GitHub e instala quando nada está tocando.",
+            title = stringResource(R.string.settings_auto_update),
+            subtitle = stringResource(R.string.settings_auto_update_subtitle),
             checked = autoUpdate,
             onCheckedChange = onAutoUpdate,
         )
@@ -230,9 +214,9 @@ private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
         SettingRow(
             icon = Icons.Outlined.SystemUpdate,
             title = when {
-                ready != null -> "Instalar versão ${ready.release.version}"
-                busy -> "Atualizando"
-                else -> "Verificar atualizações"
+                ready != null -> stringResource(R.string.update_install_version, ready.release.version)
+                busy -> stringResource(R.string.update_updating)
+                else -> stringResource(R.string.update_check)
             },
             subtitle = updateStatus(state),
             onClick = when {
@@ -246,14 +230,41 @@ private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
     }
 }
 
+@Composable
 private fun updateStatus(state: UpdateState): String = when (state) {
-    UpdateState.Idle -> "Versão ${BuildConfig.VERSION_NAME}."
-    UpdateState.Checking -> "Procurando atualizações…"
-    UpdateState.UpToDate -> "Você está na versão mais recente (${BuildConfig.VERSION_NAME})."
-    is UpdateState.Downloading -> "Baixando a versão ${state.release.version}… ${(state.progress * 100).toInt()}%"
-    is UpdateState.Ready -> "A versão ${state.release.version} está pronta para instalar."
-    is UpdateState.Installing -> "Instalando a versão ${state.release.version}…"
-    is UpdateState.Failed -> state.message
+    UpdateState.Idle -> stringResource(R.string.update_status_idle, BuildConfig.VERSION_NAME)
+    UpdateState.Checking -> stringResource(R.string.update_status_checking)
+    UpdateState.UpToDate -> stringResource(R.string.update_status_up_to_date, BuildConfig.VERSION_NAME)
+    is UpdateState.Downloading -> stringResource(R.string.update_status_downloading, state.release.version, (state.progress * 100).toInt())
+    is UpdateState.Ready -> stringResource(R.string.update_status_ready, state.release.version)
+    is UpdateState.Installing -> stringResource(R.string.update_status_installing, state.release.version)
+    is UpdateState.Failed -> state.message.asString()
+}
+
+/** The app's language; picking one recreates the screen in it. */
+@Composable
+private fun LanguageRow() {
+    val activity = LocalActivity.current ?: return
+    val current = remember { AppLocale.current(activity) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    SettingRow(
+        icon = Icons.Outlined.Language,
+        title = stringResource(R.string.settings_language),
+        onClick = { picking = true },
+        trailing = { ValueText(stringResource(current.label)) },
+    )
+    if (!picking) return
+    SingleChoiceDialog(
+        title = stringResource(R.string.settings_language),
+        options = AppLanguage.entries,
+        selected = current,
+        label = { stringResource(it.label) },
+        onSelect = { language ->
+            picking = false
+            if (language != current) AppLocale.set(activity, language)
+        },
+        onDismiss = { picking = false },
+    )
 }
 
 /** Small heading above a group, in lavender. */

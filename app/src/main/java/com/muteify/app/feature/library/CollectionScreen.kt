@@ -11,8 +11,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.muteify.app.R
 import com.muteify.app.appViewModel
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.common.metaLine
@@ -42,7 +44,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
     val popular by viewModel.popular.collectAsStateWithLifecycle()
     val mixLoading by viewModel.mixLoading.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
-    val list = tracks ?: return FullScreenMessage("Carregando…")
+    val list = tracks ?: return FullScreenMessage(stringResource(R.string.loading))
     val artist = kind == CollectionKind.ARTIST
 
     LazyColumn(
@@ -53,7 +55,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
         item {
             CollectionHeader(
                 title = title,
-                eyebrow = if (artist) "Artista" else "Álbum",
+                eyebrow = stringResource(if (artist) R.string.label_artist else R.string.label_album),
                 meta = songCount(list.size),
                 artworkSeed = title,
                 artworkUrl = list.firstNotNullOfOrNull { it.artworkUrl },
@@ -66,14 +68,14 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                     if (mixLoading) {
                         LoadingSpinner(size = 32.dp)
                     } else {
-                        PrimaryButton("Tocar Mix ${viewModel.artistName}", onClick = viewModel::playMix)
+                        PrimaryButton(stringResource(R.string.play_mix_named, viewModel.artistName), onClick = viewModel::playMix)
                     }
                 }
             }
             when (val p = popular) {
                 PopularSongs.Loading -> item { LoadingRow() }
                 is PopularSongs.Loaded -> if (p.songs.isNotEmpty()) {
-                    item { ListSectionHeader("Populares") }
+                    item { ListSectionHeader(stringResource(R.string.label_popular)) }
                     itemsIndexed(p.songs, key = { _, s -> "pop-${s.videoId}" }) { index, song ->
                         TrackRow(
                             title = song.title,
@@ -92,7 +94,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                 }
                 PopularSongs.Failed -> item {
                     Text(
-                        "Não foi possível carregar as músicas populares agora.",
+                        stringResource(R.string.error_popular),
                         style = MaterialTheme.typography.bodySmall,
                         color = MuteifyColors.TextSecondary,
                         modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
@@ -100,7 +102,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                 }
             }
             if (list.isNotEmpty()) {
-                item { ListSectionHeader("Na sua biblioteca") }
+                item { ListSectionHeader(stringResource(R.string.in_your_library)) }
             }
         }
         itemsIndexed(list, key = { _, t -> t.id }) { index, track ->

@@ -1,5 +1,6 @@
 package com.muteify.app.navigation
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Home
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.muteify.app.R
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
@@ -38,10 +40,10 @@ object CollectionKind {
 }
 
 /** A bottom bar tab; [selectedIcon] is the filled variant shown while it is open. */
-enum class TopLevelDestination(val label: String, val icon: ImageVector, val selectedIcon: ImageVector, val route: Any) {
-    HOME("Início", Icons.Outlined.Home, Icons.Filled.Home, HomeRoute),
-    SEARCH("Buscar", Icons.Outlined.Search, Icons.Filled.Search, SearchRoute),
-    LIBRARY("Biblioteca", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic, LibraryRoute()),
-    IMPORT("Importar", Icons.Outlined.AddCircleOutline, Icons.Filled.AddCircle, ImportRoute),
-    SETTINGS("Ajustes", Icons.Outlined.Settings, Icons.Filled.Settings, SettingsRoute),
+enum class TopLevelDestination(@StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector, val route: Any) {
+    HOME(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home, HomeRoute),
+    SEARCH(R.string.nav_search, Icons.Outlined.Search, Icons.Filled.Search, SearchRoute),
+    LIBRARY(R.string.nav_library, Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic, LibraryRoute()),
+    IMPORT(R.string.nav_import, Icons.Outlined.AddCircleOutline, Icons.Filled.AddCircle, ImportRoute),
+    SETTINGS(R.string.nav_settings, Icons.Outlined.Settings, Icons.Filled.Settings, SettingsRoute),
 }

@@ -1,5 +1,8 @@
 package com.muteify.app.data.importer
 
+import androidx.annotation.StringRes
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
 import java.net.URI
 
 /** A link the importer understands, reduced to the provider and the ids it needs. */
@@ -20,7 +23,9 @@ sealed interface ImportLink {
 }
 
 /** Why a link was refused, in words for the user. */
-class UnsupportedLinkException(message: String) : Exception(message)
+class UnsupportedLinkException(@StringRes val messageRes: Int) : Exception() {
+    val text: UiText get() = UiText.of(messageRes)
+}
 
 object ImportLinkParser {
 
@@ -33,36 +38,36 @@ object ImportLinkParser {
         val text = input.trim()
         if (text.startsWith("spotify:")) return parseSpotifyUri(text)
         val uri = runCatching { URI(if ("://" in text) text else "https://$text") }.getOrNull()
-            ?: throw UnsupportedLinkException("Link inválido.")
+            ?: throw UnsupportedLinkException(R.string.error_link_invalid)
         val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")
-            ?: throw UnsupportedLinkException("Link inválido.")
+            ?: throw UnsupportedLinkException(R.string.error_link_invalid)
         return when (host) {
             "open.spotify.com", "play.spotify.com" -> parseSpotifyPath(uri.path.orEmpty(), text)
             "spotify.link" -> throw UnsupportedLinkException(
-                "Links curtos spotify.link não são aceitos. No Spotify use Compartilhar > Copiar link da playlist.",
+                R.string.error_spotify_short_link,
             )
             "youtube.com", "music.youtube.com", "youtu.be" -> parseYouTube(uri, host, text)
-            else -> throw UnsupportedLinkException("Por enquanto o Muteify importa do Spotify, YouTube e YouTube Music.")
+            else -> throw UnsupportedLinkException(R.string.error_link_unsupported)
         }
     }
 
     private fun parseSpotifyUri(text: String): ImportLink {
         val parts = text.split(':')
-        if (parts.size != 3) throw UnsupportedLinkException("URI do Spotify inválida.")
+        if (parts.size != 3) throw UnsupportedLinkException(R.string.error_spotify_uri_invalid)
         return spotify(parts[1], parts[2], text)
     }
 
     private fun parseSpotifyPath(path: String, original: String): ImportLink {
         // Paths look like /playlist/{id}, /intl-pt/album/{id} or /embed/track/{id}.
         val segments = path.split('/').filter { it.isNotEmpty() && !it.startsWith("intl-") && it != "embed" }
-        if (segments.size < 2) throw UnsupportedLinkException("Use o link de uma playlist, álbum ou música do Spotify.")
+        if (segments.size < 2) throw UnsupportedLinkException(R.string.error_spotify_use_link)
         return spotify(segments[0], segments[1], original)
     }
 
     private fun spotify(type: String, id: String, original: String): ImportLink {
         val kind = ImportLink.Spotify.Kind.entries.firstOrNull { it.path == type }
-            ?: throw UnsupportedLinkException("Só playlists, álbuns e músicas do Spotify podem ser importados.")
-        if (!spotifyId.matches(id)) throw UnsupportedLinkException("Id do Spotify inválido.")
+            ?: throw UnsupportedLinkException(R.string.error_spotify_kind)
+        if (!spotifyId.matches(id)) throw UnsupportedLinkException(R.string.error_spotify_id_invalid)
         return ImportLink.Spotify(kind, id, original)
     }
 
@@ -80,7 +85,7 @@ object ImportLinkParser {
                 // YouTube Music playlists also appear as /browse/VL{playlistId}.
                 val browseId = segments.getOrNull(1).orEmpty()
                 if (!browseId.startsWith("VL")) {
-                    throw UnsupportedLinkException("Abra o álbum ou playlist no YouTube Music e copie o link da playlist.")
+                    throw UnsupportedLinkException(R.string.error_ytm_copy_playlist_link)
                 }
                 listId = browseId.removePrefix("VL")
             }
@@ -88,11 +93,11 @@ object ImportLinkParser {
         listId = listId?.takeIf { youtubeListId.matches(it) }
         videoId = videoId?.takeIf { youtubeVideoId.matches(it) }
         if (listId == null && videoId == null) {
-            throw UnsupportedLinkException("Use o link de uma playlist ou vídeo do YouTube.")
+            throw UnsupportedLinkException(R.string.error_youtube_use_link)
         }
         if (listId != null && (listId.startsWith("RD") || listId == "LL" || listId == "WL")) {
             if (videoId == null) {
-                throw UnsupportedLinkException("Mixes automáticos e listas pessoais (Curtidas, Assistir mais tarde) não são públicos.")
+                throw UnsupportedLinkException(R.string.error_youtube_private_lists)
             }
             listId = null
         }

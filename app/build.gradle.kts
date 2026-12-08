@@ -73,6 +73,13 @@ android {
         buildConfig = true
         compose = true
     }
+
+    // Lists the app's languages (values-*/strings.xml) to Android 13+, which then offers
+    // a per-app language in system settings. Without a choice the device language is used;
+    // English is the fallback for any language without a translation.
+    androidResources {
+        generateLocaleConfig = true
+    }
 }
 
 room {

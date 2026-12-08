@@ -10,9 +10,14 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
 import com.muteify.app.BuildConfig
+import com.muteify.app.R
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.UiText
 import com.muteify.app.core.network.getText
 import com.muteify.app.data.local.UserPreferencesRepository
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,9 +31,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.IOException
-import java.security.MessageDigest
 
 /** Where the updater is; the UI shows it in Settings and as a dialog. */
 sealed interface UpdateState {
@@ -39,7 +41,7 @@ sealed interface UpdateState {
     /** The APK is downloaded and verified, waiting to be installed. */
     data class Ready(val release: Release) : UpdateState
     data class Installing(val release: Release) : UpdateState
-    data class Failed(val message: String, val release: Release? = null) : UpdateState
+    data class Failed(val message: UiText, val release: Release? = null) : UpdateState
 }
 
 /**
@@ -114,7 +116,7 @@ class AppUpdater(
         } catch (e: Exception) {
             Log.w(TAG, "update check failed", e)
             // A failed background check changes nothing, so a downloaded update stays offered.
-            _state.value = if (manual) UpdateState.Failed("Não foi possível verificar agora.") else previous
+            _state.value = if (manual) UpdateState.Failed(UiText.of(R.string.update_error_check)) else previous
             return
         }
         preferences.setLastUpdateCheck(clock())
@@ -158,7 +160,7 @@ class AppUpdater(
         } catch (e: Exception) {
             Log.w(TAG, "update download failed", e)
             file.delete()
-            _state.value = UpdateState.Failed("Não foi possível baixar a versão ${release.version}.", release)
+            _state.value = UpdateState.Failed(UiText.of(R.string.update_error_download, release.version), release)
         }
     }
 

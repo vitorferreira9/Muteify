@@ -2,17 +2,17 @@ package com.muteify.app.data.lyrics
 
 import android.util.Log
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.textKey
 import com.muteify.app.core.network.getText
-import kotlinx.coroutines.CancellationException
+import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.io.File
-import kotlin.math.abs
 
 /**
  * Lyrics from LRCLIB (lrclib.net): free, open and keyless, with synced (LRC) lyrics for most
@@ -61,17 +61,14 @@ class LyricsRepository(
     private suspend fun fetch(title: String, artist: String, durationMs: Long?): LrcRecord? {
         val name = cleanTitle(title)
         val mainArtist = firstArtist(artist)
-        return try {
+        return runCatchingCancellable {
             search(track = name, artist = mainArtist).bestFor(durationMs)
                 ?: search(query = "$mainArtist $name").bestFor(durationMs)
                 ?: LrcRecord.MISS
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        }.onFailure {
             // Offline or LRCLIB down: try again next time, nothing cached.
-            Log.w(TAG, "lyrics lookup failed for '$artist - $title'", e)
-            null
-        }
+            Log.w(TAG, "lyrics lookup failed for '$artist - $title'", it)
+        }.getOrNull()
     }
 
     private suspend fun search(track: String? = null, artist: String? = null, query: String? = null): List<LrcRecord> {

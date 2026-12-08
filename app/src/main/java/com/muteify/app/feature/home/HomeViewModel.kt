@@ -1,32 +1,37 @@
 package com.muteify.app.feature.home
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
+import com.muteify.app.core.common.userMessage
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.charts.Chart
-import com.muteify.app.data.youtube.YouTubeRadio
-import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.data.charts.ChartCard
 import com.muteify.app.data.charts.ChartsRepository
-import com.muteify.app.data.importer.ImportException
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.data.youtube.YouTubeRadio
 import com.muteify.app.domain.model.AlbumSummary
+import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.domain.model.Track
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-enum class HomeFilter(val label: String) { ALL("Tudo"), PLAYLISTS("Playlists"), ALBUMS("Álbuns"), TRACKS("Músicas") }
+enum class HomeFilter(@StringRes val label: Int) {
+    ALL(R.string.filter_all), PLAYLISTS(R.string.label_playlists), ALBUMS(R.string.label_albums), TRACKS(R.string.label_songs)
+}
 
 data class HomeUiState(
     val loading: Boolean = true,
@@ -56,8 +61,8 @@ class HomeViewModel(
     /** Artist whose mix is being put together, for a spinner on its card. */
     private val _openingMix = MutableStateFlow<Long?>(null)
     val openingMix: StateFlow<Long?> = _openingMix.asStateFlow()
-    private val _mixError = MutableStateFlow<String?>(null)
-    val mixError: StateFlow<String?> = _mixError.asStateFlow()
+    private val _mixError = MutableStateFlow<UiText?>(null)
+    val mixError: StateFlow<UiText?> = _mixError.asStateFlow()
 
     fun playMix(mix: MixSeed) {
         if (_openingMix.value != null) return
@@ -69,14 +74,14 @@ class HomeViewModel(
                     ?.toQueueItem()
                 val queue = seed?.let { radio.mix(it) }.orEmpty()
                 if (queue.isEmpty()) {
-                    _mixError.value = "Não foi possível montar o Mix ${mix.artistName} agora."
+                    _mixError.value = UiText.of(R.string.error_mix, mix.artistName)
                 } else {
                     player.play(queue, 0, PlaybackSource.mix(mix.artistId))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _mixError.value = (e as? ImportException)?.message ?: "Não foi possível montar o Mix ${mix.artistName} agora."
+                _mixError.value = e.userMessage(UiText.of(R.string.error_mix, mix.artistName))
             } finally {
                 _openingMix.value = null
             }
@@ -92,8 +97,8 @@ class HomeViewModel(
     /** Chart being imported right now, to show a spinner on its card. */
     private val _opening = MutableStateFlow<String?>(null)
     val opening: StateFlow<String?> = _opening.asStateFlow()
-    private val _chartError = MutableStateFlow<String?>(null)
-    val chartError: StateFlow<String?> = _chartError.asStateFlow()
+    private val _chartError = MutableStateFlow<UiText?>(null)
+    val chartError: StateFlow<UiText?> = _chartError.asStateFlow()
 
     init {
         viewModelScope.launch { charts.refresh() }
@@ -110,7 +115,7 @@ class HomeViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _chartError.value = (e as? ImportException)?.message ?: "Não foi possível abrir ${chart.title} agora."
+                _chartError.value = e.userMessage(UiText.of(R.string.error_chart, chart.title))
             } finally {
                 _opening.value = null
             }

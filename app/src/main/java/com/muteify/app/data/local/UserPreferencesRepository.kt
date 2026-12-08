@@ -8,9 +8,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.muteify.app.domain.model.PlaybackProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import com.muteify.app.domain.model.PlaybackProvider
 
 private val Context.userPreferences: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
 
@@ -87,10 +87,6 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setDisplayName(displayName: String) {
         store.edit { it[DISPLAY_NAME] = displayName.trim() }
-    }
-
-    suspend fun setPlaybackProvider(provider: PlaybackProvider) {
-        store.edit { it[PLAYBACK_PROVIDER] = provider.id }
     }
 
     private companion object {

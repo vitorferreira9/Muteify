@@ -15,7 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.muteify.app.R
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.SecondaryButton
 import com.muteify.app.core.design.Spacing
@@ -43,22 +46,22 @@ fun MatchStatusRow(progress: MatchProgress, onRetry: () -> Unit, modifier: Modif
             Column(Modifier.weight(1f)) {
                 Text(
                     if (progress.running) {
-                        "Procurando no YouTube Music… ${progress.resolved} de ${progress.total}"
+                        stringResource(R.string.match_searching, progress.resolved, progress.total)
                     } else {
-                        "${progress.matched} de ${progress.total} prontas para tocar"
+                        stringResource(R.string.match_ready, progress.matched, progress.total)
                     },
                     style = MaterialTheme.typography.titleSmall,
                 )
                 if (!progress.running && progress.missing > 0) {
                     Text(
-                        if (progress.missing == 1) "1 não foi encontrada com segurança." else "${progress.missing} não foram encontradas com segurança.",
+                        pluralStringResource(R.plurals.match_missing, progress.missing, progress.missing),
                         style = MaterialTheme.typography.bodySmall,
                         color = MuteifyColors.TextSecondary,
                     )
                 }
             }
             if (!progress.running && progress.missing > 0) {
-                SecondaryButton("Tentar de novo", onClick = onRetry)
+                SecondaryButton(stringResource(R.string.action_retry), onClick = onRetry)
             }
         }
         if (progress.running) {

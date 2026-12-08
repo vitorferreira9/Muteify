@@ -26,12 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.muteify.app.R
 import com.muteify.app.appViewModel
+import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.CircleIconButton
@@ -50,9 +53,9 @@ import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.data.youtube.YtArtistPage
 import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.feature.common.Carousel
+import com.muteify.app.feature.common.CoverCard
 import com.muteify.app.feature.common.TrackMenu
-import com.muteify.app.feature.home.Carousel
-import com.muteify.app.feature.home.CoverCard
 import com.muteify.app.navigation.BottomBarClearance
 
 /** How many top songs show before "Ver mais". */
@@ -80,11 +83,11 @@ fun ArtistScreen(
     when (val s = state) {
         RemotePage.Loading -> Column {
             BackRow(onBack)
-            FullScreenMessage("Carregando $name…")
+            FullScreenMessage(stringResource(R.string.loading_named, name))
         }
         is RemotePage.Failed -> Column {
             BackRow(onBack)
-            EmptyState(Icons.Outlined.CloudOff, name, s.message, actionLabel = "Tentar de novo", onAction = viewModel::load)
+            EmptyState(Icons.Outlined.CloudOff, name, s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = viewModel::load)
         }
         is RemotePage.Loaded -> ArtistContent(
             page = s.page,
@@ -127,11 +130,11 @@ private fun ArtistContent(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PrimaryButton("Tocar", onClick = { viewModel.play(0) })
-                    if (mixLoading) LoadingSpinner(size = 32.dp) else SecondaryButton("Mix ${page.name}", onClick = viewModel::playMix)
+                    PrimaryButton(stringResource(R.string.action_play), onClick = { viewModel.play(0) })
+                    if (mixLoading) LoadingSpinner(size = 32.dp) else SecondaryButton(stringResource(R.string.mix_named, page.name), onClick = viewModel::playMix)
                 }
             }
-            item { ListSectionHeader("Populares") }
+            item { ListSectionHeader(stringResource(R.string.label_popular)) }
             itemsIndexed(songs, key = { _, s -> "song-${s.videoId}" }) { index, song ->
                 SongRow(song, index, playing = playback.isFrom(viewModel.source) && playback.current?.videoId == song.videoId,
                     onClick = { viewModel.play(index) }, queueItem = { viewModel.queueItem(song) })
@@ -139,7 +142,7 @@ private fun ArtistContent(
             if (canShowMore) {
                 item {
                     Box(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs)) {
-                        if (loadingMore) LoadingRow() else SecondaryButton("Ver mais", onClick = viewModel::showMore)
+                        if (loadingMore) LoadingRow() else SecondaryButton(stringResource(R.string.action_see_more), onClick = viewModel::showMore)
                     }
                 }
             }
@@ -164,12 +167,12 @@ private fun ArtistContent(
         if (page.related.isNotEmpty()) {
             item(key = "related") {
                 Box(Modifier.padding(top = Spacing.lg)) {
-                    Carousel("Os fãs também curtem") {
+                    Carousel(stringResource(R.string.artist_fans_also_like)) {
                         items(page.related, key = { it.browseId }) { artist ->
                             CoverCard(
                                 seed = artist.name,
                                 title = artist.name,
-                                subtitle = artist.subtitle ?: "Artista",
+                                subtitle = artist.subtitle ?: stringResource(R.string.label_artist),
                                 imageUrl = artist.thumbnailUrl,
                                 onClick = { onOpenArtist(artist.browseId, artist.name) },
                                 round = true,
@@ -204,7 +207,7 @@ private fun Banner(page: YtArtistPage, onBack: () -> Unit) {
         )
         CircleIconButton(
             Icons.AutoMirrored.Outlined.ArrowBack,
-            "Voltar",
+            stringResource(R.string.action_back),
             onBack,
             modifier = Modifier.statusBarsPadding().padding(Spacing.screen),
             container = MuteifyColors.Scrim,
@@ -254,7 +257,7 @@ internal fun SongRow(
 @Composable
 internal fun BackRow(onBack: () -> Unit) {
     Box(Modifier.statusBarsPadding().padding(horizontal = Spacing.screen, vertical = Spacing.sm)) {
-        CircleIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar", onBack)
+        CircleIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack)
     }
 }
 
