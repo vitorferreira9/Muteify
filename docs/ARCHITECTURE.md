@@ -299,9 +299,10 @@ LRCLIB, GitHub, Spotify and YouTube Music. `core/common/Text.kt` has `metaLine()
 "a · b · c" subtitles, and `core/playback/QueueItems.kt` turns a `Track` into a
 `QueueItem`.
 
-Logo: a music note in a circle with a gradient stroke ([`docs/logo.png`](logo.png)). It
-produces `drawable-nodpi/ic_launcher_logo.png` (adaptive icon foreground and splash) and
-`drawable-nodpi/muteify_logo.png` (onboarding).
+Logo: a lime music note inside a swirling ring, glowing on black ([`docs/logo.png`](logo.png)).
+It produces `drawable-nodpi/ic_launcher_logo.png` (adaptive icon foreground and splash: the
+glowing version shrunk into the safe zone over black) and `drawable-nodpi/muteify_logo.png`
+(onboarding: the transparent version).
 
 ## Research
 

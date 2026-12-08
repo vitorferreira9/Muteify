@@ -4,15 +4,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
- * Muteify palette: near-black base, violet/magenta accents and a lime highlight. Every
+ * Muteify palette: AMOLED black base with a faint lime tint, lime highlight and violet/magenta
+ * accents kept for artwork and small touches. Every
  * color the app draws comes from here; screens never write a `Color(0x…)` of their own.
  */
 object MuteifyColors {
-    val Background = Color(0xFF07060B)
-    val Surface = Color(0xFF121019)
-    val SurfaceHigh = Color(0xFF1C1925)
-    val SurfaceHighest = Color(0xFF282433)
-    val Outline = Color(0xFF332E40)
+    val Background = Color(0xFF000000)
+    val Surface = Color(0xFF0E100B)
+    val SurfaceHigh = Color(0xFF171A12)
+    val SurfaceHighest = Color(0xFF22261B)
+    val Outline = Color(0xFF2E3424)
+
+    /** The bottom bar: almost black, so it reads as part of the AMOLED background. */
+    val BarSurface = Color(0xFF0A0B08)
 
     val Violet = Color(0xFF8B4DFF)
     val Magenta = Color(0xFFD94FD0)
@@ -21,8 +25,8 @@ object MuteifyColors {
     val OnLime = Color(0xFF0E1205)
 
     val TextPrimary = Color(0xFFF5F3FA)
-    val TextSecondary = Color(0xFFA7A1B6)
-    val TextTertiary = Color(0xFF6E6880)
+    val TextSecondary = Color(0xFFA4A99B)
+    val TextTertiary = Color(0xFF6B7062)
     val Error = Color(0xFFFF6B81)
 
     /**
@@ -39,8 +43,8 @@ object MuteifyColors {
     /** Darkens a cover while something loads over it. */
     val Scrim = Color.Black.copy(alpha = 0.55f)
 
-    /** Deep violet used where a cover color is expected but none can be read. */
-    val CoverFallback = Color(0xFF2A1450)
+    /** Deep lime-tinted green used where a cover color is expected but none can be read. */
+    val CoverFallback = Color(0xFF1B2410)
 
     /** Gradient pairs for generated covers, so placeholders never look random. */
     val ArtworkGradients = listOf(

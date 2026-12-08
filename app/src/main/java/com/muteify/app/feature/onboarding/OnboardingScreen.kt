@@ -45,7 +45,7 @@ import com.muteify.app.feature.common.MuteifyTextField
 @Composable
 fun OnboardingScreen(onFinish: (displayName: String) -> Unit) {
     val name = rememberTextFieldState()
-    Box(Modifier.fillMaxSize().ambientGlow(MuteifyColors.Magenta)) {
+    Box(Modifier.fillMaxSize().ambientGlow(MuteifyColors.Lime, alpha = 0.2f)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

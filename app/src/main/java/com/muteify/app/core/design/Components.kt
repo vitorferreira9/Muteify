@@ -38,11 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muteify.app.R
 
-/** Soft violet glow at the top of a screen, as in the brand references. */
-fun Modifier.ambientGlow(color: Color = MuteifyColors.Violet): Modifier = drawBehind {
+/** Soft glow at the top of a screen over the black background; lime by default. */
+fun Modifier.ambientGlow(color: Color = MuteifyColors.Lime, alpha: Float = 0.13f): Modifier = drawBehind {
     drawRect(
         Brush.radialGradient(
-            colors = listOf(color.copy(alpha = 0.28f), Color.Transparent),
+            colors = listOf(color.copy(alpha = alpha), Color.Transparent),
             center = Offset(size.width * 0.85f, 0f),
             radius = size.maxDimension * 0.6f,
         ),

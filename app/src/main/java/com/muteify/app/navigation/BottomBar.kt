@@ -107,7 +107,7 @@ fun MuteifyBottomBar(
                 Modifier
                     .matchParentSize()
                     .clip(NotchedBarShape)
-                    .background(MuteifyColors.SurfaceHigh)
+                    .background(MuteifyColors.BarSurface)
                     .border(1.dp, PillBorder, NotchedBarShape)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +221,7 @@ private fun barScrim(fadePx: Float) = Brush.verticalGradient(
 
 /** Light catching the top edge of the bar, fading out toward the bottom. */
 private val PillBorder = Brush.verticalGradient(
-    listOf(Color.White.copy(alpha = 0.10f), MuteifyColors.Outline.copy(alpha = 0.35f)),
+    listOf(Color.White.copy(alpha = 0.08f), MuteifyColors.Outline.copy(alpha = 0.25f)),
 )
 
 @Composable
