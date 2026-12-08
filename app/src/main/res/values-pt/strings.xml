@@ -237,7 +237,9 @@
     <!-- Player -->
     <string name="player_minimize">Minimizar player</string>
     <string name="queue">Fila</string>
-    <string name="queue_position">%1$d de %2$d</string>
+    <string name="playing_from_album">Tocando do álbum</string>
+    <string name="playing_from_playlist">Tocando da playlist</string>
+    <string name="playing_from_artist">Tocando do artista</string>
     <string name="repeat_off">Repetir</string>
     <string name="repeat_all">Repetindo a fila</string>
     <string name="repeat_one">Repetindo a música</string>

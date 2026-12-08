@@ -29,6 +29,11 @@ data class QueueItem(
     }
 }
 
+/** The album, playlist or artist a queue was started from, named at the top of Now Playing. */
+data class PlaybackContext(val kind: Kind, val name: String) {
+    enum class Kind { ALBUM, PLAYLIST, ARTIST }
+}
+
 enum class PlayerStatus { IDLE, RESOLVING, BUFFERING, PLAYING, PAUSED }
 
 enum class RepeatMode { OFF, ALL, ONE }
@@ -44,6 +49,8 @@ data class PlaybackState(
     val repeat: RepeatMode = RepeatMode.OFF,
     /** Where the queue came from ([PlaybackSource]), so only that list marks what plays. */
     val source: String? = null,
+    /** What to name as the queue's origin; null for a search, a mix or a single song. */
+    val context: PlaybackContext? = null,
     /** Increases with every new queue; the UI opens Now Playing when it changes. */
     val session: Int = 0,
     /** Increases when Now Playing should open without a new queue (see [PlayerController.play]). */

@@ -6,6 +6,7 @@ import com.muteify.app.R
 import com.muteify.app.core.common.UiText
 import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.userMessage
+import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
@@ -102,7 +103,9 @@ class ArtistViewModel(
 
     fun play(index: Int) {
         val songs = songs()
-        if (songs.isNotEmpty()) player.play(radio.queueItems(songs), index, source)
+        val name = (_page.value as? RemotePage.Loaded)?.page?.name
+        val context = name?.let { PlaybackContext(PlaybackContext.Kind.ARTIST, it) }
+        if (songs.isNotEmpty()) player.play(radio.queueItems(songs), index, source, context)
     }
 
     fun queueItem(item: YtMusicItem): QueueItem = radio.queueItems(listOf(item)).single()
@@ -150,8 +153,9 @@ class AlbumViewModel(
     }
 
     fun play(index: Int) {
-        val tracks = (_page.value as? RemotePage.Loaded)?.page?.tracks.orEmpty()
-        if (tracks.isNotEmpty()) player.play(radio.queueItems(tracks), index, source)
+        val album = (_page.value as? RemotePage.Loaded)?.page ?: return
+        if (album.tracks.isEmpty()) return
+        player.play(radio.queueItems(album.tracks), index, source, PlaybackContext(PlaybackContext.Kind.ALBUM, album.title))
     }
 
     fun queueItem(item: YtMusicItem): QueueItem = radio.queueItems(listOf(item)).single()

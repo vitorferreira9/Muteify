@@ -85,7 +85,7 @@ class PlayerController(private val matching: MatchingService) {
      * Starts [queue] at [startIndex]. Tapping the song that is already playing from the same
      * [source] does not restart it: it resumes if paused and opens Now Playing.
      */
-    fun play(queue: List<QueueItem>, startIndex: Int, source: String? = null) {
+    fun play(queue: List<QueueItem>, startIndex: Int, source: String? = null, context: PlaybackContext? = null) {
         if (queue.isEmpty()) return
         val start = startIndex.coerceIn(queue.indices)
         val old = _state.value
@@ -104,6 +104,7 @@ class PlayerController(private val matching: MatchingService) {
             shuffle = false,
             repeat = old.repeat,
             source = source,
+            context = context,
             session = old.session + 1,
             expandRequest = old.expandRequest,
             sleepAt = old.sleepAt,

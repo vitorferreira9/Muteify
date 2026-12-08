@@ -2,6 +2,7 @@ package com.muteify.app.feature.playlists
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
@@ -77,6 +78,8 @@ class PlaylistDetailViewModel(
             playable.map { it.track.toQueueItem() },
             playable.indexOf(start),
             source = PlaybackSource.playlist(playlistId),
+            context = (state.value as? PlaylistDetailState.Ready)?.playlist?.name
+                ?.let { PlaybackContext(PlaybackContext.Kind.PLAYLIST, it) },
         )
     }
 

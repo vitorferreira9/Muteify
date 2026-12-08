@@ -3,6 +3,7 @@ package com.muteify.app.feature.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.core.common.runCatchingCancellable
+import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
@@ -95,7 +96,7 @@ class CollectionViewModel(
     private val radio: YouTubeRadio,
     private val kind: String,
     id: Long,
-    title: String,
+    private val title: String,
 ) : ViewModel() {
     val tracks: StateFlow<List<Track>?> =
         (if (kind == CollectionKind.ARTIST) library.observeArtistTracks(id) else library.observeAlbumTracks(id))
@@ -133,13 +134,18 @@ class CollectionViewModel(
     /** Plays the page's library songs from [index]. */
     fun play(index: Int) {
         val list = tracks.value ?: return
-        player.play(list.map { it.toQueueItem() }, index, source)
+        val context = if (kind == CollectionKind.ARTIST) {
+            PlaybackContext(PlaybackContext.Kind.ARTIST, artistName)
+        } else {
+            PlaybackContext(PlaybackContext.Kind.ALBUM, title)
+        }
+        player.play(list.map { it.toQueueItem() }, index, source, context)
     }
 
     /** Plays the popular songs from [index]; each joins the library only when it plays. */
     fun playPopular(index: Int) {
         val songs = (_popular.value as? PopularSongs.Loaded)?.songs ?: return
-        player.play(songs, index, popularSource)
+        player.play(songs, index, popularSource, PlaybackContext(PlaybackContext.Kind.ARTIST, artistName))
     }
 
     /** The artist's mix: a library song of theirs (or their top song) and its radio. */

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -44,18 +41,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.muteify.app.R
-import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.FavoriteButton
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.animatedCoverColor
+import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 
 private val MaxDetailsWidth = 560.dp
-private val MaxCoverSide = 360.dp
+private val MaxCoverSide = 480.dp
 private val HeaderHeight = 48.dp
 private val LyricsPeek = 56.dp
 
@@ -100,7 +97,7 @@ fun NowPlayingScreen(
             }
             if (wide) {
                 Column(Modifier.fillMaxSize()) {
-                    NowPlayingHeader(state, onCollapse, openQueue)
+                    NowPlayingHeader(state.context, onCollapse)
                     Row(
                         Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.xl),
@@ -125,7 +122,7 @@ fun NowPlayingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(Modifier.fillMaxWidth().height(pageHeight)) {
-                        NowPlayingHeader(state, onCollapse, openQueue)
+                        NowPlayingHeader(state.context, onCollapse)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(item) }
                         NowPlayingDetails(
                             state, item, controller, isFavorite, onToggleFavorite, openQueue,
@@ -146,7 +143,7 @@ fun NowPlayingScreen(
 @Composable
 private fun Cover(item: QueueItem) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val side = (minOf(maxWidth, maxHeight) * 0.92f).coerceAtMost(MaxCoverSide)
+        val side = minOf(maxWidth, maxHeight * 0.96f).coerceAtMost(MaxCoverSide)
         GeneratedArtwork(
             seed = item.artist,
             label = item.title,
@@ -184,29 +181,39 @@ private fun CoverBackdrop(artworkUrl: String?) {
     )
 }
 
+/** The collapse arrow and, centered, the album, playlist or artist the queue came from. */
 @Composable
-private fun NowPlayingHeader(state: PlaybackState, onCollapse: () -> Unit, onOpenQueue: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onCollapse) {
+private fun NowPlayingHeader(context: PlaybackContext?, onCollapse: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(HeaderHeight), contentAlignment = Alignment.Center) {
+        IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterStart)) {
             Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.player_minimize), tint = MuteifyColors.OnMedia)
         }
-        Text(
-            stringResource(R.string.now_playing),
-            style = MaterialTheme.typography.labelLarge,
-            color = MuteifyColors.OnMediaStrong,
-            modifier = Modifier.weight(1f),
-        )
-        Row(
-            Modifier.clip(Corners.Pill).clickable(onClick = onOpenQueue).padding(horizontal = Spacing.sm, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = MuteifyColors.OnMediaMuted)
-            Spacer(Modifier.width(Spacing.xs))
-            Text(
-                stringResource(R.string.queue_position, state.index + 1, state.queue.size),
-                style = MaterialTheme.typography.labelMedium,
-                color = MuteifyColors.OnMediaMuted,
-            )
+        if (context != null) {
+            Column(
+                Modifier.padding(horizontal = HeaderHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(
+                        when (context.kind) {
+                            PlaybackContext.Kind.ALBUM -> R.string.playing_from_album
+                            PlaybackContext.Kind.PLAYLIST -> R.string.playing_from_playlist
+                            PlaybackContext.Kind.ARTIST -> R.string.playing_from_artist
+                        },
+                    ).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MuteifyColors.OnMediaStrong,
+                    maxLines = 1,
+                )
+                Text(
+                    context.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MuteifyColors.OnMedia,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
