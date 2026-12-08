@@ -106,7 +106,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.youtube.player.core)
-    implementation(libs.androidx.webkit)
     implementation(libs.androidx.mediarouter)
     implementation(libs.androidx.palette)
 

@@ -277,7 +277,6 @@ class PlayerController(private val matching: MatchingService) {
         load(autoplay = true)
     }
 
-    /** Restarts the song when past its first seconds, as most players do. */
     /**
      * Previous song; past the first seconds the button restarts the current one instead.
      * [restartFirst] false (the mini player's swipe) always goes back a song.

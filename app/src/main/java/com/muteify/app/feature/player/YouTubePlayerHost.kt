@@ -1,7 +1,6 @@
 package com.muteify.app.feature.player
 
 import android.content.Context
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
@@ -90,7 +89,7 @@ private class PlayerHolder(context: Context, controller: PlayerController, onRen
     val view = YouTubePlayerView(context).apply {
         enableAutomaticInitialization = false
         enableBackgroundPlayback(true)
-        findWebView()?.let(::preferLowestVideo)
+        findWebView()?.let(::keepOneVideoFormat)
         findWebView()?.webViewClient = object : WebViewClient() {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 onRendererGone()
@@ -112,9 +111,6 @@ private class PlayerHolder(context: Context, controller: PlayerController, onRen
                 override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) =
                     controller.onStateChange(state)
                 override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) = controller.onSecond(second)
-                override fun onPlaybackQualityChange(youTubePlayer: YouTubePlayer, playbackQuality: PlayerConstants.PlaybackQuality) {
-                    Log.d("MuteifyPlayer", "video quality $playbackQuality (UNKNOWN is tiny, 144p)")
-                }
                 override fun onVideoDuration(youTubePlayer: YouTubePlayer, duration: Float) = controller.onDuration(duration)
                 override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) =
                     controller.onError(error)
@@ -126,33 +122,51 @@ private class PlayerHolder(context: Context, controller: PlayerController, onRen
 }
 
 /**
- * Only the audio is used, so the video should stream at the lowest quality: less data, and
- * fewer stalls mid-song. The IFrame API has no say in quality any more (its
- * setPlaybackQuality does nothing), but the player inside YouTube's frame still takes
- * setPlaybackQualityRange. A document-start script reaches into that frame, which the page
- * of the library cannot (it is another origin), and asks for 144p each time a video loads.
+ * Only the audio is used, but YouTube still streams a video beside it and keeps switching
+ * that video's format as the connection changes. A switch that changes codec (VP9 to AV1)
+ * makes the device rebuild its video decoder, and Chromium stops the audio meanwhile: the
+ * short hiccup heard some seconds into a song. A script run in YouTube's frame, before the
+ * player loads, reports AV1 and every video size above 144p as unsupported, so the player
+ * starts at 144p and has nothing to switch to. Audio formats are left alone.
  */
-private fun preferLowestVideo(webView: WebView) {
+private fun keepOneVideoFormat(webView: WebView) {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
-    WebViewCompat.addDocumentStartJavaScript(webView, LOWEST_QUALITY_JS, YouTubeOrigins)
+    WebViewCompat.addDocumentStartJavaScript(webView, ONE_VIDEO_FORMAT_JS, YouTubeOrigins)
 }
 
 private val YouTubeOrigins = setOf("https://www.youtube.com", "https://www.youtube-nocookie.com")
 
-private const val LOWEST_QUALITY_JS = """
+private const val ONE_VIDEO_FORMAT_JS = """
 (function() {
-  if (!location.pathname.startsWith('/embed/')) return;
-  function lowest() {
-    var p = document.getElementById('movie_player');
-    if (!p || !p.setPlaybackQualityRange) return;
-    try {
-      if (p.getPlaybackQuality && p.getPlaybackQuality() === 'tiny') return;
-      p.setPlaybackQualityRange('tiny', 'tiny');
-    } catch (e) {}
+  var ms = window.MediaSource;
+  if (!location.pathname.startsWith('/embed/') || !ms || !ms.isTypeSupported) return;
+  var supported = ms.isTypeSupported.bind(ms);
+  function param(type, pattern) {
+    var m = pattern.exec(type);
+    return m ? +m[1] : 0;
   }
-  ['loadstart', 'loadedmetadata', 'playing'].forEach(function(type) {
-    document.addEventListener(type, lowest, true);
-  });
+  ms.isTypeSupported = function(type) {
+    var ok = supported(type);
+    if (ok && /^video\//.test(type)) {
+      var w = param(type, /width=(\d+)/), h = param(type, /height=(\d+)/);
+      if (/av01/.test(type)) ok = false;
+      // Rejecting a huge size makes the player ask about each format's own size.
+      else if (w > 4096 || h > 4096) ok = false;
+      else if (w && h && w * h > 256 * 144) ok = false;
+    }
+    return ok;
+  };
+  var mc = navigator.mediaCapabilities;
+  if (mc && mc.decodingInfo) {
+    var decodingInfo = mc.decodingInfo.bind(mc);
+    mc.decodingInfo = function(config) {
+      var v = config && config.video;
+      if (v && /av01/.test(v.contentType)) {
+        return Promise.resolve({ supported: false, smooth: false, powerEfficient: false });
+      }
+      return decodingInfo(config);
+    };
+  }
 })();
 """
 
@@ -179,4 +193,3 @@ fun HiddenPlayerHost(frame: PlayerFrame) {
             .size(MinPlayerSize),
     )
 }
-
