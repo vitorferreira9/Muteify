@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.12.0](https://github.com/vitorferreira9/Muteify/compare/v0.11.1...v0.12.0) (2026-12-08)
+
+
+### Features
+
+* Explore by country with YouTube Music charts, top artists and genres ([2145030](https://github.com/vitorferreira9/Muteify/commit/2145030c131caaa0bff72870e602a0dd374bf540))
+* Portuguese and English UI with a language picker in Settings ([2145030](https://github.com/vitorferreira9/Muteify/commit/2145030c131caaa0bff72870e602a0dd374bf540))
+
+
+### Bug Fixes
+
+* playlists no longer keep a permanent "not found" error after a re-import finds every track ([2145030](https://github.com/vitorferreira9/Muteify/commit/2145030c131caaa0bff72870e602a0dd374bf540))
+* songs only played show under "Played before" in search, not "In your library" ([2145030](https://github.com/vitorferreira9/Muteify/commit/2145030c131caaa0bff72870e602a0dd374bf540))
+
 ## [0.11.1](https://github.com/vitorferreira9/Muteify/compare/v0.11.0...v0.11.1) (2026-12-08)
 
 
