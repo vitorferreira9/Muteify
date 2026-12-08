@@ -17,6 +17,7 @@ import com.muteify.app.core.common.AppLocale
 import com.muteify.app.core.database.MuteifyDatabase
 import com.muteify.app.core.network.createHttpClient
 import com.muteify.app.core.playback.PlaybackService
+import com.muteify.app.core.playback.PlaybackStore
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.explore.ExploreRepository
@@ -75,6 +76,9 @@ class AppContainer(application: Application) {
     val radio: YouTubeRadio by lazy { YouTubeRadio(youTubeMusic, library, preferences, matching) }
     val player: PlayerController by lazy {
         PlayerController(matching).apply {
+            val store = PlaybackStore(application)
+            store.load()?.let(::restore)
+            store.observe(applicationScope, state)
             onActive = { PlaybackService.start(application) }
             autoplay = radio
             onPlayed = { trackId, positionMs, completed, source ->

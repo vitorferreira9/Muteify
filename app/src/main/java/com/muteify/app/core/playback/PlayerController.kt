@@ -115,6 +115,27 @@ class PlayerController(private val matching: MatchingService) {
         onActive()
     }
 
+    /**
+     * Puts back the queue of the last session, paused where it stopped. The video is looked up
+     * only when play is pressed, so opening the app costs nothing and needs no network.
+     */
+    fun restore(saved: SavedPlayback) {
+        if (_state.value.current != null) return
+        originalQueue = saved.queue
+        val item = saved.queue[saved.index]
+        _state.value = PlaybackState(
+            queue = saved.queue,
+            index = saved.index,
+            status = PlayerStatus.PAUSED,
+            positionMs = saved.positionMs,
+            durationMs = item.durationMs ?: 0,
+            shuffle = saved.shuffle,
+            repeat = saved.repeat,
+            source = saved.source,
+            context = saved.context,
+        )
+    }
+
     /** Pauses after [minutes]; replaces any timer already set. */
     fun setSleepTimer(minutes: Int) {
         sleepJob?.cancel()
@@ -195,8 +216,17 @@ class PlayerController(private val matching: MatchingService) {
         val p = player
         when (_state.value.status) {
             PlayerStatus.PLAYING, PlayerStatus.BUFFERING -> p?.pause()
-            PlayerStatus.PAUSED -> if (p != null && videoId != null) p.play() else load(autoplay = true)
-            PlayerStatus.IDLE -> if (_state.value.current != null) load(autoplay = true)
+            PlayerStatus.PAUSED -> if (p != null && videoId != null) {
+                p.play()
+            } else {
+                // Nothing loaded yet (a restored session): start where it was left.
+                load(autoplay = true, startMs = _state.value.positionMs)
+                onActive()
+            }
+            PlayerStatus.IDLE -> if (_state.value.current != null) {
+                load(autoplay = true)
+                onActive()
+            }
             PlayerStatus.RESOLVING -> Unit
         }
     }
@@ -280,7 +310,8 @@ class PlayerController(private val matching: MatchingService) {
         _state.value = PlaybackState()
     }
 
-    private fun load(autoplay: Boolean) {
+    /** Looks up the current song's video and plays (or cues) it from [startMs]. */
+    private fun load(autoplay: Boolean, startMs: Long = 0) {
         val queued = _state.value.current ?: return
         resolveJob?.cancel()
         startWatchJob?.cancel()
@@ -288,7 +319,13 @@ class PlayerController(private val matching: MatchingService) {
         currentStarted = false
         stallJob?.cancel()
         loadStartedAt = SystemClock.elapsedRealtime()
-        _state.update { it.copy(status = PlayerStatus.RESOLVING, positionMs = 0, durationMs = 0) }
+        _state.update {
+            it.copy(
+                status = PlayerStatus.RESOLVING,
+                positionMs = startMs,
+                durationMs = if (startMs > 0) it.durationMs else 0,
+            )
+        }
         resolveJob = scope.launch {
             val item = if (queued.isSaved) queued else save(queued) ?: return@launch
             val id = try {
@@ -321,11 +358,11 @@ class PlayerController(private val matching: MatchingService) {
                 autoplayPending = autoplay
                 _state.update { it.copy(status = if (autoplay) PlayerStatus.BUFFERING else PlayerStatus.PAUSED) }
             } else if (autoplay) {
-                p.loadVideo(id, 0f)
+                p.loadVideo(id, startMs / 1000f)
                 _state.update { it.copy(status = PlayerStatus.BUFFERING) }
                 watchStart(item.uid)
             } else {
-                p.cueVideo(id, 0f)
+                p.cueVideo(id, startMs / 1000f)
                 _state.update { it.copy(status = PlayerStatus.PAUSED) }
             }
         }

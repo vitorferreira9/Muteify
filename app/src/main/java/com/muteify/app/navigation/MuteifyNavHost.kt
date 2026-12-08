@@ -82,7 +82,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
 
     val controller = appContainer().player
     val playback by controller.state.collectAsStateWithLifecycle()
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     // A new queue opens Now Playing, and so does tapping the song already playing;
     // shuffling or skipping inside the queue does not.
     LaunchedEffect(playback.session, playback.expandRequest) { if (playback.session > 0) expanded = true }
