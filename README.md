@@ -17,14 +17,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home with Spotify charts and your library" width="200" />
+  <img src="docs/screenshots/home.png" alt="Home with your playlists, recently played, your mixes and Spotify charts" width="200" />
   <img src="docs/screenshots/playlist.png" alt="Playlist with a 2×2 mosaic cover" width="200" />
-  <img src="docs/screenshots/search.png" alt="YouTube Music search" width="200" />
+  <img src="docs/screenshots/search.png" alt="Search: best result, your library and YouTube Music" width="200" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/now-playing.png" alt="Now Playing" width="200" />
+  <img src="docs/screenshots/now-playing.png" alt="Now Playing, playing from an album" width="200" />
   <img src="docs/screenshots/lyrics.png" alt="Synced lyrics below Now Playing" width="200" />
-  <img src="docs/screenshots/queue.png" alt="Play queue: reorder and remove" width="200" />
+  <img src="docs/screenshots/queue.png" alt="Play queue with autoplay suggestions: reorder and remove" width="200" />
 </p>
 
 ## About
@@ -73,8 +73,11 @@ stay in a local database on the device.
 - Automatic matching scores YouTube Music candidates by title, artist and duration, and
   avoids live, remix and cover versions you did not ask for.
 - Spotify-style mini player tinted with the cover's color, and a full-screen Now Playing
-  view over the blurred cover, with seek bar, shuffle and repeat (queue or track). Swipe the mini player left for the
-  next song, right for the previous one, or down to stop.
+  view over the blurred cover, with seek bar, shuffle and repeat (queue or track). The top
+  of Now Playing says where the queue came from ("Playing from album", playlist or artist).
+  Swipe the mini player left for the next song, right for the previous one, or down to stop.
+- Picks up where you left off: reopen the app and the last queue is back, paused at the
+  second you stopped. Press play and it carries on from there.
 - Keeps playing with the screen off or the app in the background, with a media
   notification and lock-screen controls: cover, seek bar, previous, play/pause, next,
   shuffle and favorite. Headphones unplugged pause the music.
@@ -94,7 +97,7 @@ stay in a local database on the device.
 - If a video cannot be embedded, the next best match is tried automatically.
 
 **Design**
-- Dark theme with a violet, magenta and lime palette, and the Plus Jakarta Sans typeface.
+- AMOLED black theme with a lime glow and lime highlights, and the Plus Jakarta Sans typeface.
 - Layouts adapt to phones, tablets and desktop-sized windows.
 
 ## Download
