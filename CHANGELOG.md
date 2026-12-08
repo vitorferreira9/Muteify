@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.1](https://github.com/vitorferreira9/Muteify/compare/v0.11.0...v0.11.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* keep the hidden video on one format so the audio never hiccups ([7051895](https://github.com/vitorferreira9/Muteify/commit/70518951ef935e5c10648ed334df1d7429f7090a))
+* restore the androidx.webkit dependency the player script needs ([333eb37](https://github.com/vitorferreira9/Muteify/commit/333eb37b26f56ba3a07075a65edd2f7e946e19ae))
+
 ## [0.11.0](https://github.com/vitorferreira9/Muteify/compare/v0.10.0...v0.11.0) (2026-12-07)
 
 
