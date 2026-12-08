@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.13.0](https://github.com/vitorferreira9/Muteify/compare/v0.12.0...v0.13.0) (2026-12-08)
+
+
+### Features
+
+* AMOLED black theme with a lime glow and a new logo ([d79852d](https://github.com/vitorferreira9/Muteify/commit/d79852d240ae6a9e803ce9b32359c7c8ab6b9ccb))
+* Now Playing names the album, playlist or artist it plays from and shows a bigger cover ([c16583b](https://github.com/vitorferreira9/Muteify/commit/c16583b07c45b3e8baf74ae35bc371ca2d3dc3c3))
+* reopen the app where you left off ([5df70ee](https://github.com/vitorferreira9/Muteify/commit/5df70ee8e6014ec8d15d55ad11b96df893b99933))
+
 ## [0.12.0](https://github.com/vitorferreira9/Muteify/compare/v0.11.1...v0.12.0) (2026-12-08)
 
 
