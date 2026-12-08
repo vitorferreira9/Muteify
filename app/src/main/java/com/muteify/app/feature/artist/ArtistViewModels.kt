@@ -10,11 +10,11 @@ import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
-import com.muteify.app.data.youtube.YouTubeMusicClient
-import com.muteify.app.data.youtube.YouTubeRadio
-import com.muteify.app.data.youtube.YtAlbumPage
-import com.muteify.app.data.youtube.YtArtistPage
-import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.data.radio.MusicRadio
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteAlbumPage
+import com.muteify.app.domain.catalog.RemoteArtistPage
+import com.muteify.app.domain.catalog.RemoteSong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +33,7 @@ private const val EXPANDED_SONGS = 10
 private val LOAD_ERROR = UiText.of(R.string.error_ytm_open)
 
 /** Runs [load] and reports it as a [RemotePage], retried by calling again. */
-private suspend fun <T> loadPage(target: MutableStateFlow<RemotePage<T>>, load: suspend () -> T) {
+internal suspend fun <T> loadPage(target: MutableStateFlow<RemotePage<T>>, load: suspend () -> T) {
     target.value = RemotePage.Loading
     target.value = runCatchingCancellable { load() }.fold(
         onSuccess = { RemotePage.Loaded(it) },
@@ -46,17 +46,17 @@ private suspend fun <T> loadPage(target: MutableStateFlow<RemotePage<T>>, load: 
  * popular songs of a library artist.
  */
 class ArtistViewModel(
-    private val client: YouTubeMusicClient,
-    private val radio: YouTubeRadio,
+    private val client: MusicCatalog,
+    private val radio: MusicRadio,
     private val player: PlayerController,
     private val browseId: String,
 ) : ViewModel() {
-    private val _page = MutableStateFlow<RemotePage<YtArtistPage>>(RemotePage.Loading)
-    val page: StateFlow<RemotePage<YtArtistPage>> = _page.asStateFlow()
+    private val _page = MutableStateFlow<RemotePage<RemoteArtistPage>>(RemotePage.Loading)
+    val page: StateFlow<RemotePage<RemoteArtistPage>> = _page.asStateFlow()
 
     /** More top songs once "Ver mais" asked for them; null until then. */
-    private val _allSongs = MutableStateFlow<List<YtMusicItem>?>(null)
-    val allSongs: StateFlow<List<YtMusicItem>?> = _allSongs.asStateFlow()
+    private val _allSongs = MutableStateFlow<List<RemoteSong>?>(null)
+    val allSongs: StateFlow<List<RemoteSong>?> = _allSongs.asStateFlow()
 
     private val _loadingMore = MutableStateFlow(false)
     val loadingMore: StateFlow<Boolean> = _loadingMore.asStateFlow()
@@ -77,7 +77,7 @@ class ArtistViewModel(
     }
 
     /** The songs shown: the full list once loaded, otherwise the page's top five. */
-    fun songs(): List<YtMusicItem> =
+    fun songs(): List<RemoteSong> =
         _allSongs.value ?: (_page.value as? RemotePage.Loaded)?.page?.topSongs.orEmpty()
 
     fun showMore() {
@@ -108,7 +108,7 @@ class ArtistViewModel(
         if (songs.isNotEmpty()) player.play(radio.queueItems(songs), index, source, context)
     }
 
-    fun queueItem(item: YtMusicItem): QueueItem = radio.queueItems(listOf(item)).single()
+    fun queueItem(item: RemoteSong): QueueItem = radio.queueItems(listOf(item)).single()
 
     /** The top song and then its YouTube Music radio. */
     fun playMix() {
@@ -133,13 +133,13 @@ class ArtistViewModel(
 
 /** An album, single or EP on YouTube Music. */
 class AlbumViewModel(
-    private val client: YouTubeMusicClient,
-    private val radio: YouTubeRadio,
+    private val client: MusicCatalog,
+    private val radio: MusicRadio,
     private val player: PlayerController,
     private val browseId: String,
 ) : ViewModel() {
-    private val _page = MutableStateFlow<RemotePage<YtAlbumPage>>(RemotePage.Loading)
-    val page: StateFlow<RemotePage<YtAlbumPage>> = _page.asStateFlow()
+    private val _page = MutableStateFlow<RemotePage<RemoteAlbumPage>>(RemotePage.Loading)
+    val page: StateFlow<RemotePage<RemoteAlbumPage>> = _page.asStateFlow()
 
     val playback = player.state
     val source = PlaybackSource.remote(browseId)
@@ -158,5 +158,5 @@ class AlbumViewModel(
         player.play(radio.queueItems(album.tracks), index, source, PlaybackContext(PlaybackContext.Kind.ALBUM, album.title))
     }
 
-    fun queueItem(item: YtMusicItem): QueueItem = radio.queueItems(listOf(item)).single()
+    fun queueItem(item: RemoteSong): QueueItem = radio.queueItems(listOf(item)).single()
 }

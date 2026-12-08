@@ -19,6 +19,9 @@ object PlaybackSource {
     /** An artist's or album's YouTube Music page, by its browse id. */
     fun remote(browseId: String) = "yt:$browseId"
 
+    /** A podcast's page, by its browse id. */
+    fun podcast(browseId: String) = "podcast:$browseId"
+
     const val RECENT = "recent"
     const val SEARCH = "search"
 }

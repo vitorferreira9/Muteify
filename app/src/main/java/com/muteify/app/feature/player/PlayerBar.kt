@@ -121,7 +121,7 @@ fun PlayerBar(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DevicesButton(compact = true)
-                    FavoriteButton(isFavorite, onToggleFavorite, tint = MuteifyColors.OnMediaStrong, iconSize = 22.dp)
+                    if (!item.episode) FavoriteButton(isFavorite, onToggleFavorite, tint = MuteifyColors.OnMediaStrong, iconSize = 22.dp)
                     if (wide) BarIcon(Icons.Filled.SkipPrevious, stringResource(R.string.action_previous), onClick = controller::previous)
                     PlayPauseButton(state, controller::toggle)
                     if (wide) BarIcon(Icons.Filled.SkipNext, stringResource(R.string.action_next), enabled = state.hasNext, onClick = controller::next)

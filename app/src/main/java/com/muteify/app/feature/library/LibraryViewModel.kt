@@ -8,9 +8,9 @@ import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.core.playback.toQueueItem
+import com.muteify.app.data.radio.MusicRadio
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.repository.mainArtist
-import com.muteify.app.data.youtube.YouTubeRadio
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.PlaylistFolder
 import com.muteify.app.domain.model.PlaylistSummary
@@ -93,7 +93,7 @@ sealed interface PopularSongs {
 class CollectionViewModel(
     private val library: LibraryRepository,
     private val player: PlayerController,
-    private val radio: YouTubeRadio,
+    private val radio: MusicRadio,
     private val kind: String,
     id: Long,
     private val title: String,

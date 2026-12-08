@@ -1,13 +1,13 @@
 package com.muteify.app.data.matching
 
 import com.muteify.app.core.common.textKey
-import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.domain.catalog.RemoteSong
 import kotlin.math.abs
 
 /** What is known about the track to find: usually Spotify metadata. */
 data class MatchQuery(val title: String, val artist: String, val album: String?, val durationMs: Long?)
 
-data class MatchResult(val item: YtMusicItem, val score: Float)
+data class MatchResult(val item: RemoteSong, val score: Float)
 
 /**
  * Scores YouTube Music candidates against a track. Title and artist must agree, the
@@ -27,12 +27,12 @@ object TrackMatcher {
         "sped up", "slowed", "nightcore", "8d", "reverb", "lyric", "letra", "edit", "mashup", "medley",
     )
 
-    fun best(query: MatchQuery, candidates: List<YtMusicItem>): MatchResult? =
+    fun best(query: MatchQuery, candidates: List<RemoteSong>): MatchResult? =
         candidates.map { MatchResult(it, score(query, it)) }
             .maxByOrNull { it.score }
             ?.takeIf { it.score >= ACCEPT }
 
-    fun score(query: MatchQuery, c: YtMusicItem): Float {
+    fun score(query: MatchQuery, c: RemoteSong): Float {
         val title = similarity(coreTitle(query.title), coreTitle(c.title))
         val artist = artistScore(query.artist, c)
         val duration = durationScore(query.durationMs, c.durationMs)
@@ -53,7 +53,7 @@ object TrackMatcher {
     internal fun artistNames(text: String): List<String> =
         text.split(artistSplit).map(::textKey).filter { it.isNotEmpty() }
 
-    private fun artistScore(artist: String, c: YtMusicItem): Float {
+    private fun artistScore(artist: String, c: RemoteSong): Float {
         val wanted = artistNames(artist)
         if (wanted.isEmpty()) return 0.5f
         val found = c.artists.flatMap(::artistNames)

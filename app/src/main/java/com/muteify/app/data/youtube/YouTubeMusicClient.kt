@@ -4,6 +4,19 @@ import com.muteify.app.R
 import com.muteify.app.core.AppInfo
 import com.muteify.app.core.network.postJson
 import com.muteify.app.data.importer.ImportException
+import com.muteify.app.data.importer.deepFindAll
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteAlbumPage
+import com.muteify.app.domain.catalog.RemoteArtist
+import com.muteify.app.domain.catalog.RemoteArtistPage
+import com.muteify.app.domain.catalog.RemoteCharts
+import com.muteify.app.domain.catalog.RemoteEpisodes
+import com.muteify.app.domain.catalog.RemoteGenre
+import com.muteify.app.domain.catalog.RemotePlaylist
+import com.muteify.app.domain.catalog.RemotePodcast
+import com.muteify.app.domain.catalog.RemotePodcastPage
+import com.muteify.app.domain.catalog.RemoteSong
+import com.muteify.app.domain.catalog.SearchKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.add
@@ -14,25 +27,21 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 
 /**
- * Reads public YouTube Music data the way music.youtube.com does in a browser, without an
- * API key. This is not a documented API: it can change without notice, and the parser is
- * kept small and tested so a change is quick to follow. Only metadata is read, never audio.
+ * The [MusicCatalog] behind the app: reads public YouTube Music data the way
+ * music.youtube.com does in a browser, without an API key. This is not a documented API: it
+ * can change without notice. Everything that knows its requests and responses lives in this
+ * folder (this client and the `Yt*Parser` objects, with tests), so a change is fixed here.
+ * Only metadata is read, never audio.
  */
-class YouTubeMusicClient(private val http: OkHttpClient) {
+class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun browse(browseId: String): JsonElement = post("browse") { put("browseId", browseId) }
+    private suspend fun browse(browseId: String): JsonElement = post("browse") { put("browseId", browseId) }
 
-    suspend fun browseContinuation(token: String): JsonElement = post("browse") { put("continuation", token) }
+    private suspend fun browseContinuation(token: String): JsonElement = post("browse") { put("continuation", token) }
 
-    suspend fun next(videoId: String): JsonElement = post("next") { put("videoId", videoId) }
-
-    /**
-     * Songs like [videoId]'s, as YouTube Music's radio ("automix") plays after it. The first
-     * entry is the song itself.
-     */
-    suspend fun radio(videoId: String): List<YtMusicItem> =
+    override suspend fun radio(videoId: String): List<RemoteSong> =
         YtMusicParser.panelItems(
             post("next") {
                 put("videoId", videoId)
@@ -41,47 +50,64 @@ class YouTubeMusicClient(private val http: OkHttpClient) {
             },
         )
 
-    /** Search limited to songs (official audio) or to videos. */
-    suspend fun search(query: String, filter: SearchFilter): List<YtMusicItem> =
+    override suspend fun search(query: String, kind: SearchKind): List<RemoteSong> =
         YtMusicParser.items(
             post("search") {
                 put("query", query)
-                put("params", filter.params)
+                put("params", searchParams(kind))
             },
         )
 
-    /** Artists whose name matches [query], best first. */
-    suspend fun searchArtists(query: String): List<YtArtistRef> =
+    override suspend fun searchArtists(query: String): List<RemoteArtist> =
         YtArtistParser.searchArtists(
             post("search") {
                 put("query", query)
-                put("params", SearchFilter.ARTISTS.params)
+                put("params", searchParams(SearchKind.ARTISTS))
             },
         )
 
-    /** An artist's page: top songs, albums, singles and similar artists. */
-    suspend fun artist(browseId: String): YtArtistPage =
+    override suspend fun artist(browseId: String): RemoteArtistPage =
         YtArtistParser.artistPage(browse(browseId))
             ?: throw ImportException(R.string.error_ytm_unexpected)
 
-    /** An album, single or EP with its tracks. */
-    suspend fun album(browseId: String): YtAlbumPage =
+    override suspend fun album(browseId: String): RemoteAlbumPage =
         YtArtistParser.albumPage(browse(browseId))
             ?: throw ImportException(R.string.error_ytm_unexpected)
 
-    /** First page of songs of a playlist (VL…), such as an artist's full top songs. */
-    suspend fun playlistSongs(browseId: String): List<YtMusicItem> = YtMusicParser.items(browse(browseId))
+    override suspend fun playlistSongs(browseId: String): List<RemoteSong> = YtMusicParser.items(browse(browseId))
+
+    override suspend fun playlist(playlistId: String, maxPages: Int): RemotePlaylist {
+        val first = browse("VL$playlistId")
+        val header = YtMusicParser.header(first)
+            ?: throw ImportException(R.string.error_youtube_playlist_not_found)
+        val songs = mutableListOf<RemoteSong>()
+        var rows = 0
+        var page = first
+        var pages = 1
+        while (true) {
+            val pageRows = page.deepFindAll("musicResponsiveListItemRenderer")
+            rows += pageRows.size
+            pageRows.mapNotNullTo(songs) { YtMusicParser.item(it) }
+            val token = YtMusicParser.continuation(page)
+            if (token == null || pages >= maxPages) {
+                return RemotePlaylist(header, songs, skipped = rows - songs.size, truncated = token != null)
+            }
+            page = browseContinuation(token)
+            pages++
+        }
+    }
+
+    override suspend fun song(videoId: String): RemoteSong? =
+        YtMusicParser.panelItems(post("next") { put("videoId", videoId) }).firstOrNull { it.videoId == videoId }
 
     /**
-     * The genres of "Moods & genres", named in [language] (an ISO code such as "pt"). Which
-     * genres come is YouTube's choice, by where the request comes from, not by any country
-     * sent with it.
+     * Which genres come is YouTube's choice, by where the request comes from, not by any
+     * country sent with it.
      */
-    suspend fun genres(language: String): List<YtGenre> =
+    override suspend fun genres(language: String): List<RemoteGenre> =
         YtExploreParser.genres(post("browse", language) { put("browseId", "FEmusic_moods_and_genres") })
 
-    /** The charts of [country] (ISO code, or [GLOBAL_CHARTS] for the whole world). */
-    suspend fun charts(country: String, language: String): YtCharts =
+    override suspend fun charts(country: String, language: String): RemoteCharts =
         YtExploreParser.charts(
             post("browse", language) {
                 put("browseId", "FEmusic_charts")
@@ -89,10 +115,31 @@ class YouTubeMusicClient(private val http: OkHttpClient) {
             },
         )
 
-    enum class SearchFilter(val params: String) {
-        SONGS("EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"),
-        VIDEOS("EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"),
-        ARTISTS("EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"),
+    override suspend fun searchPodcasts(query: String): List<RemotePodcast> =
+        YtPodcastParser.searchShows(
+            post("search") {
+                put("query", query)
+                put("params", searchParams(SearchKind.PODCASTS))
+            },
+        )
+
+    /** YouTube Music's "Programas famosos" (top shows) page. */
+    override suspend fun popularPodcasts(): List<RemotePodcast> =
+        YtPodcastParser.showCards(browse("FEmusic_top_non_music_audio_shows"))
+
+    override suspend fun podcast(browseId: String): RemotePodcastPage =
+        YtPodcastParser.showPage(browseId, browse(browseId))
+            ?: throw ImportException(R.string.error_ytm_unexpected)
+
+    override suspend fun moreEpisodes(token: String): RemoteEpisodes =
+        YtPodcastParser.moreEpisodes(browseContinuation(token))
+
+    /** The `params` of music.youtube.com's search chips ("Músicas", "Vídeos"…). */
+    private fun searchParams(kind: SearchKind): String = when (kind) {
+        SearchKind.SONGS -> "EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        SearchKind.VIDEOS -> "EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        SearchKind.ARTISTS -> "EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        SearchKind.PODCASTS -> "EgWKAQJQAWoQEBEQEBAEEAMQBRAJEAoQFQ%3D%3D"
     }
 
     private suspend fun post(
@@ -123,8 +170,6 @@ class YouTubeMusicClient(private val http: OkHttpClient) {
     }
 
     companion object {
-        /** Country code YouTube Music uses for its worldwide charts. */
-        const val GLOBAL_CHARTS = "ZZ"
         private const val BASE = "https://music.youtube.com/youtubei/v1"
         private const val CLIENT_NAME = "WEB_REMIX"
         private const val CLIENT_VERSION = "1.20251201.01.00"

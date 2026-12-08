@@ -7,8 +7,8 @@ import com.muteify.app.core.database.dao.ProviderSourceDao
 import com.muteify.app.core.database.dao.TrackDao
 import com.muteify.app.core.database.entity.ProviderSourceEntity
 import com.muteify.app.core.database.entity.TrackEntity
-import com.muteify.app.data.youtube.YouTubeMusicClient
-import com.muteify.app.data.youtube.YouTubeMusicClient.SearchFilter
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.SearchKind
 import com.muteify.app.domain.model.MusicProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +35,7 @@ import kotlinx.coroutines.sync.withPermit
 class MatchingService(
     private val sources: ProviderSourceDao,
     private val tracks: TrackDao,
-    private val youtube: YouTubeMusicClient,
+    private val youtube: MusicCatalog,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -145,9 +145,9 @@ class MatchingService(
     /** Official audio first; music videos only when no song is close enough. */
     private suspend fun search(query: MatchQuery, exclude: Set<String>): MatchResult? {
         val text = TrackMatcher.searchQuery(query)
-        val songs = youtube.search(text, SearchFilter.SONGS)
+        val songs = youtube.search(text, SearchKind.SONGS)
         TrackMatcher.best(query, songs.filter { it.videoId !in exclude })?.let { return it }
-        val videos = youtube.search(text, SearchFilter.VIDEOS)
+        val videos = youtube.search(text, SearchKind.VIDEOS)
         // YouTube Music has results for nearly any words; none at all is a throttled or
         // broken answer, not a missing song, so nothing is stored and a later run retries.
         if (songs.isEmpty() && videos.isEmpty()) throw IllegalStateException("no results for '$text'")

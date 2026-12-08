@@ -10,6 +10,9 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * A [suggested] song was added by autoplay: it joins the library only when it plays, so
  * until then [trackId] is 0 and [videoId] says what to play.
+ *
+ * A podcast [episode] never joins the library: [videoId] is what plays, there is no radio
+ * after it and no lyrics.
  */
 data class QueueItem(
     val trackId: Long,
@@ -20,6 +23,7 @@ data class QueueItem(
     val uid: Long = nextUid.incrementAndGet(),
     val videoId: String? = null,
     val suggested: Boolean = false,
+    val episode: Boolean = false,
 ) {
     /** Saved in the library; a suggestion is not until its turn comes. */
     val isSaved: Boolean get() = trackId > 0
@@ -31,7 +35,7 @@ data class QueueItem(
 
 /** The album, playlist or artist a queue was started from, named at the top of Now Playing. */
 data class PlaybackContext(val kind: Kind, val name: String) {
-    enum class Kind { ALBUM, PLAYLIST, ARTIST }
+    enum class Kind { ALBUM, PLAYLIST, ARTIST, PODCAST }
 }
 
 enum class PlayerStatus { IDLE, RESOLVING, BUFFERING, PLAYING, PAUSED }

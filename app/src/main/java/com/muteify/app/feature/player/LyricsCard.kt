@@ -43,7 +43,12 @@ sealed interface LyricsUiState {
 @Composable
 fun rememberLyrics(item: QueueItem): LyricsUiState {
     val repository = appContainer().lyrics
-    val state by produceState<LyricsUiState>(LyricsUiState.Loading, item.trackId) {
+    val state by produceState<LyricsUiState>(LyricsUiState.Loading, item.trackId, item.videoId) {
+        // Podcast episodes have no lyrics, nor a library track to keep them on.
+        if (item.episode) {
+            value = LyricsUiState.Missing
+            return@produceState
+        }
         value = LyricsUiState.Loading
         value = repository.lyricsFor(item.trackId, item.title, item.artist, item.durationMs)
             ?.let { LyricsUiState.Found(it) } ?: LyricsUiState.Missing

@@ -34,6 +34,9 @@
     <string name="label_playlist">Playlist</string>
     <string name="label_playlists">Playlists</string>
     <string name="label_album">Album</string>
+    <string name="label_podcast">Podcast</string>
+    <string name="label_podcasts">Podcasts</string>
+    <string name="podcast_episodes">Episodes</string>
     <string name="label_albums">Albums</string>
     <string name="label_artist">Artist</string>
     <string name="label_song">Song</string>
@@ -234,6 +237,7 @@
     <string name="playing_from_album">Playing from album</string>
     <string name="playing_from_playlist">Playing from playlist</string>
     <string name="playing_from_artist">Playing from artist</string>
+    <string name="playing_from_podcast">Playing from podcast</string>
     <string name="repeat_off">Repeat</string>
     <string name="repeat_all">Repeating the queue</string>
     <string name="repeat_one">Repeating the song</string>
@@ -318,6 +322,7 @@
     <string name="explore_genres">Genres</string>
     <string name="explore_trending_in">Trending in %1$s</string>
     <string name="explore_top_artists">Top artists</string>
+    <string name="explore_top_podcasts">Popular podcasts</string>
     <string name="explore_other_country">Other country</string>
     <string name="explore_choose_country">Choose a country</string>
     <string name="explore_charts_failed">Couldn\'t load the charts.</string>

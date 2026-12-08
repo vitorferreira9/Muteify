@@ -27,6 +27,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class ArtistRoute(val browseId: String, val name: String)
 /** An album, single or EP on YouTube Music. */
 @Serializable data class AlbumRoute(val browseId: String, val title: String)
+/** A podcast show on YouTube Music and its episodes. */
+@Serializable data class PodcastRoute(val browseId: String, val title: String)
 
 object LibraryTab {
     const val PLAYLISTS = "playlists"

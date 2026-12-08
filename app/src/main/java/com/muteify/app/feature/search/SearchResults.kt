@@ -52,16 +52,16 @@ import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
-import com.muteify.app.data.youtube.YtArtistRef
-import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.domain.catalog.RemoteArtist
+import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.domain.model.Track
 import com.muteify.app.feature.common.TrackListItem
 
 /* Rows and cards of the Search screen: recent searches, hints and results. */
 
-internal val YtMusicItem.subtitle: String get() = metaLine(artistLine, durationMs?.let(::formatDuration))
+internal val RemoteSong.subtitle: String get() = metaLine(artistLine, durationMs?.let(::formatDuration))
 
-internal val YtMusicItem.artworkSeed: String get() = artists.firstOrNull() ?: title
+internal val RemoteSong.artworkSeed: String get() = artists.firstOrNull() ?: title
 
 @Composable
 internal fun ClearButton(onClick: () -> Unit) {
@@ -74,7 +74,7 @@ internal fun ClearButton(onClick: () -> Unit) {
 }
 
 /** A YouTube Music result is the song playing when it was started from search with the same title and cover. */
-internal fun PlaybackState.isRemote(item: YtMusicItem): Boolean =
+internal fun PlaybackState.isRemote(item: RemoteSong): Boolean =
     isFrom(PlaybackSource.SEARCH) && current?.title == item.title && current?.artworkUrl == item.thumbnailUrl
 
 @Composable
@@ -134,7 +134,7 @@ internal fun LyricsHint(modifier: Modifier = Modifier) {
 
 /** Big card for the first result: cover, title, artist and a round play button. */
 @Composable
-internal fun TopResultCard(item: YtMusicItem, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TopResultCard(item: RemoteSong, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
@@ -183,7 +183,7 @@ internal fun TopResultCard(item: YtMusicItem, playing: Boolean, onClick: () -> U
 
 /** Best result when the query names an artist: round photo, name and "Artista". */
 @Composable
-internal fun ArtistResultCard(artist: YtArtistRef, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ArtistResultCard(artist: RemoteArtist, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()

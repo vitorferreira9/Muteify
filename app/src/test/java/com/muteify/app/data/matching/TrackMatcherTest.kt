@@ -1,6 +1,6 @@
 package com.muteify.app.data.matching
 
-import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.domain.catalog.RemoteSong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -15,7 +15,7 @@ class TrackMatcherTest {
         durationSec: Long?,
         song: Boolean = true,
         album: String? = null,
-    ) = YtMusicItem(id, title, artists, album, durationSec?.times(1000), null, song)
+    ) = RemoteSong(id, title, artists, album, durationSec?.times(1000), null, song)
 
     private val melhorLugar = MatchQuery("Melhor Lugar", "Jorge Vercillo", null, 242_000)
 

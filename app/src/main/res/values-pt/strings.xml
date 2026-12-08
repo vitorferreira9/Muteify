@@ -33,6 +33,9 @@
     <string name="label_playlist">Playlist</string>
     <string name="label_playlists">Playlists</string>
     <string name="label_album">Álbum</string>
+    <string name="label_podcast">Podcast</string>
+    <string name="label_podcasts">Podcasts</string>
+    <string name="podcast_episodes">Episódios</string>
     <string name="label_albums">Álbuns</string>
     <string name="label_artist">Artista</string>
     <string name="label_song">Música</string>
@@ -240,6 +243,7 @@
     <string name="playing_from_album">Tocando do álbum</string>
     <string name="playing_from_playlist">Tocando da playlist</string>
     <string name="playing_from_artist">Tocando do artista</string>
+    <string name="playing_from_podcast">Tocando do podcast</string>
     <string name="repeat_off">Repetir</string>
     <string name="repeat_all">Repetindo a fila</string>
     <string name="repeat_one">Repetindo a música</string>
@@ -326,6 +330,7 @@
     <string name="explore_genres">Gêneros</string>
     <string name="explore_trending_in">Em alta: %1$s</string>
     <string name="explore_top_artists">Artistas em alta</string>
+    <string name="explore_top_podcasts">Podcasts em alta</string>
     <string name="explore_other_country">Outro país</string>
     <string name="explore_choose_country">Escolha um país</string>
     <string name="explore_charts_failed">Não foi possível carregar as paradas.</string>

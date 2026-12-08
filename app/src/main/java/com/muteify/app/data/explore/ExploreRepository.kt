@@ -6,10 +6,10 @@ import android.telephony.TelephonyManager
 import androidx.core.content.edit
 import com.muteify.app.R
 import com.muteify.app.data.importer.PlaylistLinkOpener
-import com.muteify.app.data.youtube.YouTubeMusicClient
-import com.muteify.app.data.youtube.YtChartPlaylist
-import com.muteify.app.data.youtube.YtCharts
-import com.muteify.app.data.youtube.YtGenre
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteChartPlaylist
+import com.muteify.app.domain.catalog.RemoteCharts
+import com.muteify.app.domain.catalog.RemoteGenre
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -20,13 +20,13 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class ExploreRepository(
     private val context: Context,
-    private val youTubeMusic: YouTubeMusicClient,
+    private val catalog: MusicCatalog,
     private val opener: PlaylistLinkOpener,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val prefs = context.getSharedPreferences("explore", Context.MODE_PRIVATE)
-    private val genres = ConcurrentHashMap<String, Timed<List<YtGenre>>>()
-    private val charts = ConcurrentHashMap<String, Timed<YtCharts>>()
+    private val genres = ConcurrentHashMap<String, Timed<List<RemoteGenre>>>()
+    private val charts = ConcurrentHashMap<String, Timed<RemoteCharts>>()
 
     private class Timed<T>(val value: T, val at: Long)
 
@@ -39,27 +39,27 @@ class ExploreRepository(
         set(value) = prefs.edit { putString(KEY_COUNTRY, value) }
 
     /** YouTube Music's genres named in [language]; a short built-in list when offline. */
-    suspend fun genres(language: String): List<YtGenre> {
+    suspend fun genres(language: String): List<RemoteGenre> {
         genres[language]?.takeIf { fresh(it.at) }?.let { return it.value }
-        val loaded = youTubeMusic.genres(language)
+        val loaded = catalog.genres(language)
         if (loaded.isEmpty()) return fallbackGenres()
         genres[language] = Timed(loaded, clock())
         return loaded
     }
 
     /** Built-in genres for when YouTube Music cannot be reached. */
-    fun fallbackGenres(): List<YtGenre> = FALLBACK_GENRES.map { YtGenre(it, params = "", color = null) } +
-        listOf(R.string.genre_electronic, R.string.genre_classical).map { YtGenre(context.getString(it), "", null) }
+    fun fallbackGenres(): List<RemoteGenre> = FALLBACK_GENRES.map { RemoteGenre(it, params = "", color = null) } +
+        listOf(R.string.genre_electronic, R.string.genre_classical).map { RemoteGenre(context.getString(it), "", null) }
 
     /** The chart playlists and top artists of [country]. Throws on network errors. */
-    suspend fun charts(country: String, language: String): YtCharts {
+    suspend fun charts(country: String, language: String): RemoteCharts {
         val key = "$country:$language"
         charts[key]?.takeIf { fresh(it.at) }?.let { return it.value }
-        return youTubeMusic.charts(country, language).also { charts[key] = Timed(it, clock()) }
+        return catalog.charts(country, language).also { charts[key] = Timed(it, clock()) }
     }
 
     /** Library id of the chart: the saved copy, or a new import. Throws on network errors. */
-    suspend fun open(chart: YtChartPlaylist): Long = opener.open(
+    suspend fun open(chart: RemoteChartPlaylist): Long = opener.open(
         url = "https://music.youtube.com/playlist?list=${chart.playlistId}",
         name = chart.title,
         description = context.getString(R.string.explore_chart_description),
@@ -81,7 +81,7 @@ class ExploreRepository(
     }
 
     companion object {
-        const val GLOBAL = YouTubeMusicClient.GLOBAL_CHARTS
+        const val GLOBAL = MusicCatalog.GLOBAL_CHARTS
         private const val KEY_COUNTRY = "country"
         private const val TTL_MS = 60 * 60 * 1000L
 

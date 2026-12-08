@@ -4,18 +4,16 @@ import com.muteify.app.R
 import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.ImportLink
 import com.muteify.app.data.importer.ImportedPlaylist
-import com.muteify.app.data.importer.deepFindAll
-import com.muteify.app.data.youtube.YouTubeMusicClient
-import com.muteify.app.data.youtube.YtMusicItem
-import com.muteify.app.data.youtube.YtMusicParser
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.domain.model.ImportedTrack
 import com.muteify.app.domain.model.MusicProvider
 
 /**
- * Reads public YouTube and YouTube Music playlists through YouTube Music's web client, so no
- * API key is needed. YouTube playlists are the same objects there, so one path serves both.
+ * Reads public YouTube and YouTube Music playlists through the [MusicCatalog] (YouTube Music's
+ * web client), so no API key is needed. YouTube playlists are the same objects there, so one path serves both.
  */
-class YouTubeImporter(private val client: YouTubeMusicClient) {
+class YouTubeImporter(private val client: MusicCatalog) {
 
     suspend fun import(link: ImportLink.YouTube): ImportedPlaylist {
         val provider = if (link.music) MusicProvider.YOUTUBE_MUSIC else MusicProvider.YOUTUBE
@@ -27,27 +25,11 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
     }
 
     private suspend fun importPlaylist(playlistId: String, provider: MusicProvider): ImportedPlaylist {
-        val first = client.browse("VL$playlistId")
-        val header = YtMusicParser.header(first)
-            ?: throw ImportException(R.string.error_youtube_playlist_not_found)
+        val playlist = client.playlist(playlistId, MAX_PAGES)
+        val header = playlist.header
         val album = if (playlistId.startsWith("OLAK5uy_")) header.title else null
-
-        val items = mutableListOf<YtMusicItem>()
-        var rows = 0
-        var page = first
-        var pages = 1
-        while (true) {
-            val pageRows = page.deepFindAll("musicResponsiveListItemRenderer")
-            rows += pageRows.size
-            pageRows.mapNotNullTo(items) { YtMusicParser.item(it) }
-            val token = YtMusicParser.continuation(page)
-            if (token == null || pages >= MAX_PAGES) {
-                return buildPlaylist(header.title, header.owner, header.thumbnailUrl, provider, playlistId, items, album)
-                    .copy(skipped = rows - items.size, truncated = token != null)
-            }
-            page = client.browseContinuation(token)
-            pages++
-        }
+        return buildPlaylist(header.title, header.owner, header.thumbnailUrl, provider, playlistId, playlist.songs, album)
+            .copy(skipped = playlist.skipped, truncated = playlist.truncated)
     }
 
     private fun buildPlaylist(
@@ -56,7 +38,7 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
         artworkUrl: String?,
         provider: MusicProvider,
         playlistId: String,
-        items: List<YtMusicItem>,
+        items: List<RemoteSong>,
         album: String?,
     ): ImportedPlaylist {
         if (items.isEmpty()) throw ImportException(R.string.error_youtube_no_public_tracks)
@@ -71,7 +53,7 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
     }
 
     private suspend fun importVideo(videoId: String, provider: MusicProvider): ImportedPlaylist {
-        val item = YtMusicParser.panelItems(client.next(videoId)).firstOrNull { it.videoId == videoId }
+        val item = client.song(videoId)
             ?: throw ImportException(R.string.error_youtube_video_not_found)
         val track = toTrack(item, provider, album = null)
         return ImportedPlaylist(
@@ -89,7 +71,7 @@ class YouTubeImporter(private val client: YouTubeMusicClient) {
         const val MAX_PAGES = 10
 
         /** Official audio has clean fields; other videos need artist and title read from the title. */
-        internal fun toTrack(item: YtMusicItem, provider: MusicProvider, album: String?): ImportedTrack {
+        internal fun toTrack(item: RemoteSong, provider: MusicProvider, album: String?): ImportedTrack {
             val (artist, title) = if (item.isSong) {
                 item.artistLine.ifEmpty { "Artista desconhecido" } to item.title
             } else {

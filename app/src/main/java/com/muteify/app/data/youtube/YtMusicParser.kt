@@ -5,25 +5,9 @@ import com.muteify.app.data.importer.deepFindAll
 import com.muteify.app.data.importer.deepString
 import com.muteify.app.data.importer.path
 import com.muteify.app.data.importer.string
+import com.muteify.app.domain.catalog.RemotePlaylistHeader
+import com.muteify.app.domain.catalog.RemoteSong
 import kotlinx.serialization.json.JsonElement
-
-/** One song or video as YouTube Music lists it in playlists and search results. */
-data class YtMusicItem(
-    val videoId: String,
-    val title: String,
-    val artists: List<String>,
-    val album: String?,
-    val durationMs: Long?,
-    val thumbnailUrl: String?,
-    /** Official audio track ("Art Track"), the cleanest source for a song. */
-    val isSong: Boolean,
-) {
-    /** "Artist A, Artist B". */
-    val artistLine: String get() = artists.joinToString(", ")
-}
-
-/** Header of a playlist or album page. */
-data class YtMusicPlaylistHeader(val title: String, val owner: String?, val thumbnailUrl: String?)
 
 /**
  * Reads `musicResponsiveListItemRenderer` rows. Columns are positional text runs; links
@@ -34,10 +18,10 @@ object YtMusicParser {
     private val durationText = Regex("""^\d{1,2}(:\d{2}){1,2}$""")
     private val separators = setOf("•", "&", ",", "e", "and", "y", "x")
 
-    fun items(response: JsonElement): List<YtMusicItem> =
+    fun items(response: JsonElement): List<RemoteSong> =
         response.deepFindAll("musicResponsiveListItemRenderer").mapNotNull(::item)
 
-    fun item(row: JsonElement): YtMusicItem? {
+    fun item(row: JsonElement): RemoteSong? {
         val columns = row.array("flexColumns").map { it.array("musicResponsiveListItemFlexColumnRenderer", "text", "runs") }
         val title = columns.firstOrNull()?.joinToString("") { it.string("text").orEmpty() }?.trim()
         if (title.isNullOrEmpty()) return null
@@ -53,7 +37,7 @@ object YtMusicParser {
             .flatMap { it.array("musicResponsiveListItemFixedColumnRenderer", "text", "runs") }
         val duration = (fixed + runs).mapNotNull { it.string("text")?.trim() }.firstOrNull { durationText.matches(it) }
 
-        return YtMusicItem(
+        return RemoteSong(
             videoId = videoId,
             title = title,
             artists = artists.ifEmpty { unlinkedArtists(columns.getOrNull(1).orEmpty()) },
@@ -65,18 +49,18 @@ object YtMusicParser {
     }
 
     /** Songs of a watch queue (`next`): the radio after a song, or the one song of a video link. */
-    fun panelItems(response: JsonElement): List<YtMusicItem> =
+    fun panelItems(response: JsonElement): List<RemoteSong> =
         response.deepFindAll("playlistPanelVideoRenderer").mapNotNull(::panelItem).distinctBy { it.videoId }
 
     /** One `playlistPanelVideoRenderer`; the byline reads "Artist • Album • Year". */
-    fun panelItem(node: JsonElement): YtMusicItem? {
+    fun panelItem(node: JsonElement): RemoteSong? {
         val videoId = node.string("videoId") ?: return null
         val title = node.array("title", "runs").joinToString("") { it.string("text").orEmpty() }.trim()
         if (title.isEmpty()) return null
         val byline = node.array("longBylineText", "runs")
         val artists = byline.filter { pageType(it) in ARTIST_PAGES }.mapNotNull { it.string("text") }
             .ifEmpty { unlinkedArtists(byline) }
-        return YtMusicItem(
+        return RemoteSong(
             videoId = videoId,
             title = title,
             artists = artists,
@@ -88,13 +72,13 @@ object YtMusicParser {
         )
     }
 
-    fun header(response: JsonElement): YtMusicPlaylistHeader? {
+    fun header(response: JsonElement): RemotePlaylistHeader? {
         val h = response.deepFindAll("musicResponsiveHeaderRenderer").firstOrNull()
             ?: response.deepFindAll("musicDetailHeaderRenderer").firstOrNull()
             ?: return null
         val title = h.array("title", "runs").joinToString("") { it.string("text").orEmpty() }.trim()
         val owner = h.array("straplineTextOne", "runs").joinToString("") { it.string("text").orEmpty() }.trim()
-        return YtMusicPlaylistHeader(
+        return RemotePlaylistHeader(
             title = title.ifEmpty { return null },
             owner = owner.ifEmpty { null },
             thumbnailUrl = bestThumbnail(h.path("thumbnail")),

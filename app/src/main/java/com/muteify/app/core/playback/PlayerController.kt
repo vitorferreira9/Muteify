@@ -327,9 +327,9 @@ class PlayerController(private val matching: MatchingService) {
             )
         }
         resolveJob = scope.launch {
-            val item = if (queued.isSaved) queued else save(queued) ?: return@launch
+            val item = if (queued.isSaved || queued.episode) queued else save(queued) ?: return@launch
             val id = try {
-                resolveVideo(item)
+                if (item.episode) item.videoId else resolveVideo(item)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -351,7 +351,7 @@ class PlayerController(private val matching: MatchingService) {
             videoId = id
             Log.d(TAG, "resolved ${item.title} in ${SystemClock.elapsedRealtime() - loadStartedAt} ms")
             prefetchUpcoming()
-            extendIfNeeded(id)
+            if (!item.episode) extendIfNeeded(id)
             val p = player
             if (p == null) {
                 // The view is created with the first queue; attach() starts the video.
@@ -646,6 +646,11 @@ class PlayerController(private val matching: MatchingService) {
             PlayerConstants.PlayerError.VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER,
             PlayerConstants.PlayerError.VIDEO_NOT_FOUND,
             -> {
+                // An episode has no other match to try.
+                if (item.episode) {
+                    skipUnplayable(UiText.of(R.string.player_error_embed, item.title))
+                    return
+                }
                 val tried = refused.getOrPut(item.trackId) { mutableSetOf() }
                 tried += id
                 if (tried.size > MAX_ALTERNATIVES) {

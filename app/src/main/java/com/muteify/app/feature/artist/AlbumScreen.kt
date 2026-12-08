@@ -37,7 +37,7 @@ fun AlbumScreen(
     onBack: () -> Unit,
     onOpenArtist: (browseId: String, name: String) -> Unit,
 ) {
-    val viewModel = appViewModel(key = "album-$browseId") { AlbumViewModel(it.youTubeMusic, it.radio, it.player, browseId) }
+    val viewModel = appViewModel(key = "album-$browseId") { AlbumViewModel(it.catalog, it.radio, it.player, browseId) }
     val state by viewModel.page.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
 

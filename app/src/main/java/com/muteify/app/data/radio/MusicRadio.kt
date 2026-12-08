@@ -1,4 +1,4 @@
-package com.muteify.app.data.youtube
+package com.muteify.app.data.radio
 
 import com.muteify.app.core.playback.AutoplaySource
 import com.muteify.app.core.playback.QueueItem
@@ -6,18 +6,21 @@ import com.muteify.app.data.importer.youtube.YouTubeImporter
 import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteSong
+import com.muteify.app.domain.catalog.SearchKind
 import com.muteify.app.domain.model.ImportedTrack
 import com.muteify.app.domain.model.MusicProvider
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.first
 
 /**
- * Songs from YouTube Music beyond the library: autoplay (the radio after the current
+ * Songs from the online catalog beyond the library: autoplay (the radio after the current
  * song), the Home mixes and an artist's popular songs. They stay out of the library (and
  * out of Recent, Artists and Albums) until they actually play.
  */
-class YouTubeRadio(
-    private val client: YouTubeMusicClient,
+class MusicRadio(
+    private val client: MusicCatalog,
     private val library: LibraryRepository,
     private val preferences: UserPreferencesRepository,
     private val matching: MatchingService,
@@ -44,7 +47,7 @@ class YouTubeRadio(
     /** [artist]'s most popular songs on YouTube Music, as its search lists them. */
     suspend fun popular(artist: String, limit: Int = 10): List<QueueItem> {
         val key = artist.lowercase()
-        return client.search(artist, YouTubeMusicClient.SearchFilter.SONGS)
+        return client.search(artist, SearchKind.SONGS)
             .filter { item -> item.artists.any { it.lowercase().contains(key) || key.contains(it.lowercase()) } }
             .distinctBy { it.title.lowercase() }
             .take(limit)
@@ -52,10 +55,10 @@ class YouTubeRadio(
     }
 
     /** YouTube Music songs (an artist's or album's) as a queue; each joins the library when it plays. */
-    fun queueItems(items: List<YtMusicItem>): List<QueueItem> = items.map { toQueueItem(it, suggested = false) }
+    fun queueItems(items: List<RemoteSong>): List<QueueItem> = items.map { toQueueItem(it, suggested = false) }
 
     /** A song not yet in the library: saved by [trackIdFor] when its turn comes. */
-    private fun toQueueItem(item: YtMusicItem, suggested: Boolean): QueueItem {
+    private fun toQueueItem(item: RemoteSong, suggested: Boolean): QueueItem {
         val track = YouTubeImporter.toTrack(item, MusicProvider.YOUTUBE_MUSIC, album = item.album)
         pending[item.videoId] = track
         return QueueItem(

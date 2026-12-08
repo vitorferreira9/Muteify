@@ -7,9 +7,11 @@ import com.muteify.app.core.common.UiText
 import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.userMessage
 import com.muteify.app.data.explore.ExploreRepository
-import com.muteify.app.data.youtube.YtChartPlaylist
-import com.muteify.app.data.youtube.YtCharts
-import com.muteify.app.data.youtube.YtGenre
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteChartPlaylist
+import com.muteify.app.domain.catalog.RemoteCharts
+import com.muteify.app.domain.catalog.RemoteGenre
+import com.muteify.app.domain.catalog.RemotePodcast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,16 +26,18 @@ data class ExploreUiState(
     /** The device's country, offered first; null when YouTube Music has no charts for it. */
     val deviceCountry: String?,
     /** Null while loading. */
-    val charts: YtCharts? = null,
+    val charts: RemoteCharts? = null,
     val chartsFailed: Boolean = false,
-    val genres: List<YtGenre> = emptyList(),
+    val genres: List<RemoteGenre> = emptyList(),
+    /** Shows the catalog features now; empty while loading or when that fails. */
+    val podcasts: List<RemotePodcast> = emptyList(),
     /** browseId of the chart being opened. */
     val opening: String? = null,
     val error: UiText? = null,
 )
 
-/** Explore of the empty search: a country's charts and YouTube Music's genres. */
-class ExploreViewModel(private val explore: ExploreRepository) : ViewModel() {
+/** Explore of the empty search: a country's charts, popular podcasts and YouTube Music's genres. */
+class ExploreViewModel(private val explore: ExploreRepository, private val catalog: MusicCatalog) : ViewModel() {
 
     private val _state = MutableStateFlow(ExploreUiState(country = explore.country, deviceCountry = explore.deviceCountry))
     val state: StateFlow<ExploreUiState> = _state.asStateFlow()
@@ -50,6 +54,10 @@ class ExploreViewModel(private val explore: ExploreRepository) : ViewModel() {
             val genres = runCatchingCancellable { explore.genres(language) }.getOrElse { explore.fallbackGenres() }
             _state.update { it.copy(genres = genres) }
         }
+        viewModelScope.launch {
+            val podcasts = runCatchingCancellable { catalog.popularPodcasts() }.getOrNull().orEmpty()
+            _state.update { it.copy(podcasts = podcasts.take(MAX_PODCASTS)) }
+        }
     }
 
     fun selectCountry(country: String) {
@@ -61,7 +69,7 @@ class ExploreViewModel(private val explore: ExploreRepository) : ViewModel() {
 
     fun retry() = loadCharts()
 
-    fun open(chart: YtChartPlaylist, onOpened: (Long) -> Unit) {
+    fun open(chart: RemoteChartPlaylist, onOpened: (Long) -> Unit) {
         if (_state.value.opening != null) return
         _state.update { it.copy(opening = chart.browseId, error = null) }
         viewModelScope.launch {
@@ -87,5 +95,9 @@ class ExploreViewModel(private val explore: ExploreRepository) : ViewModel() {
                 .onSuccess { charts -> _state.update { it.copy(charts = charts) } }
                 .onFailure { _state.update { it.copy(chartsFailed = true) } }
         }
+    }
+
+    private companion object {
+        const val MAX_PODCASTS = 20
     }
 }

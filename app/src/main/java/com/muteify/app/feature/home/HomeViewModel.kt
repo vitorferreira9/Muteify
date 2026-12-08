@@ -13,8 +13,8 @@ import com.muteify.app.data.charts.Chart
 import com.muteify.app.data.charts.ChartCard
 import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.local.UserPreferencesRepository
+import com.muteify.app.data.radio.MusicRadio
 import com.muteify.app.data.repository.LibraryRepository
-import com.muteify.app.data.youtube.YouTubeRadio
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.MixSeed
 import com.muteify.app.domain.model.PlaylistSummary
@@ -52,7 +52,7 @@ class HomeViewModel(
     preferences: UserPreferencesRepository,
     private val charts: ChartsRepository,
     private val player: PlayerController,
-    private val radio: YouTubeRadio,
+    private val radio: MusicRadio,
 ) : ViewModel() {
     /** "Mix <artist>" cards: radios of the artists played most lately. */
     val mixes: StateFlow<List<MixSeed>> =

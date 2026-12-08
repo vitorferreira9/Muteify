@@ -44,6 +44,7 @@ import com.muteify.app.feature.player.NowPlayingScreen
 import com.muteify.app.feature.player.PlayerBar
 import com.muteify.app.feature.player.rememberYouTubePlayerView
 import com.muteify.app.feature.playlists.PlaylistDetailScreen
+import com.muteify.app.feature.podcast.PodcastScreen
 import com.muteify.app.feature.search.SearchScreen
 import com.muteify.app.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
@@ -115,6 +116,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                         SearchScreen(
                             onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
                             onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
+                            onOpenPodcast = { id, title -> navController.navigate(PodcastRoute(id, title)) },
                         )
                     }
                     composable<LibraryRoute> { entry ->
@@ -158,6 +160,14 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                             title = route.title,
                             onBack = { navController.popBackStack() },
                             onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
+                        )
+                    }
+                    composable<PodcastRoute> { entry ->
+                        val route = entry.toRoute<PodcastRoute>()
+                        PodcastScreen(
+                            browseId = route.browseId,
+                            title = route.title,
+                            onBack = { navController.popBackStack() },
                         )
                     }
                     composable<CollectionRoute> { entry ->

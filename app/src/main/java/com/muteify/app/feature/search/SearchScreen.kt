@@ -50,7 +50,8 @@ import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.design.playlistArtworkSeed
 import com.muteify.app.core.playback.PlaybackSource
-import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.domain.catalog.RemotePodcast
+import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.feature.common.AddToPlaylistDialog
 import com.muteify.app.feature.common.MuteifyTextField
 import com.muteify.app.feature.common.TrackMenu
@@ -58,18 +59,22 @@ import com.muteify.app.navigation.BottomBarClearance
 import kotlinx.coroutines.flow.filter
 
 @Composable
-fun SearchScreen(onOpenPlaylist: (Long) -> Unit, onOpenArtist: (browseId: String, name: String) -> Unit) {
-    val viewModel = appViewModel { SearchViewModel(it.library, it.youTubeMusic, it.lyrics, it.preferences, it.player) }
+fun SearchScreen(
+    onOpenPlaylist: (Long) -> Unit,
+    onOpenArtist: (browseId: String, name: String) -> Unit,
+    onOpenPodcast: (browseId: String, title: String) -> Unit,
+) {
+    val viewModel = appViewModel { SearchViewModel(it.library, it.catalog, it.lyrics, it.preferences, it.player) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val remote by viewModel.remote.collectAsStateWithLifecycle()
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
     val playlists by viewModel.ownPlaylists.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf<YtMusicItem?>(null) }
+    var adding by remember { mutableStateOf<RemoteSong?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val explore = appViewModel { ExploreViewModel(it.explore) }
+    val explore = appViewModel { ExploreViewModel(it.explore, it.catalog) }
     val exploreState by explore.state.collectAsStateWithLifecycle()
     var pickingCountry by rememberSaveable { mutableStateOf(false) }
     val language = LocalConfiguration.current.locales[0].language
@@ -93,7 +98,12 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit, onOpenArtist: (browseId: String
         viewModel.remember()
         onOpenPlaylist(id)
     }
-    val moreActions: @Composable (YtMusicItem) -> Unit = { item ->
+    val openPodcast: (RemotePodcast) -> Unit = { podcast ->
+        focus.clearFocus()
+        viewModel.remember()
+        onOpenPodcast(podcast.browseId, podcast.title)
+    }
+    val moreActions: @Composable (RemoteSong) -> Unit = { item ->
         TrackMenu(queueItem = { viewModel.queueItemFor(item) }) { close ->
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.add_to_playlist)) },
@@ -148,6 +158,10 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit, onOpenArtist: (browseId: String
                         onOpenArtist(browseId, name)
                     },
                     onGenre = { viewModel.search(it.title) },
+                    onOpenPodcast = { podcast ->
+                        focus.clearFocus()
+                        onOpenPodcast(podcast.browseId, podcast.title)
+                    },
                 )
                 return@LazyColumn
             }
@@ -187,6 +201,11 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit, onOpenArtist: (browseId: String
             // 2. The best YouTube Music result, unless the lyrics already answered: the artist the
             // query names, otherwise the first song.
             val artist = loaded?.artist
+            val podcasts = loaded?.podcasts.orEmpty()
+            val podcastFirst = loaded?.podcastFirst == true
+            if (podcastFirst) {
+                item(key = "podcasts") { PodcastCarousel(stringResource(R.string.label_podcasts), podcasts, openPodcast) }
+            }
             if (artist != null) {
                 item { ListSectionHeader(stringResource(R.string.search_top_result)) }
                 item {
@@ -201,7 +220,7 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit, onOpenArtist: (browseId: String
                     )
                 }
             }
-            val top = remoteItems.firstOrNull()?.takeIf { artist == null && lyricMatches.isEmpty() && loaded?.checkingLyrics != true }
+            val top = remoteItems.firstOrNull()?.takeIf { artist == null && lyricMatches.isEmpty() && !podcastFirst && loaded?.checkingLyrics != true }
             if (top != null) {
                 item { ListSectionHeader(stringResource(R.string.search_top_result)) }
                 item {
@@ -212,6 +231,11 @@ fun SearchScreen(onOpenPlaylist: (Long) -> Unit, onOpenArtist: (browseId: String
                         modifier = Modifier.padding(horizontal = Spacing.screen),
                     )
                 }
+            }
+
+            // Podcast shows the query names, as a row of covers.
+            if (podcasts.isNotEmpty() && !podcastFirst) {
+                item(key = "podcasts") { PodcastCarousel(stringResource(R.string.label_podcasts), podcasts, openPodcast) }
             }
 
             // 3. Songs on the device: kept ones, then ones only played before.

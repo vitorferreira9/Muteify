@@ -1,9 +1,11 @@
-package com.muteify.app.data.youtube
+package com.muteify.app.data.explore
 
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import com.muteify.app.core.common.runCatchingCancellable
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.SearchKind
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -15,7 +17,7 @@ import kotlinx.coroutines.sync.withPermit
  */
 class GenreCovers(
     context: Context,
-    private val youTubeMusic: YouTubeMusicClient,
+    private val catalog: MusicCatalog,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val prefs = context.getSharedPreferences("genre_covers", Context.MODE_PRIVATE)
@@ -32,7 +34,7 @@ class GenreCovers(
         if (saved != null && clock() - prefs.getLong(timeKey(query), 0) < TTL_MS) return saved
         return searches.withPermit {
             runCatchingCancellable {
-                youTubeMusic.search(query, YouTubeMusicClient.SearchFilter.SONGS).firstNotNullOfOrNull { it.thumbnailUrl }
+                catalog.search(query, SearchKind.SONGS).firstNotNullOfOrNull { it.thumbnailUrl }
             }.onSuccess { url ->
                 if (url != null) {
                     memory[query] = url

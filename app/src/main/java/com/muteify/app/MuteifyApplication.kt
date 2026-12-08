@@ -21,6 +21,7 @@ import com.muteify.app.core.playback.PlaybackStore
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.explore.ExploreRepository
+import com.muteify.app.data.explore.GenreCovers
 import com.muteify.app.data.importer.LinkImporter
 import com.muteify.app.data.importer.PlaylistLinkOpener
 import com.muteify.app.data.importer.spotify.SpotifyImporter
@@ -28,12 +29,12 @@ import com.muteify.app.data.importer.youtube.YouTubeImporter
 import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.lyrics.LyricsRepository
 import com.muteify.app.data.matching.MatchingService
+import com.muteify.app.data.radio.MusicRadio
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.update.AppUpdater
-import com.muteify.app.data.youtube.GenreCovers
 import com.muteify.app.data.youtube.YouTubeMusicClient
-import com.muteify.app.data.youtube.YouTubeRadio
+import com.muteify.app.domain.catalog.MusicCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,23 +58,24 @@ class AppContainer(application: Application) {
     val http: OkHttpClient by lazy { createHttpClient(application) }
     /** Work that must outlive a screen, such as matching a playlist after it is saved. */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val youTubeMusic: YouTubeMusicClient by lazy { YouTubeMusicClient(http) }
+    /** The online catalog; YouTube Music behind [MusicCatalog]. */
+    val catalog: MusicCatalog by lazy { YouTubeMusicClient(http) }
     val spotify: SpotifyImporter by lazy { SpotifyImporter(http) }
     val linkImporter: LinkImporter by lazy {
-        LinkImporter(spotify = spotify, youtube = YouTubeImporter(youTubeMusic))
+        LinkImporter(spotify = spotify, youtube = YouTubeImporter(catalog))
     }
     private val playlistLinks: PlaylistLinkOpener by lazy { PlaylistLinkOpener(linkImporter, library) }
     val charts: ChartsRepository by lazy { ChartsRepository(spotify, playlistLinks, context) }
     val matching: MatchingService by lazy {
-        MatchingService(database.providerSourceDao(), database.trackDao(), youTubeMusic, applicationScope)
+        MatchingService(database.providerSourceDao(), database.trackDao(), catalog, applicationScope)
     }
     val playlistSync: PlaylistSyncService by lazy {
         PlaylistSyncService(library, linkImporter, matching, applicationScope)
     }
     val lyrics: LyricsRepository by lazy { LyricsRepository(http, application.cacheDir) }
-    val genreCovers: GenreCovers by lazy { GenreCovers(application, youTubeMusic) }
-    val explore: ExploreRepository by lazy { ExploreRepository(application, youTubeMusic, playlistLinks) }
-    val radio: YouTubeRadio by lazy { YouTubeRadio(youTubeMusic, library, preferences, matching) }
+    val genreCovers: GenreCovers by lazy { GenreCovers(application, catalog) }
+    val explore: ExploreRepository by lazy { ExploreRepository(application, catalog, playlistLinks) }
+    val radio: MusicRadio by lazy { MusicRadio(catalog, library, preferences, matching) }
     val player: PlayerController by lazy {
         PlayerController(matching).apply {
             val store = PlaybackStore(application)

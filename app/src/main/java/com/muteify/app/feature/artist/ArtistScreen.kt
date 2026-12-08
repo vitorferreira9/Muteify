@@ -51,8 +51,8 @@ import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.QueueItem
-import com.muteify.app.data.youtube.YtArtistPage
-import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.domain.catalog.RemoteArtistPage
+import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.feature.common.Carousel
 import com.muteify.app.feature.common.CoverCard
 import com.muteify.app.feature.common.TrackMenu
@@ -73,7 +73,7 @@ fun ArtistScreen(
     onOpenAlbum: (browseId: String, title: String) -> Unit,
     onOpenArtist: (browseId: String, name: String) -> Unit,
 ) {
-    val viewModel = appViewModel(key = "artist-$browseId") { ArtistViewModel(it.youTubeMusic, it.radio, it.player, browseId) }
+    val viewModel = appViewModel(key = "artist-$browseId") { ArtistViewModel(it.catalog, it.radio, it.player, browseId) }
     val state by viewModel.page.collectAsStateWithLifecycle()
     val allSongs by viewModel.allSongs.collectAsStateWithLifecycle()
     val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()
@@ -106,8 +106,8 @@ fun ArtistScreen(
 
 @Composable
 private fun ArtistContent(
-    page: YtArtistPage,
-    songs: List<YtMusicItem>,
+    page: RemoteArtistPage,
+    songs: List<RemoteSong>,
     canShowMore: Boolean,
     loadingMore: Boolean,
     mixLoading: Boolean,
@@ -187,7 +187,7 @@ private fun ArtistContent(
 
 /** The artist's photo across the top, fading into the page, with the name over it. */
 @Composable
-private fun Banner(page: YtArtistPage, onBack: () -> Unit) {
+private fun Banner(page: RemoteArtistPage, onBack: () -> Unit) {
     Box(Modifier.fillMaxWidth().aspectRatio(1.25f)) {
         GeneratedArtwork(seed = page.name, label = page.name, modifier = Modifier.fillMaxSize(), cornerRadius = 0.dp, showLabel = false)
         AsyncImage(
@@ -230,7 +230,7 @@ private fun Banner(page: YtArtistPage, onBack: () -> Unit) {
 /** A numbered song of an artist or album page, with the usual "⋮" menu. */
 @Composable
 internal fun SongRow(
-    song: YtMusicItem,
+    song: RemoteSong,
     index: Int,
     playing: Boolean,
     onClick: () -> Unit,

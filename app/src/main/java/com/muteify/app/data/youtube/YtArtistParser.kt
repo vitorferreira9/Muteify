@@ -4,42 +4,13 @@ import com.muteify.app.data.importer.array
 import com.muteify.app.data.importer.deepFindAll
 import com.muteify.app.data.importer.path
 import com.muteify.app.data.importer.string
+import com.muteify.app.domain.catalog.RemoteAlbum
+import com.muteify.app.domain.catalog.RemoteAlbumPage
+import com.muteify.app.domain.catalog.RemoteAlbumShelf
+import com.muteify.app.domain.catalog.RemoteArtist
+import com.muteify.app.domain.catalog.RemoteArtistPage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-
-/** An artist as search and "fans also like" list it; [browseId] opens their page. */
-data class YtArtistRef(val browseId: String, val name: String, val thumbnailUrl: String?, val subtitle: String?)
-
-/** An album, single or EP card of an artist page; [browseId] (MPREb_…) opens it. */
-data class YtAlbumRef(val browseId: String, val title: String, val subtitle: String, val thumbnailUrl: String?)
-
-/** A titled row of releases: "Álbuns", "Singles e EPs". */
-data class YtAlbumShelf(val title: String, val albums: List<YtAlbumRef>)
-
-data class YtArtistPage(
-    val name: String,
-    /** Wide banner photo, about 2.4 : 1. */
-    val bannerUrl: String?,
-    /** "3,88 mi ouvintes mensais". */
-    val listeners: String?,
-    val topSongs: List<YtMusicItem>,
-    /** Playlist (VL…) with the full list of top songs, when YouTube Music offers one. */
-    val topSongsBrowseId: String?,
-    val shelves: List<YtAlbumShelf>,
-    val related: List<YtArtistRef>,
-)
-
-data class YtAlbumPage(
-    val title: String,
-    val artist: String?,
-    val artistBrowseId: String?,
-    /** "Álbum • 2025". */
-    val kind: String?,
-    /** "14 músicas • 58 minutos". */
-    val meta: String?,
-    val thumbnailUrl: String?,
-    val tracks: List<YtMusicItem>,
-)
 
 /**
  * Reads artist and album pages (`browse` of UC… and MPREb_… ids) and artist search rows.
@@ -51,7 +22,7 @@ object YtArtistParser {
     private const val ALBUM = "MUSIC_PAGE_TYPE_ALBUM"
 
     /** Rows of a search filtered to artists. */
-    fun searchArtists(response: JsonElement): List<YtArtistRef> =
+    fun searchArtists(response: JsonElement): List<RemoteArtist> =
         response.deepFindAll("musicResponsiveListItemRenderer").mapNotNull { row ->
             val browse = row.path("navigationEndpoint", "browseEndpoint") ?: return@mapNotNull null
             if (pageType(browse) != ARTIST) return@mapNotNull null
@@ -60,7 +31,7 @@ object YtArtistParser {
             // "Artista • 3,88 mi ouvintes mensais": keep what follows the kind.
             val detail = columns.getOrNull(1).orEmpty().mapNotNull { it.string("text")?.trim() }
                 .filter { it.isNotEmpty() && it != "•" }.drop(1).joinToString(" • ")
-            YtArtistRef(
+            RemoteArtist(
                 browseId = browse.string("browseId") ?: return@mapNotNull null,
                 name = name,
                 thumbnailUrl = YtMusicParser.bestThumbnail(row.path("thumbnail")),
@@ -68,7 +39,7 @@ object YtArtistParser {
             )
         }
 
-    fun artistPage(response: JsonElement): YtArtistPage? {
+    fun artistPage(response: JsonElement): RemoteArtistPage? {
         val header = response.path("header")?.let { h ->
             h.path("musicImmersiveHeaderRenderer") ?: h.path("musicVisualHeaderRenderer")
         } ?: return null
@@ -76,19 +47,19 @@ object YtArtistParser {
         val sections = response.deepFindAll("sectionListRenderer").firstOrNull()?.array("contents").orEmpty()
 
         val songShelf = sections.firstNotNullOfOrNull { it.path("musicShelfRenderer") }
-        val shelves = mutableListOf<YtAlbumShelf>()
-        val related = mutableListOf<YtArtistRef>()
+        val shelves = mutableListOf<RemoteAlbumShelf>()
+        val related = mutableListOf<RemoteArtist>()
         sections.mapNotNull { it.path("musicCarouselShelfRenderer") }.forEach { shelf ->
             val title = text(shelf.array("header", "musicCarouselShelfBasicHeaderRenderer", "title", "runs"))
             val cards = shelf.array("contents").mapNotNull { it.path("musicTwoRowItemRenderer") }
             val albums = cards.mapNotNull(::albumCard)
             val artists = cards.mapNotNull(::artistCard)
             when {
-                albums.isNotEmpty() && albums.size == cards.size -> shelves += YtAlbumShelf(title, albums)
+                albums.isNotEmpty() && albums.size == cards.size -> shelves += RemoteAlbumShelf(title, albums)
                 artists.isNotEmpty() && artists.size == cards.size && related.isEmpty() -> related += artists
             }
         }
-        return YtArtistPage(
+        return RemoteArtistPage(
             name = name,
             bannerUrl = banner(header.path("thumbnail")),
             listeners = text(header.array("monthlyListenerCount", "runs")).ifEmpty { null },
@@ -101,7 +72,7 @@ object YtArtistParser {
         )
     }
 
-    fun albumPage(response: JsonElement): YtAlbumPage? {
+    fun albumPage(response: JsonElement): RemoteAlbumPage? {
         val h = response.deepFindAll("musicResponsiveHeaderRenderer").firstOrNull() ?: return null
         val title = text(h.array("title", "runs")).ifEmpty { return null }
         val strapline = h.array("straplineTextOne", "runs")
@@ -115,7 +86,7 @@ object YtArtistParser {
                 thumbnailUrl = track.thumbnailUrl ?: thumbnail,
             )
         }
-        return YtAlbumPage(
+        return RemoteAlbumPage(
             title = title,
             artist = artist,
             artistBrowseId = strapline.firstNotNullOfOrNull { run ->
@@ -128,10 +99,10 @@ object YtArtistParser {
         )
     }
 
-    private fun albumCard(card: JsonElement): YtAlbumRef? {
+    private fun albumCard(card: JsonElement): RemoteAlbum? {
         val browse = card.path("navigationEndpoint", "browseEndpoint") ?: return null
         if (pageType(browse) != ALBUM) return null
-        return YtAlbumRef(
+        return RemoteAlbum(
             browseId = browse.string("browseId") ?: return null,
             title = text(card.array("title", "runs")).ifEmpty { return null },
             subtitle = text(card.array("subtitle", "runs")),
@@ -139,10 +110,10 @@ object YtArtistParser {
         )
     }
 
-    private fun artistCard(card: JsonElement): YtArtistRef? {
+    private fun artistCard(card: JsonElement): RemoteArtist? {
         val browse = card.path("navigationEndpoint", "browseEndpoint") ?: return null
         if (pageType(browse) != ARTIST) return null
-        return YtArtistRef(
+        return RemoteArtist(
             browseId = browse.string("browseId") ?: return null,
             name = text(card.array("title", "runs")).ifEmpty { return null },
             thumbnailUrl = YtMusicParser.bestThumbnail(card.path("thumbnailRenderer")),

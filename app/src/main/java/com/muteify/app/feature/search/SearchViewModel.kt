@@ -23,9 +23,11 @@ import com.muteify.app.data.lyrics.findLyric
 import com.muteify.app.data.lyrics.looksLikeLyrics
 import com.muteify.app.data.lyrics.lyricSnippet
 import com.muteify.app.data.repository.LibraryRepository
-import com.muteify.app.data.youtube.YouTubeMusicClient
-import com.muteify.app.data.youtube.YtArtistRef
-import com.muteify.app.data.youtube.YtMusicItem
+import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteArtist
+import com.muteify.app.domain.catalog.RemotePodcast
+import com.muteify.app.domain.catalog.RemoteSong
+import com.muteify.app.domain.catalog.SearchKind
 import com.muteify.app.domain.model.MusicProvider
 import com.muteify.app.domain.model.PlaylistSummary
 import com.muteify.app.domain.model.Track
@@ -59,7 +61,7 @@ data class SearchUiState(
 )
 
 /** A YouTube Music song whose lyrics hold the typed snippet, with the line that does. */
-data class LyricResult(val item: YtMusicItem, val line: String)
+data class LyricResult(val item: RemoteSong, val line: String)
 
 /** YouTube Music results for the current query. */
 sealed interface RemoteResults {
@@ -71,11 +73,15 @@ sealed interface RemoteResults {
      * results. [checkingLyrics] while LRCLIB is still being asked.
      */
     data class Loaded(
-        val items: List<YtMusicItem>,
+        val items: List<RemoteSong>,
         val lyricMatches: List<LyricResult> = emptyList(),
         val checkingLyrics: Boolean = false,
         /** The artist the query names, shown as the best result and opening their page. */
-        val artist: YtArtistRef? = null,
+        val artist: RemoteArtist? = null,
+        /** Podcast shows the query names, as a row below the best result. */
+        val podcasts: List<RemotePodcast> = emptyList(),
+        /** The query names the first show ("flow podcast"): its row leads, before any song. */
+        val podcastFirst: Boolean = false,
     ) : RemoteResults
 
     data class Failed(val message: UiText) : RemoteResults
@@ -84,7 +90,7 @@ sealed interface RemoteResults {
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val library: LibraryRepository,
-    private val youTubeMusic: YouTubeMusicClient,
+    private val catalog: MusicCatalog,
     private val lyrics: LyricsRepository,
     private val preferences: UserPreferencesRepository,
     private val player: PlayerController,
@@ -127,13 +133,16 @@ class SearchViewModel(
             }
             emit(RemoteResults.Loading)
             val lyricQuery = looksLikeLyrics(q)
-            var artist: YtArtistRef? = null
+            var artist: RemoteArtist? = null
+            var podcasts: List<RemotePodcast> = emptyList()
             val items = try {
                 coroutineScope {
-                    // A line of a song never names an artist; skip that search for one.
+                    // A line of a song never names an artist or a show; skip those searches for one.
                     val artistSearch = if (lyricQuery) null else async { artistNamed(q) }
-                    val songs = youTubeMusic.search(if (lyricQuery) lyricSnippet(q) else q, YouTubeMusicClient.SearchFilter.SONGS).take(MAX_REMOTE)
+                    val podcastSearch = if (lyricQuery) null else async { podcastsNamed(q) }
+                    val songs = catalog.search(if (lyricQuery) lyricSnippet(q) else q, SearchKind.SONGS).take(MAX_REMOTE)
                     artist = artistSearch?.await()
+                    podcasts = podcastSearch?.await().orEmpty()
                     songs
                 }
             } catch (e: CancellationException) {
@@ -143,7 +152,7 @@ class SearchViewModel(
                 return@transformLatest
             }
             if (!lyricQuery || items.isEmpty()) {
-                emit(RemoteResults.Loaded(items, artist = artist))
+                emit(RemoteResults.Loaded(items, artist = artist, podcasts = podcasts, podcastFirst = namesShow(q, podcasts)))
                 return@transformLatest
             }
             // Show the plain results right away, then move the confirmed ones up.
@@ -159,7 +168,7 @@ class SearchViewModel(
      * The first [LYRIC_CANDIDATES] results checked in parallel. One entry per song: covers and
      * live takes of a confirmed song collapse into the first studio version YouTube Music lists.
      */
-    private suspend fun lyricMatches(snippet: String, items: List<YtMusicItem>): List<LyricResult> = coroutineScope {
+    private suspend fun lyricMatches(snippet: String, items: List<RemoteSong>): List<LyricResult> = coroutineScope {
         val hits = items.take(LYRIC_CANDIDATES).map { item ->
             async {
                 val lines = withTimeoutOrNull(LYRIC_TIMEOUT_MS) {
@@ -180,17 +189,28 @@ class SearchViewModel(
      * The first artist YouTube Music finds, when the query is (the start of) their name:
      * "jorge verc" finds Jorge Vercillo, while "mpb" names no one. Failures just leave it out.
      */
-    private suspend fun artistNamed(query: String): YtArtistRef? {
+    private suspend fun artistNamed(query: String): RemoteArtist? {
         val key = textKey(query)
-        val found = runCatchingCancellable { youTubeMusic.searchArtists(query) }.getOrNull() ?: return null
+        val found = runCatchingCancellable { catalog.searchArtists(query) }.getOrNull() ?: return null
         return found.take(ARTIST_CANDIDATES).firstOrNull { artist ->
             val name = textKey(artist.name)
             name.isNotEmpty() && ((key.length >= 3 && name.startsWith(key)) || key.startsWith(name))
         }
     }
 
+    /** Podcast shows for [query]; failures just leave the row out. */
+    private suspend fun podcastsNamed(query: String): List<RemotePodcast> =
+        runCatchingCancellable { catalog.searchPodcasts(query) }.getOrNull().orEmpty().take(MAX_PODCASTS)
+
+    /** Whether [query] is (most of) the first show's title, as "flow podcast" is of "FLOW PODCAST". */
+    private fun namesShow(query: String, podcasts: List<RemotePodcast>): Boolean {
+        val key = textKey(query)
+        val title = podcasts.firstOrNull()?.title?.let(::textKey) ?: return false
+        return key.length >= 3 && title.isNotEmpty() && (title.startsWith(key) || key.startsWith(title))
+    }
+
     /** "Amor de Índio" and "Amor De Índio (Ao Vivo)" are the same song. */
-    private fun songKey(item: YtMusicItem) = textKey(cleanTitle(item.title))
+    private fun songKey(item: RemoteSong) = textKey(cleanTitle(item.title))
 
     val recentSearches: StateFlow<List<String>> =
         preferences.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -241,26 +261,26 @@ class SearchViewModel(
     }
 
     /** Plays a YouTube Music result; it joins the library so it can be played and favorited. */
-    fun playRemote(item: YtMusicItem) {
+    fun playRemote(item: RemoteSong) {
         remember()
         viewModelScope.launch { player.play(listOf(queueItemFor(item)), 0, PlaybackSource.SEARCH) }
     }
 
     /** A YouTube Music result as a queue entry, saved to the library first. */
-    suspend fun queueItemFor(item: YtMusicItem): QueueItem {
+    suspend fun queueItemFor(item: RemoteSong): QueueItem {
         val track = item.toImported()
         val id = library.trackIdFor(track)
         return QueueItem(id, track.title, track.artist, track.artworkUrl, track.durationMs)
     }
 
-    fun addTo(item: YtMusicItem, playlist: PlaylistSummary) {
+    fun addTo(item: RemoteSong, playlist: PlaylistSummary) {
         viewModelScope.launch {
             library.addToPlaylist(playlist.id, item.toImported())
             _notice.value = UiText.of(R.string.search_added_to, playlist.name)
         }
     }
 
-    fun createAndAdd(name: String, item: YtMusicItem) {
+    fun createAndAdd(name: String, item: RemoteSong) {
         viewModelScope.launch {
             val id = library.createPlaylist(name)
             library.addToPlaylist(id, item.toImported())
@@ -268,10 +288,11 @@ class SearchViewModel(
         }
     }
 
-    private fun YtMusicItem.toImported() = YouTubeImporter.toTrack(this, MusicProvider.YOUTUBE_MUSIC, album)
+    private fun RemoteSong.toImported() = YouTubeImporter.toTrack(this, MusicProvider.YOUTUBE_MUSIC, album)
 
     private companion object {
         const val MAX_REMOTE = 20
+        const val MAX_PODCASTS = 10
         /** Artists checked against the query: a misspelled name can put the right one second. */
         const val ARTIST_CANDIDATES = 3
         /** How many results have their lyrics checked: the right song is nearly always in the top few. */

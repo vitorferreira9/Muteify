@@ -55,8 +55,9 @@ import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.SingleChoiceDialog
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.data.explore.ExploreRepository
-import com.muteify.app.data.youtube.YtChartPlaylist
-import com.muteify.app.data.youtube.YtGenre
+import com.muteify.app.domain.catalog.RemoteChartPlaylist
+import com.muteify.app.domain.catalog.RemoteGenre
+import com.muteify.app.domain.catalog.RemotePodcast
 import com.muteify.app.feature.common.Carousel
 import com.muteify.app.feature.common.CoverCard
 import com.muteify.app.feature.common.SmallCover
@@ -72,13 +73,19 @@ internal fun LazyListScope.exploreSection(
     onSelectCountry: (String) -> Unit,
     onPickCountry: () -> Unit,
     onRetry: () -> Unit,
-    onOpenChart: (YtChartPlaylist) -> Unit,
+    onOpenChart: (RemoteChartPlaylist) -> Unit,
     onOpenArtist: (browseId: String, name: String) -> Unit,
-    onGenre: (YtGenre) -> Unit,
+    onGenre: (RemoteGenre) -> Unit,
+    onOpenPodcast: (RemotePodcast) -> Unit,
 ) {
     item(key = "explore-header") { ListSectionHeader(stringResource(R.string.search_explore)) }
     item(key = "explore-countries") { CountryChips(state, onSelectCountry, onPickCountry) }
     item(key = "explore-charts") { ChartsBlock(state, onRetry, onOpenChart, onOpenArtist) }
+    if (state.podcasts.isNotEmpty()) {
+        item(key = "explore-podcasts") {
+            PodcastCarousel(stringResource(R.string.explore_top_podcasts), state.podcasts, onOpenPodcast, Modifier.padding(bottom = Spacing.md))
+        }
+    }
     if (state.genres.isEmpty()) return
     item(key = "explore-genres") { ListSectionHeader(stringResource(R.string.explore_genres)) }
     items(state.genres.withIndex().chunked(2), key = { "genre-${it.first().index}-${it.first().value.title}" }) { row ->
@@ -88,6 +95,24 @@ internal fun LazyListScope.exploreSection(
         ) {
             row.forEach { (index, genre) -> GenreTile(genre, index, Modifier.weight(1f), onClick = { onGenre(genre) }) }
             if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/** A row of podcast covers, each opening its show. */
+@Composable
+internal fun PodcastCarousel(title: String, podcasts: List<RemotePodcast>, onOpen: (RemotePodcast) -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        Carousel(title) {
+            items(podcasts, key = { it.browseId }) { podcast ->
+                CoverCard(
+                    seed = podcast.title,
+                    title = podcast.title,
+                    subtitle = podcast.author ?: stringResource(R.string.label_podcast),
+                    imageUrl = podcast.thumbnailUrl,
+                    onClick = { onOpen(podcast) },
+                )
+            }
         }
     }
 }
@@ -146,7 +171,7 @@ private fun ExploreChip(label: String, selected: Boolean, onClick: () -> Unit, t
 private fun ChartsBlock(
     state: ExploreUiState,
     onRetry: () -> Unit,
-    onOpenChart: (YtChartPlaylist) -> Unit,
+    onOpenChart: (RemoteChartPlaylist) -> Unit,
     onOpenArtist: (browseId: String, name: String) -> Unit,
 ) {
     val charts = state.charts
@@ -199,7 +224,7 @@ private fun ChartsBlock(
 }
 
 @Composable
-private fun GenreTile(genre: YtGenre, index: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun GenreTile(genre: RemoteGenre, index: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     // YouTube Music's own color for the genre, deepened so white text reads on it; by
     // position when it has none, so neighbors never share a gradient.
     val (a, b) = genre.color?.let { Color(it.toInt()) }?.let { c -> lerp(c, Color.Black, 0.15f) to lerp(c, Color.Black, 0.55f) }

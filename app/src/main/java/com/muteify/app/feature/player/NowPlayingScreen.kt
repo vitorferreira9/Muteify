@@ -93,7 +93,8 @@ fun NowPlayingScreen(
             val wide = maxWidth > maxHeight
             val lyricsColor = animatedCoverColor(item.artworkUrl)
             val lyricsCard = @Composable { modifier: Modifier ->
-                LyricsCard(lyrics, state.positionMs, controller::seekTo, lyricsColor, modifier)
+                // Podcast episodes have no lyrics: no card at all.
+                if (!item.episode) LyricsCard(lyrics, state.positionMs, controller::seekTo, lyricsColor, modifier)
             }
             if (wide) {
                 Column(Modifier.fillMaxSize()) {
@@ -116,7 +117,7 @@ fun NowPlayingScreen(
             } else {
                 // The player fills the screen but for the top of the lyrics card, which peeks
                 // in to show there is more below.
-                val pageHeight = maxHeight - LyricsPeek
+                val pageHeight = if (item.episode) maxHeight else maxHeight - LyricsPeek
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -199,6 +200,7 @@ private fun NowPlayingHeader(context: PlaybackContext?, onCollapse: () -> Unit) 
                             PlaybackContext.Kind.ALBUM -> R.string.playing_from_album
                             PlaybackContext.Kind.PLAYLIST -> R.string.playing_from_playlist
                             PlaybackContext.Kind.ARTIST -> R.string.playing_from_artist
+                            PlaybackContext.Kind.PODCAST -> R.string.playing_from_podcast
                         },
                     ).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
@@ -247,7 +249,8 @@ private fun NowPlayingDetails(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            FavoriteButton(isFavorite, onToggleFavorite, tint = MuteifyColors.OnMedia, iconSize = 28.dp)
+            // Episodes are not library songs, so they cannot be favorited.
+            if (!item.episode) FavoriteButton(isFavorite, onToggleFavorite, tint = MuteifyColors.OnMedia, iconSize = 28.dp)
         }
         SeekBar(state, controller)
         Controls(state, controller)

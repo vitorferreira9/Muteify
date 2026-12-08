@@ -42,16 +42,45 @@ app/src/main/java/com/muteify/app/
 │   ├── importer/             ImportLinkParser, LinkImporter, spotify/, youtube/
 │   ├── matching/             TrackMatcher, MatchingService
 │   ├── sync/                 PlaylistSyncService
-│   ├── youtube/              YouTube Music web client and parser
+│   ├── youtube/              the only YouTube Music code: web client and parsers
+│   ├── radio/                MusicRadio: mixes, autoplay, popular songs
+│   ├── explore/              charts, genres and their covers
 │   ├── lyrics/               LRCLIB client, LRC parser
 │   ├── update/               self-update from GitHub releases
 │   ├── local/                DataStore (UserPreferencesRepository)
 │   └── repository/           LibraryRepository
+├── domain/catalog/           MusicCatalog interface and its Remote* models
 ├── domain/model/             models used by the UI
 ├── feature/                  home, search, library, playlists, importer, player,
-│                             settings, onboarding, common
+│                             settings, onboarding, artist, podcast, common
 └── navigation/               routes, NavHost, bottom bar
 ```
+
+## The music catalog
+
+Everything read from YouTube Music goes through `MusicCatalog` (`domain/catalog/`), and
+`YouTubeMusicClient` (`data/youtube/`) is its only implementation. The rest of the app uses
+only the `Remote*` models and `SearchKind`, never InnerTube JSON. When YouTube Music changes
+its responses, the fix stays in `data/youtube/` (the client and the `Yt*Parser` files, each
+with a unit test). The IFrame player, link parsing and watch URLs are the only other
+YouTube-specific code.
+
+## Podcasts
+
+- `searchPodcasts` searches with the podcast filter. Each show row links to a
+  `MPSP…` browse id (page type `MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE`).
+- `popularPodcasts` browses `FEmusic_top_non_music_audio_shows`: about 200 shows for the
+  country of the request. Explore shows the first 20 as "Podcasts em alta".
+- `podcast(browseId)` reads the show's header (title, author, description) and its
+  first episodes (`musicMultiRowListItemRenderer`: videoId, title, date, duration). Older
+  episodes come 100 at a time from the continuation (`moreEpisodes`).
+- `YtPodcastParser` reads all of these.
+- `PodcastScreen` lists the episodes. Tapping one plays only that episode: a `QueueItem`
+  with `episode = true` and context `PODCAST`. The player plays its videoId directly.
+  An episode is not saved to the library, has no lyrics card and no favorite button,
+  and does not trigger autoplay.
+- Search shows a row of shows. When the query is a show's title ("flow podcast"), the
+  row comes first and no song is shown as the top result.
 
 ## Importing by link
 
@@ -187,12 +216,12 @@ on screen until the database sends it back.
   and `LibraryRepository.recordPlay` writes a `playback_history` row. "Recently played"
   on Home is the latest play per track. "Your mixes" groups the last 30 days of plays by
   main artist (`mainArtist` drops "feat.", "&" and co-artists) and seeds
-  `YouTubeRadio.mix` with that artist's most played track: the seed plays first, then
+  `MusicRadio.mix` with that artist's most played track: the seed plays first, then
   YouTube Music's radio for its video.
-- Artist pages (`feature/library/CollectionScreen.kt`): `YouTubeRadio.popular` searches
+- Artist pages (`feature/library/CollectionScreen.kt`): `MusicRadio.popular` searches
   YouTube Music songs for the main artist and keeps the top 10 whose artists include
   them; "Play mix" uses the first library track as seed.
-- Autoplay (`core/playback/AutoplaySource.kt`, `data/youtube/YouTubeRadio.kt`): once the
+- Autoplay (`core/playback/AutoplaySource.kt`, `data/radio/MusicRadio.kt`): once the
   current song resolves and at most one song is left after it (repeat off), the
   controller asks the `AutoplaySource` for songs like the current video:
   `YouTubeMusicClient.radio` posts `next` with the playlist `RDAMVM<videoId>` (YouTube
