@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/vitorferreira9/Muteify/compare/v0.13.0...v0.14.0) (2026-12-08)
+
+
+### Features
+
+* YouTube Music podcasts, with all YouTube Music code in one place ([188b714](https://github.com/vitorferreira9/Muteify/commit/188b714081a041b04dfce533247abd7b80540f5d))
+
 ## [0.13.0](https://github.com/vitorferreira9/Muteify/compare/v0.12.0...v0.13.0) (2026-12-08)
 
 
