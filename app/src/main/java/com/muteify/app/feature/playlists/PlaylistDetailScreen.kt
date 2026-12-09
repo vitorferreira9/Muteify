@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,27 +33,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
+import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
-import com.muteify.app.core.common.formatDuration
-import com.muteify.app.core.common.songCount
+import com.muteify.app.core.common.mosaicUrls
 import com.muteify.app.core.design.FullScreenMessage
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
-import com.muteify.app.core.design.playlistArtworkSeed
 import com.muteify.app.core.playback.PlaybackSource
+import com.muteify.app.domain.model.Track
 import com.muteify.app.feature.common.MuteifyTextField
 import com.muteify.app.feature.common.TrackListItem
 import com.muteify.app.feature.common.rememberReorderState
 import com.muteify.app.navigation.BottomBarClearance
+import java.text.Normalizer
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
     val viewModel = appViewModel(key = "playlist-$playlistId") {
         PlaylistDetailViewModel(it.library, it.matching, it.player, it.playlistSync, it.downloads, playlistId)
     }
+    val ownerName by appContainer().preferences.preferences
+        .map { it.displayName }
+        .collectAsStateWithLifecycle(initialValue = "")
+    val search = rememberTextFieldState()
     val download by viewModel.download.collectAsStateWithLifecycle()
     val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()
     var choosingQuality by rememberSaveable { mutableStateOf(false) }
@@ -75,6 +84,15 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
 
     val listState = rememberLazyListState()
     val reorder = rememberReorderState(listState, ready.entries, keyOf = { it.position }) { from, to -> viewModel.move(from, to) }
+    val query = search.text.toString().trim()
+    val searching = query.isNotEmpty()
+    val shown = if (searching) reorder.shown.filter { it.track.matches(query) } else reorder.shown
+    // The header's cover shrinks as the list scrolls over it.
+    val density = LocalDensity.current
+    val collapse = {
+        if (listState.firstVisibleItemIndex > 0) 1f
+        else (listState.firstVisibleItemScrollOffset / with(density) { 320.dp.toPx() }).coerceIn(0f, 1f)
+    }
 
     LazyColumn(
         state = listState,
@@ -83,64 +101,71 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         item {
-            val duration = if (playlist.totalDurationMs > 0) " · ${formatDuration(playlist.totalDurationMs)}" else ""
-            CollectionHeader(
-                title = playlist.name,
-                eyebrow = stringResource(R.string.playlist_eyebrow, playlist.sourceLabel),
-                meta = "${songCount(playlist.trackCount)}$duration",
-                artworkSeed = playlistArtworkSeed(playlist.id),
-                artworkUrl = playlist.artworkUrl,
+            PlaylistHeader(
+                playlist = playlist,
+                ownerName = ownerName,
+                colorSource = mosaicUrls(playlist.artworkUrl)?.first() ?: playlist.artworkUrl
+                    ?: ready.entries.firstNotNullOfOrNull { it.track.artworkUrl },
+                search = search,
+                collapse = collapse,
                 onBack = onBack,
+                status = {
+                    DownloadStatusLine(download, onRetry = viewModel::retryDownload)
+                    if (!playlist.isLocal) SyncStatusLine(syncStatus, playlist.sourceLabel)
+                    // Progress matters only while searching, or when something was not found.
+                    if (ready.match.running || ready.match.missing > 0) {
+                        MatchStatusRow(ready.match, onRetry = viewModel::retryMissing)
+                    }
+                },
+                actions = {
+                    PlaylistActions(
+                        playingThis = playback.isFrom(PlaybackSource.playlist(playlist.id)),
+                        isPlaying = playback.isPlaying,
+                        shuffle = playback.shuffle,
+                        canPlay = ready.match.matched > 0,
+                        onPlay = { viewModel.playOrPause(ready.entries, ready.missing) },
+                        onShuffle = viewModel::toggleShuffle,
+                    ) {
+                        DownloadButton(download) {
+                            if (download.kept) confirmingRemoveDownload = true else choosingQuality = true
+                        }
+                        if (!playlist.isLocal) {
+                            IconButton(onClick = viewModel::refresh) {
+                                Icon(Icons.Outlined.Refresh, stringResource(R.string.playlist_resync, playlist.sourceLabel), tint = MuteifyColors.TextSecondary)
+                            }
+                        }
+                        PlaylistMenu(
+                            pinned = playlist.pinned,
+                            onPin = { viewModel.setPinned(!playlist.pinned) },
+                            onRename = { renaming = true },
+                            onDelete = { confirmingDelete = true },
+                        )
+                    }
+                },
             )
         }
-        item {
-            Column(
-                Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                PlaylistActions(
-                    playingThis = playback.isFrom(PlaybackSource.playlist(playlist.id)),
-                    isPlaying = playback.isPlaying,
-                    shuffle = playback.shuffle,
-                    canPlay = ready.match.matched > 0,
-                    onPlay = { viewModel.playOrPause(ready.entries, ready.missing) },
-                    onShuffle = viewModel::toggleShuffle,
-                ) {
-                    DownloadButton(download) {
-                        if (download.kept) confirmingRemoveDownload = true else choosingQuality = true
-                    }
-                    if (!playlist.isLocal) {
-                        IconButton(onClick = viewModel::refresh) {
-                            Icon(Icons.Outlined.Refresh, stringResource(R.string.playlist_resync, playlist.sourceLabel), tint = MuteifyColors.TextSecondary)
-                        }
-                    }
-                    PlaylistMenu(
-                        pinned = playlist.pinned,
-                        onPin = { viewModel.setPinned(!playlist.pinned) },
-                        onRename = { renaming = true },
-                        onDelete = { confirmingDelete = true },
-                    )
-                }
-                DownloadStatusLine(download, onRetry = viewModel::retryDownload)
-                if (!playlist.isLocal) SyncStatusLine(syncStatus, playlist.sourceLabel)
-                // Progress matters only while searching, or when something was not found.
-                if (ready.match.running || ready.match.missing > 0) {
-                    MatchStatusRow(ready.match, onRetry = viewModel::retryMissing)
-                }
+        if (searching && shown.isEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.playlist_search_empty, query),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MuteifyColors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.lg),
+                )
             }
         }
-        itemsIndexed(reorder.shown, key = { _, entry -> entry.position }) { i, entry ->
+        itemsIndexed(shown, key = { _, entry -> entry.position }) { i, entry ->
             TrackListItem(
                 entry.track,
                 viewModel::toggleFavorite,
                 Modifier
                     .padding(horizontal = Spacing.md)
-                    .then(if (playlist.isLocal) reorder.itemModifier(this, entry.position) else Modifier),
+                    .then(if (playlist.isLocal && !searching) reorder.itemModifier(this, entry.position) else Modifier),
                 index = i + 1,
                 unavailable = entry.track.id in ready.missing,
                 downloaded = entry.track.id in downloaded,
                 playing = playback.isCurrent(PlaybackSource.playlist(playlist.id), entry.track.id),
-                onClick = { viewModel.play(reorder.shown, ready.missing, i) },
+                onClick = { viewModel.play(shown, ready.missing, i) },
                 moreActions = { close ->
                     if (playlist.isLocal) {
                         DropdownMenuItem(
@@ -231,3 +256,15 @@ private fun PlaylistMenu(pinned: Boolean, onPin: () -> Unit, onRename: () -> Uni
         }
     }
 }
+
+/** Search in a playlist: title, artist or album containing [query], accents and case ignored. */
+private fun Track.matches(query: String): Boolean {
+    val q = query.fold()
+    return title.fold().contains(q) || artist.fold().contains(q) || album?.fold()?.contains(q) == true
+}
+
+private fun String.fold(): String =
+    Normalizer.normalize(this, Normalizer.Form.NFD).replace(Diacritics, "").lowercase()
+
+private val Diacritics = Regex("\\p{Mn}+")
+

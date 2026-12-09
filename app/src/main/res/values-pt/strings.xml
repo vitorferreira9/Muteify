@@ -390,7 +390,7 @@
     <string name="download_downloaded">Baixada</string>
     <string name="download_status_preparing">Preparando o download…</string>
     <string name="download_status_progress">Baixando %1$d de %2$d · %3$s</string>
-    <string name="download_status_done">Baixada · %1$s · %2$s</string>
+    <string name="download_status_done">Disponível offline · %1$s</string>
     <plurals name="download_failed_count">
         <item quantity="one">%1$d música não encontrada</item>
         <item quantity="other">%1$d músicas não encontradas</item>
@@ -411,4 +411,6 @@
     <string name="settings_download_clear_message">Todas as playlists offline voltam a tocar pela internet. Libera %1$s.</string>
     <string name="settings_download_free">%1$s livres no aparelho</string>
     <string name="settings_download_used">Ocupado pelos downloads</string>
+    <string name="playlist_search">Buscar na playlist</string>
+    <string name="playlist_search_empty">Nenhuma música com “%1$s”.</string>
 </resources>

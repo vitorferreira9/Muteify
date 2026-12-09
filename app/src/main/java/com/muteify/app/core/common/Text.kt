@@ -22,6 +22,12 @@ fun textKey(value: String): String =
         .trim()
 
 /** 3:05, or 1:02:09 past one hour. */
+/** A playlist's total length, rounded to minutes: "19 min", "2 h 05 min". */
+fun formatTotalDuration(millis: Long): String {
+    val minutes = (millis + 30_000) / 60_000
+    return if (minutes >= 60) "%d h %02d min".format(minutes / 60, minutes % 60) else "$minutes min"
+}
+
 fun formatDuration(millis: Long): String {
     val totalSeconds = millis / 1000
     val hours = totalSeconds / 3600

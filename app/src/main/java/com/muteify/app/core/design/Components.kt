@@ -85,7 +85,7 @@ fun CircleIconButton(
     }
 }
 
-/** Heart toggle used by track rows, the mini player and Now Playing; magenta when on. */
+/** Heart toggle used by track rows, the mini player and Now Playing; lime when on. */
 @Composable
 fun FavoriteButton(
     isFavorite: Boolean,

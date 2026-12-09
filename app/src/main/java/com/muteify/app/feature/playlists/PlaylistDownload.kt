@@ -1,4 +1,4 @@
-package com.muteify.app.feature.playlists
+﻿package com.muteify.app.feature.playlists
 
 import android.text.format.Formatter
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.muteify.app.R
-import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.MuteifySheet
 import com.muteify.app.core.design.SheetTitle
@@ -103,7 +102,7 @@ fun DownloadStatusLine(status: PlaylistDownloadStatus, onRetry: () -> Unit, modi
         val text = when {
             status.downloading && status.done == 0 && status.progress == 0f -> stringResource(R.string.download_status_preparing)
             status.downloading -> stringResource(R.string.download_status_progress, status.done, status.total, size)
-            else -> stringResource(R.string.download_status_done, songCount(status.done), size)
+            else -> stringResource(R.string.download_status_done, size)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
@@ -113,7 +112,7 @@ fun DownloadStatusLine(status: PlaylistDownloadStatus, onRetry: () -> Unit, modi
             )
             if (status.failed > 0 && !status.downloading) {
                 Text(
-                    "· " + pluralStringResource(R.plurals.download_failed_count, status.failed, status.failed),
+                    "Â· " + pluralStringResource(R.plurals.download_failed_count, status.failed, status.failed),
                     style = MaterialTheme.typography.bodySmall,
                     color = MuteifyColors.TextTertiary,
                 )
