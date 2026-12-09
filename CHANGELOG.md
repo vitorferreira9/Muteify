@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/vitorferreira9/Muteify/compare/v0.14.0...v0.15.0) (2026-12-09)
+
+
+### Features
+
+* download playlists to play offline ([310c06f](https://github.com/vitorferreira9/Muteify/commit/310c06f4256000791f335ef977110d9f5d8ac10f))
+
 ## [0.14.0](https://github.com/vitorferreira9/Muteify/compare/v0.13.0...v0.14.0) (2026-12-08)
 
 
