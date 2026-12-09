@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/vitorferreira9/Muteify/compare/v0.15.0...v0.16.0) (2026-12-09)
+
+
+### Features
+
+* playlist header tinted by its cover, with search in the playlist ([1bcd711](https://github.com/vitorferreira9/Muteify/commit/1bcd711c21ac4a1d7b585e2c6956d3351afadb41))
+
 ## [0.15.0](https://github.com/vitorferreira9/Muteify/compare/v0.14.0...v0.15.0) (2026-12-09)
 
 
