@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // NewPipeExtractor (audio stream URLs for downloads) is published only on JitPack.
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.teamnewpipe"); includeGroup("com.github.TeamNewPipe") }
+        }
     }
 }
 

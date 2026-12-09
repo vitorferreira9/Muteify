@@ -374,4 +374,41 @@
     <string name="update_later">Depois</string>
     <string name="update_ready_message">A atualização já foi baixada. O app fecha para instalar; depois é só abrir de novo.</string>
     <string name="update_permission_message">Para instalar, permita que o Muteify instale apps. Depois volte e toque em Atualizar.</string>
+
+    <!-- Playlists offline (data/download) -->
+    <string name="download_title">Baixar playlist</string>
+    <string name="download_subtitle">Escolha a qualidade do áudio. As músicas baixadas tocam sem internet.</string>
+    <string name="download_quality_low">Econômica</string>
+    <string name="download_quality_low_desc">~50 kbps · cerca de 0,4 MB por minuto</string>
+    <string name="download_quality_normal">Normal</string>
+    <string name="download_quality_normal_desc">~70 kbps · cerca de 0,5 MB por minuto · recomendada</string>
+    <string name="download_quality_high">Alta</string>
+    <string name="download_quality_high_desc">~160 kbps · cerca de 1 MB por minuto</string>
+    <string name="download_estimate">≈ %1$s</string>
+    <string name="download_action">Baixar</string>
+    <string name="download_downloading">Baixando, %1$d%%</string>
+    <string name="download_downloaded">Baixada</string>
+    <string name="download_status_preparing">Preparando o download…</string>
+    <string name="download_status_progress">Baixando %1$d de %2$d · %3$s</string>
+    <string name="download_status_done">Baixada · %1$s · %2$s</string>
+    <plurals name="download_failed_count">
+        <item quantity="one">%1$d música não encontrada</item>
+        <item quantity="other">%1$d músicas não encontradas</item>
+    </plurals>
+    <string name="download_retry">Tentar de novo</string>
+    <string name="download_remove_title">Remover download?</string>
+    <string name="download_remove_message">As músicas de %1$s deixam de tocar offline. Libera %2$s.</string>
+    <string name="download_remove_action">Remover</string>
+    <string name="download_notification_title">Baixando músicas</string>
+    <string name="download_notification_progress">%1$d de %2$d</string>
+    <string name="download_notification_pause">Parar</string>
+    <string name="download_channel">Downloads</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_download_wifi">Baixar só no Wi-Fi</string>
+    <string name="settings_download_wifi_subtitle">Economiza dados móveis.</string>
+    <string name="settings_download_storage">Músicas baixadas</string>
+    <string name="settings_download_clear">Remover todos os downloads</string>
+    <string name="settings_download_clear_message">Todas as playlists offline voltam a tocar pela internet. Libera %1$s.</string>
+    <string name="settings_download_free">%1$s livres no aparelho</string>
+    <string name="settings_download_used">Ocupado pelos downloads</string>
 </resources>

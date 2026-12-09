@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
+import androidx.media3.common.PlaybackException
 import com.muteify.app.data.matching.MatchingService
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
@@ -25,8 +26,15 @@ import kotlinx.coroutines.withTimeout
  * Queue and state for the official YouTube embedded player. The player itself lives in a
  * view owned by the activity; it is attached here when ready and detached when the view is
  * released. [PlaybackService] mirrors this state so music keeps playing with the screen off.
+ *
+ * A song kept offline ([offline]) plays from its file in the [local] player instead, without
+ * the network; events from the player not in use are ignored.
  */
-class PlayerController(private val matching: MatchingService) {
+class PlayerController(
+    private val matching: MatchingService,
+    private val offline: OfflineAudio? = null,
+    private val local: LocalAudioPlayer? = null,
+) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlaybackState())
@@ -34,6 +42,8 @@ class PlayerController(private val matching: MatchingService) {
 
     private var player: YouTubePlayer? = null
     private var videoId: String? = null
+    /** The current song plays from its downloaded file in [local], not in the YouTube player. */
+    private var localActive = false
     private var resolveJob: Job? = null
     private var prefetchJob: Job? = null
     private var startWatchJob: Job? = null
@@ -70,6 +80,10 @@ class PlayerController(private val matching: MatchingService) {
     private var currentStarted = false
     /** Videos that refused to play embedded, per track, so another match is tried. */
     private val refused = mutableMapOf<Long, MutableSet<String>>()
+
+    init {
+        local?.listener = LocalEvents()
+    }
 
     /** Queue order before shuffling, so turning shuffle off restores it. */
     private var originalQueue: List<QueueItem> = emptyList()
@@ -215,8 +229,10 @@ class PlayerController(private val matching: MatchingService) {
     fun toggle() {
         val p = player
         when (_state.value.status) {
-            PlayerStatus.PLAYING, PlayerStatus.BUFFERING -> p?.pause()
-            PlayerStatus.PAUSED -> if (p != null && videoId != null) {
+            PlayerStatus.PLAYING, PlayerStatus.BUFFERING -> if (localActive) local?.pause() else p?.pause()
+            PlayerStatus.PAUSED -> if (localActive) {
+                local?.play()
+            } else if (p != null && videoId != null) {
                 p.play()
             } else {
                 // Nothing loaded yet (a restored session): start where it was left.
@@ -237,7 +253,8 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     fun pause() {
-        if (_state.value.isPlaying) player?.pause()
+        if (!_state.value.isPlaying) return
+        if (localActive) local?.pause() else player?.pause()
     }
 
     fun next() {
@@ -293,7 +310,7 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     fun seekTo(positionMs: Long) {
-        player?.seekTo(positionMs / 1000f)
+        if (localActive) local?.seekTo(positionMs) else player?.seekTo(positionMs / 1000f)
         _state.update { it.copy(positionMs = positionMs) }
     }
 
@@ -305,6 +322,7 @@ class PlayerController(private val matching: MatchingService) {
         extendJob?.cancel()
         extendedFrom = null
         player?.pause()
+        stopLocal()
         videoId = null
         autoplayPending = false
         _state.value = PlaybackState()
@@ -315,6 +333,7 @@ class PlayerController(private val matching: MatchingService) {
         val queued = _state.value.current ?: return
         resolveJob?.cancel()
         startWatchJob?.cancel()
+        stopLocal()
         videoId = null
         currentStarted = false
         stallJob?.cancel()
@@ -328,6 +347,12 @@ class PlayerController(private val matching: MatchingService) {
         }
         resolveJob = scope.launch {
             val item = if (queued.isSaved || queued.episode) queued else save(queued) ?: return@launch
+            val file = if (item.isSaved) offline?.find(item.trackId) else null
+            if (_state.value.current?.uid != item.uid) return@launch
+            if (file != null && local != null) {
+                playLocal(item, file, autoplay, startMs)
+                return@launch
+            }
             val id = try {
                 if (item.episode) item.videoId else resolveVideo(item)
             } catch (e: CancellationException) {
@@ -366,6 +391,26 @@ class PlayerController(private val matching: MatchingService) {
                 _state.update { it.copy(status = PlayerStatus.PAUSED) }
             }
         }
+    }
+
+    /** Plays [item] from its downloaded [file]: no lookup, no network. */
+    private fun playLocal(item: QueueItem, file: OfflineTrack, autoplay: Boolean, startMs: Long) {
+        val engine = local ?: return
+        // The YouTube player may still hold the previous song.
+        player?.pause()
+        localActive = true
+        videoId = file.videoId
+        Log.d(TAG, "playing ${item.title} from the device")
+        engine.load(file.file, startMs, play = autoplay)
+        _state.update { it.copy(status = if (autoplay) PlayerStatus.BUFFERING else PlayerStatus.PAUSED) }
+        prefetchUpcoming()
+        file.videoId?.let(::extendIfNeeded)
+    }
+
+    private fun stopLocal() {
+        if (!localActive) return
+        localActive = false
+        local?.stop()
     }
 
     /** [MatchingService.videoFor], tried once more after a short pause, within [RESOLVE_TIMEOUT_MS]. */
@@ -525,6 +570,7 @@ class PlayerController(private val matching: MatchingService) {
 
     fun attach(youTubePlayer: YouTubePlayer) {
         player = youTubePlayer
+        if (localActive) return
         val id = videoId ?: return
         if (autoplayPending) {
             autoplayPending = false
@@ -544,7 +590,7 @@ class PlayerController(private val matching: MatchingService) {
         player = null
         // The activity is being recreated (or closed): the next view picks up where this one
         // was, still playing if it was, so background playback survives window changes.
-        if (_state.value.isPlaying) {
+        if (_state.value.isPlaying && !localActive) {
             autoplayPending = true
             _state.update { it.copy(status = PlayerStatus.BUFFERING) }
         }
@@ -553,6 +599,7 @@ class PlayerController(private val matching: MatchingService) {
     /** WebView's renderer died; a new view is being built and will cue the same video. */
     fun onPlayerCrashed() {
         player = null
+        if (localActive) return
         // Resume on its own once per track; a second crash on the same track waits for the user.
         if (_state.value.isPlaying && crashRetries < MAX_CRASH_RETRIES) {
             crashRetries++
@@ -565,7 +612,12 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     fun onStateChange(state: PlayerConstants.PlayerState) {
-        if (videoId == null) return
+        if (localActive) return
+        applyState(state)
+    }
+
+    private fun applyState(state: PlayerConstants.PlayerState) {
+        if (videoId == null && !localActive) return
         when (state) {
             PlayerConstants.PlayerState.PLAYING -> {
                 stallJob?.cancel()
@@ -606,8 +658,13 @@ class PlayerController(private val matching: MatchingService) {
             }
             _state.value.repeat == RepeatMode.ONE -> {
                 countedUid = null // each time round counts as a play
-                player?.seekTo(0f)
-                player?.play()
+                if (localActive) {
+                    local?.seekTo(0)
+                    local?.play()
+                } else {
+                    player?.seekTo(0f)
+                    player?.play()
+                }
             }
             _state.value.hasNext -> next()
             // Autoplay is still fetching what comes next: continue once it has.
@@ -620,8 +677,11 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     fun onSecond(second: Float) {
+        if (!localActive) onPosition((second * 1000).toLong())
+    }
+
+    private fun onPosition(positionMs: Long) {
         if (!currentStarted) return
-        val positionMs = (second * 1000).toLong()
         _state.update { it.copy(positionMs = positionMs) }
         if (positionMs >= PLAYED_AFTER_MS) countPlay(positionMs, completed = false)
     }
@@ -635,10 +695,11 @@ class PlayerController(private val matching: MatchingService) {
     }
 
     fun onDuration(seconds: Float) {
-        if (currentStarted && seconds > 0) _state.update { it.copy(durationMs = (seconds * 1000).toLong()) }
+        if (!localActive && currentStarted && seconds > 0) _state.update { it.copy(durationMs = (seconds * 1000).toLong()) }
     }
 
     fun onError(error: PlayerConstants.PlayerError) {
+        if (localActive) return
         val item = _state.value.current ?: return
         val id = videoId ?: return
         when (error) {
@@ -660,6 +721,62 @@ class PlayerController(private val matching: MatchingService) {
                 }
             }
             else -> skipUnplayable(UiText.of(R.string.player_error_generic, item.title))
+        }
+    }
+
+    /** Events of the [local] player, fed into the same handling as the YouTube player's. */
+    private inner class LocalEvents : LocalAudioPlayer.Listener {
+        override fun onLocalState(state: LocalAudioPlayer.State) {
+            if (!localActive) return
+            applyState(
+                when (state) {
+                    LocalAudioPlayer.State.BUFFERING -> PlayerConstants.PlayerState.BUFFERING
+                    LocalAudioPlayer.State.PLAYING -> PlayerConstants.PlayerState.PLAYING
+                    LocalAudioPlayer.State.PAUSED -> PlayerConstants.PlayerState.PAUSED
+                    LocalAudioPlayer.State.ENDED -> PlayerConstants.PlayerState.ENDED
+                },
+            )
+        }
+
+        override fun onLocalPosition(positionMs: Long) {
+            if (localActive) onPosition(positionMs)
+        }
+
+        override fun onLocalDuration(durationMs: Long) {
+            if (localActive && durationMs > 0) _state.update { it.copy(durationMs = durationMs) }
+        }
+
+        override fun onLocalError(error: PlaybackException) {
+            if (!localActive) return
+            // A damaged or missing file: play the song online instead.
+            Log.w(TAG, "offline file failed, streaming instead", error)
+            val item = _state.value.current ?: return
+            stopLocal()
+            _state.update { it.copy(status = PlayerStatus.RESOLVING) }
+            resolveJob?.cancel()
+            resolveJob = scope.launch {
+                val id = try {
+                    resolveVideo(item)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                if (_state.value.current?.uid != item.uid) return@launch
+                if (id == null) {
+                    skipUnplayable(UiText.of(R.string.player_error_generic, item.title))
+                    return@launch
+                }
+                videoId = id
+                val p = player
+                if (p == null) {
+                    autoplayPending = true // attach() starts it
+                } else {
+                    p.loadVideo(id, _state.value.positionMs / 1000f)
+                    watchStart(item.uid)
+                }
+                _state.update { it.copy(status = PlayerStatus.BUFFERING) }
+            }
         }
     }
 

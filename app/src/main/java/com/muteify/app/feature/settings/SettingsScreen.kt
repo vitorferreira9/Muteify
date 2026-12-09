@@ -1,5 +1,6 @@
 package com.muteify.app.feature.settings
 
+import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,8 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
@@ -30,6 +34,8 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,25 +74,46 @@ import com.muteify.app.core.common.AppLocale
 import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.playlistCount
+import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.ProfileAvatar
 import com.muteify.app.core.design.ScreenTitle
 import com.muteify.app.core.design.SingleChoiceDialog
 import com.muteify.app.core.design.Spacing
+import com.muteify.app.data.download.DownloadStorage
 import com.muteify.app.data.update.UpdateState
 import com.muteify.app.feature.common.NameDialog
 import com.muteify.app.navigation.BottomBarClearance
 
 @Composable
 fun SettingsScreen() {
-    val viewModel = appViewModel { SettingsViewModel(it.preferences, it.library) }
+    val viewModel = appViewModel { SettingsViewModel(it.preferences, it.library, it.downloads) }
+    val storage by viewModel.storage.collectAsStateWithLifecycle()
+    var confirmingClear by rememberSaveable { mutableStateOf(false) }
     val prefs by viewModel.state.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val loaded = prefs ?: return
     var editingName by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
+    if (confirmingClear) {
+        AlertDialog(
+            onDismissRequest = { confirmingClear = false },
+            title = { Text(stringResource(R.string.settings_download_clear)) },
+            text = {
+                Text(stringResource(R.string.settings_download_clear_message, Formatter.formatShortFileSize(LocalContext.current, storage.bytes)))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingClear = false
+                    viewModel.removeAllDownloads()
+                }) { Text(stringResource(R.string.download_remove_action), color = MuteifyColors.Error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmingClear = false }) { Text(stringResource(R.string.action_cancel)) } },
+            containerColor = MuteifyColors.SurfaceHigh,
+        )
+    }
     if (editingName) {
         NameDialog(
             title = stringResource(R.string.settings_your_name),
@@ -134,6 +163,13 @@ fun SettingsScreen() {
             )
         }
 
+        DownloadsGroup(
+            storage = storage,
+            wifiOnly = loaded.downloadWifiOnly,
+            onWifiOnly = viewModel::setDownloadWifiOnly,
+            onClear = { confirmingClear = true },
+        )
+
         UpdatesGroup(autoUpdate = loaded.autoUpdate, onAutoUpdate = viewModel::setAutoUpdate)
 
         SectionLabel(stringResource(R.string.settings_privacy))
@@ -159,6 +195,85 @@ fun SettingsScreen() {
             GroupDivider()
             SettingRow(Icons.Outlined.TextFields, stringResource(R.string.settings_typography), subtitle = "Plus Jakarta Sans · SIL OFL 1.1")
         }
+    }
+}
+
+/** Offline playlists: what they weigh, the network rule, and removing everything. */
+@Composable
+private fun DownloadsGroup(storage: DownloadStorage, wifiOnly: Boolean, onWifiOnly: (Boolean) -> Unit, onClear: () -> Unit) {
+    val context = LocalContext.current
+    SectionLabel(stringResource(R.string.settings_downloads))
+    SettingsGroup {
+        StorageSummary(storage)
+        storage.playlists.forEach { playlist ->
+            GroupDivider()
+            SettingRow(
+                icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                title = playlist.name,
+                subtitle = songCount(playlist.songs),
+                trailing = { ValueText(Formatter.formatShortFileSize(context, playlist.bytes)) },
+            )
+        }
+        GroupDivider()
+        SettingRow(
+            icon = Icons.Outlined.Wifi,
+            title = stringResource(R.string.settings_download_wifi),
+            subtitle = stringResource(R.string.settings_download_wifi_subtitle),
+            checked = wifiOnly,
+            onCheckedChange = onWifiOnly,
+        )
+        if (storage.songs > 0) {
+            GroupDivider()
+            SettingRow(
+                icon = Icons.Outlined.DeleteOutline,
+                title = stringResource(R.string.settings_download_clear),
+                onClick = onClear,
+            )
+        }
+    }
+}
+
+/**
+ * The total downloads weigh, large, with a bar of how much of the space still free they
+ * take, and the song count and free space under it.
+ */
+@Composable
+private fun StorageSummary(storage: DownloadStorage) {
+    val context = LocalContext.current
+    val share = if (storage.bytes + storage.freeBytes > 0) storage.bytes.toFloat() / (storage.bytes + storage.freeBytes) else 0f
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(
+                Formatter.formatShortFileSize(context, storage.bytes),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MuteifyColors.Lime,
+            )
+            Text(
+                stringResource(R.string.settings_download_used),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MuteifyColors.TextSecondary,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MuteifyColors.SurfaceHighest)) {
+            // At least a sliver, so a few MB still show as something.
+            Box(
+                Modifier
+                    .fillMaxWidth(if (storage.bytes > 0) share.coerceIn(0.02f, 1f) else 0f)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(MuteifyColors.Lime),
+            )
+        }
+        Text(
+            metaLine(songCount(storage.songs), stringResource(R.string.settings_download_free, Formatter.formatShortFileSize(context, storage.freeBytes))),
+            style = MaterialTheme.typography.bodySmall,
+            color = MuteifyColors.TextSecondary,
+        )
     }
 }
 
@@ -267,14 +382,14 @@ private fun LanguageRow() {
     )
 }
 
-/** Small heading above a group, in lavender. */
+/** Small heading above a group, in pale lime. */
 @Composable
 private fun SectionLabel(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
-        color = MuteifyColors.Lavender,
+        color = MuteifyColors.LimeSoft,
         modifier = Modifier.padding(start = Spacing.xs, top = Spacing.lg, bottom = Spacing.xs),
     )
 }
@@ -331,7 +446,7 @@ private fun SettingRow(
             Modifier.size(36.dp).clip(CircleShape).background(if (highlight) MuteifyColors.Lime else MuteifyColors.SurfaceHighest),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = if (highlight) MuteifyColors.OnLime else MuteifyColors.Lavender, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = if (highlight) MuteifyColors.OnLime else MuteifyColors.LimeSoft, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f)) {

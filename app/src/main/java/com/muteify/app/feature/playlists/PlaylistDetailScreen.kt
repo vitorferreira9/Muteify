@@ -51,8 +51,12 @@ import com.muteify.app.navigation.BottomBarClearance
 @Composable
 fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
     val viewModel = appViewModel(key = "playlist-$playlistId") {
-        PlaylistDetailViewModel(it.library, it.matching, it.player, it.playlistSync, playlistId)
+        PlaylistDetailViewModel(it.library, it.matching, it.player, it.playlistSync, it.downloads, playlistId)
     }
+    val download by viewModel.download.collectAsStateWithLifecycle()
+    val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()
+    var choosingQuality by rememberSaveable { mutableStateOf(false) }
+    var confirmingRemoveDownload by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
@@ -102,6 +106,9 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                     onPlay = { viewModel.playOrPause(ready.entries, ready.missing) },
                     onShuffle = viewModel::toggleShuffle,
                 ) {
+                    DownloadButton(download) {
+                        if (download.kept) confirmingRemoveDownload = true else choosingQuality = true
+                    }
                     if (!playlist.isLocal) {
                         IconButton(onClick = viewModel::refresh) {
                             Icon(Icons.Outlined.Refresh, stringResource(R.string.playlist_resync, playlist.sourceLabel), tint = MuteifyColors.TextSecondary)
@@ -114,6 +121,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                         onDelete = { confirmingDelete = true },
                     )
                 }
+                DownloadStatusLine(download, onRetry = viewModel::retryDownload)
                 if (!playlist.isLocal) SyncStatusLine(syncStatus, playlist.sourceLabel)
                 // Progress matters only while searching, or when something was not found.
                 if (ready.match.running || ready.match.missing > 0) {
@@ -130,6 +138,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                     .then(if (playlist.isLocal) reorder.itemModifier(this, entry.position) else Modifier),
                 index = i + 1,
                 unavailable = entry.track.id in ready.missing,
+                downloaded = entry.track.id in downloaded,
                 playing = playback.isCurrent(PlaybackSource.playlist(playlist.id), entry.track.id),
                 onClick = { viewModel.play(reorder.shown, ready.missing, i) },
                 moreActions = { close ->
@@ -145,6 +154,18 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
         }
     }
 
+    if (choosingQuality) {
+        DownloadQualitySheet(playlist.totalDurationMs, onDismiss = { choosingQuality = false }) {
+            choosingQuality = false
+            viewModel.download(it)
+        }
+    }
+    if (confirmingRemoveDownload) {
+        RemoveDownloadDialog(playlist.name, download, onDismiss = { confirmingRemoveDownload = false }) {
+            confirmingRemoveDownload = false
+            viewModel.removeDownload()
+        }
+    }
     if (renaming) {
         RenameDialog(playlist.name, onDismiss = { renaming = false }) {
             viewModel.rename(it)

@@ -22,6 +22,8 @@ data class UserPreferences(
     val autoUpdate: Boolean,
     /** When the queue ends, keep playing songs like the last one. */
     val autoplay: Boolean,
+    /** Download offline playlists only on Wi-Fi (unmetered networks), not on mobile data. */
+    val downloadWifiOnly: Boolean,
 )
 
 class UserPreferencesRepository(context: Context) {
@@ -34,6 +36,7 @@ class UserPreferencesRepository(context: Context) {
             playbackProvider = PlaybackProvider.fromId(prefs[PLAYBACK_PROVIDER]),
             autoUpdate = prefs[AUTO_UPDATE] ?: true,
             autoplay = prefs[AUTOPLAY] ?: true,
+            downloadWifiOnly = prefs[DOWNLOAD_WIFI_ONLY] ?: false,
         )
     }
 
@@ -74,6 +77,10 @@ class UserPreferencesRepository(context: Context) {
         store.edit { it[AUTOPLAY] = enabled }
     }
 
+    suspend fun setDownloadWifiOnly(enabled: Boolean) {
+        store.edit { it[DOWNLOAD_WIFI_ONLY] = enabled }
+    }
+
     suspend fun setLastUpdateCheck(epochMs: Long) {
         store.edit { it[LAST_UPDATE_CHECK] = epochMs }
     }
@@ -96,6 +103,7 @@ class UserPreferencesRepository(context: Context) {
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val AUTOPLAY = booleanPreferencesKey("autoplay")
+        val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         const val MAX_RECENT_SEARCHES = 8
     }

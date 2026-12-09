@@ -67,6 +67,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // NewPipeExtractor uses java.nio.file, which Android has only from API 33.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
@@ -116,6 +118,10 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.mediarouter)
     implementation(libs.androidx.palette)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.newpipe.extractor)
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

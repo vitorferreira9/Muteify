@@ -19,7 +19,11 @@ import com.muteify.app.core.network.createHttpClient
 import com.muteify.app.core.playback.PlaybackService
 import com.muteify.app.core.playback.PlaybackStore
 import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.core.playback.LocalAudioPlayer
 import com.muteify.app.data.charts.ChartsRepository
+import com.muteify.app.data.download.DownloadRepository
+import com.muteify.app.data.download.DownloadRunner
+import com.muteify.app.data.download.RangeDownloader
 import com.muteify.app.data.explore.ExploreRepository
 import com.muteify.app.data.explore.GenreCovers
 import com.muteify.app.data.importer.LinkImporter
@@ -33,6 +37,7 @@ import com.muteify.app.data.radio.MusicRadio
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.update.AppUpdater
+import com.muteify.app.data.youtube.YouTubeAudioStreams
 import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.domain.catalog.MusicCatalog
 import kotlinx.coroutines.CoroutineScope
@@ -76,8 +81,16 @@ class AppContainer(application: Application) {
     val genreCovers: GenreCovers by lazy { GenreCovers(application, catalog) }
     val explore: ExploreRepository by lazy { ExploreRepository(application, catalog, playlistLinks) }
     val radio: MusicRadio by lazy { MusicRadio(catalog, library, preferences, matching) }
+    /** Offline playlists: what is kept, and the files on the device. */
+    val downloads: DownloadRepository by lazy {
+        DownloadRepository(application, database.downloadDao(), preferences, applicationScope)
+    }
+    /** Fetches queued downloads; run by [com.muteify.app.data.download.DownloadWorker]. */
+    val downloadRunner: DownloadRunner by lazy {
+        DownloadRunner(database.downloadDao(), matching, YouTubeAudioStreams(http), RangeDownloader(http), downloads.directory)
+    }
     val player: PlayerController by lazy {
-        PlayerController(matching).apply {
+        PlayerController(matching, offline = downloads, local = LocalAudioPlayer(application)).apply {
             val store = PlaybackStore(application)
             store.load()?.let(::restore)
             store.observe(applicationScope, state)
@@ -95,6 +108,12 @@ class AppContainer(application: Application) {
 
 class MuteifyApplication : Application(), SingletonImageLoader.Factory {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Keeps kept playlists' downloads in step with their songs, and resumes unfinished ones.
+        container.downloads.start()
+    }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLocale.wrap(base))
 

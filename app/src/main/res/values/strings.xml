@@ -368,4 +368,41 @@
     <string name="update_later">Later</string>
     <string name="update_ready_message">The update is already downloaded. The app closes to install; then just open it again.</string>
     <string name="update_permission_message">To install, allow Muteify to install apps. Then come back and tap Update.</string>
+
+    <!-- Offline playlists (data/download) -->
+    <string name="download_title">Download playlist</string>
+    <string name="download_subtitle">Pick the audio quality. Downloaded songs play without internet.</string>
+    <string name="download_quality_low">Data saver</string>
+    <string name="download_quality_low_desc">~50 kbps · about 0.4 MB a minute</string>
+    <string name="download_quality_normal">Normal</string>
+    <string name="download_quality_normal_desc">~70 kbps · about 0.5 MB a minute · recommended</string>
+    <string name="download_quality_high">High</string>
+    <string name="download_quality_high_desc">~160 kbps · about 1 MB a minute</string>
+    <string name="download_estimate">≈ %1$s</string>
+    <string name="download_action">Download</string>
+    <string name="download_downloading">Downloading, %1$d%%</string>
+    <string name="download_downloaded">Downloaded</string>
+    <string name="download_status_preparing">Preparing download…</string>
+    <string name="download_status_progress">Downloading %1$d of %2$d · %3$s</string>
+    <string name="download_status_done">Downloaded · %1$s · %2$s</string>
+    <plurals name="download_failed_count">
+        <item quantity="one">%1$d song not found</item>
+        <item quantity="other">%1$d songs not found</item>
+    </plurals>
+    <string name="download_retry">Try again</string>
+    <string name="download_remove_title">Remove download?</string>
+    <string name="download_remove_message">The songs of %1$s will no longer play offline. Frees %2$s.</string>
+    <string name="download_remove_action">Remove</string>
+    <string name="download_notification_title">Downloading songs</string>
+    <string name="download_notification_progress">%1$d of %2$d</string>
+    <string name="download_notification_pause">Stop</string>
+    <string name="download_channel">Downloads</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_download_wifi">Download on Wi-Fi only</string>
+    <string name="settings_download_wifi_subtitle">Saves mobile data.</string>
+    <string name="settings_download_storage">Downloaded songs</string>
+    <string name="settings_download_clear">Remove all downloads</string>
+    <string name="settings_download_clear_message">Every offline playlist goes back to streaming. Frees %1$s.</string>
+    <string name="settings_download_free">%1$s free on the device</string>
+    <string name="settings_download_used">Used by downloads</string>
 </resources>

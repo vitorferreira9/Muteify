@@ -31,7 +31,7 @@ import okhttp3.OkHttpClient
  * music.youtube.com does in a browser, without an API key. This is not a documented API: it
  * can change without notice. Everything that knows its requests and responses lives in this
  * folder (this client and the `Yt*Parser` objects, with tests), so a change is fixed here.
- * Only metadata is read, never audio.
+ * This client reads metadata only; audio for offline playlists comes from YouTubeAudioStreams.
  */
 class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
 

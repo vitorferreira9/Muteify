@@ -7,6 +7,9 @@ import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.toQueueItem
+import com.muteify.app.data.download.AudioQuality
+import com.muteify.app.data.download.DownloadRepository
+import com.muteify.app.data.download.PlaylistDownloadStatus
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.sync.PlaylistSyncService
@@ -36,8 +39,30 @@ class PlaylistDetailViewModel(
     private val matching: MatchingService,
     private val player: PlayerController,
     private val sync: PlaylistSyncService,
+    private val downloads: DownloadRepository,
     private val playlistId: Long,
 ) : ViewModel() {
+    val download: StateFlow<PlaylistDownloadStatus> =
+        downloads.observePlaylist(playlistId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistDownloadStatus.NONE)
+
+    /** Songs of the library on the device, to mark them in the list. */
+    val downloaded: StateFlow<Set<Long>> =
+        downloads.observeDownloaded().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun download(quality: AudioQuality) {
+        viewModelScope.launch { downloads.keep(playlistId, quality) }
+    }
+
+    /** Also stops a download under way: the songs not fetched yet leave the queue. */
+    fun removeDownload() {
+        viewModelScope.launch { downloads.forget(playlistId) }
+    }
+
+    fun retryDownload() {
+        val quality = download.value.quality ?: return
+        download(quality)
+    }
+
     val syncStatus: StateFlow<SyncStatus?> =
         sync.observe(playlistId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
