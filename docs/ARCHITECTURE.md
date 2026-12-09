@@ -304,8 +304,9 @@ server.
 
 ## Visual identity
 
-Near-black background `#07060B`, violet `#8B4DFF`, magenta `#D94FD0`, lavender `#C9A3F5`,
-and lime `#C6F24E` for actions and active states. Typeface: Plus Jakarta Sans (OFL,
+AMOLED black background `#000000` with lime as the only accent: lime `#C6F24E` for actions
+and active states, pale lime `#DDF59B` for labels and small touches, deep lime `#6E9418`
+for gradient starts. Typeface: Plus Jakarta Sans (OFL,
 bundled). A standard full-width bottom bar with the active item in lime. Covers without an
 image are gradients from the palette, with a stable seed (the playlist id). Content is at
 most 760 dp wide on tablets and desktop windows.

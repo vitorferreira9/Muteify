@@ -283,7 +283,7 @@ private fun FeaturedCard(playlist: PlaylistSummary, onClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.large)
-                .background(MuteifyColors.Lavender)
+                .background(MuteifyColors.LimeSoft)
                 .clickable(onClick = onClick)
                 .padding(Spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
@@ -300,7 +300,7 @@ private fun FeaturedCard(playlist: PlaylistSummary, onClick: () -> Unit) {
                 Text(
                     metaLine(songCount(playlist.trackCount), playlist.sourceLabel),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MuteifyColors.Background.copy(alpha = 0.7f), // dark text on the lavender card
+                    color = MuteifyColors.Background.copy(alpha = 0.7f), // dark text on the pale lime card
                 )
             }
             GeneratedArtwork(

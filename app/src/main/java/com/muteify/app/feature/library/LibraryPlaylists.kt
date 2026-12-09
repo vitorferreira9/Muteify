@@ -93,15 +93,15 @@ fun FolderArtwork() {
     }
 }
 
-/** Cover of the liked songs entry: a white heart on the brand gradient. */
+/** Cover of the liked songs entry: a dark heart on a lime gradient. */
 @Composable
 fun LikedSongsArtwork() {
     Box(
         Modifier.size(52.dp).clip(MaterialTheme.shapes.small)
-            .background(Brush.linearGradient(listOf(MuteifyColors.Violet, MuteifyColors.Lavender))),
+            .background(Brush.linearGradient(listOf(MuteifyColors.LimeDeep, MuteifyColors.Lime))),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.Favorite, null, tint = MuteifyColors.OnMedia, modifier = Modifier.size(24.dp))
+        Icon(Icons.Filled.Favorite, null, tint = MuteifyColors.OnLime, modifier = Modifier.size(24.dp))
     }
 }
 

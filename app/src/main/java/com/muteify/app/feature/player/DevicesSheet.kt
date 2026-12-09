@@ -214,7 +214,7 @@ private fun PermissionCard(onRequestPermission: () -> Unit) {
         Modifier
             .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
             .fillMaxWidth()
-            .background(MuteifyColors.Violet.copy(alpha = 0.22f), Corners.Panel)
+            .background(MuteifyColors.LimeDeep.copy(alpha = 0.22f), Corners.Panel)
             .padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {

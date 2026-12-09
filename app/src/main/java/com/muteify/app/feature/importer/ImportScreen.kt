@@ -165,7 +165,7 @@ private fun LazyListScope.preview(preview: ImportedPlaylist, state: ImportUiStat
                 }
             }
             notices(preview).forEach {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.Lavender)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.LimeSoft)
             }
             MuteifyTextField(
                 state = viewModel.name,

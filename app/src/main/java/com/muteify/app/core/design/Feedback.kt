@@ -46,7 +46,7 @@ fun EmptyState(
             Modifier.size(64.dp).clip(CircleShape).background(MuteifyColors.SurfaceHigh),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MuteifyColors.Lavender, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = null, tint = MuteifyColors.LimeSoft, modifier = Modifier.size(28.dp))
         }
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(

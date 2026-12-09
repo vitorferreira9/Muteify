@@ -98,7 +98,7 @@ fun FavoriteButton(
         Icon(
             if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             contentDescription = stringResource(if (isFavorite) R.string.favorite_remove else R.string.favorite_add),
-            tint = if (isFavorite) MuteifyColors.Magenta else tint,
+            tint = if (isFavorite) MuteifyColors.Lime else tint,
             modifier = Modifier.size(iconSize),
         )
     }
