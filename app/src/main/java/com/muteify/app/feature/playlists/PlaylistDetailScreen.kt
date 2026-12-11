@@ -69,6 +69,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val shuffleMode by viewModel.shuffleMode.collectAsStateWithLifecycle()
     var renaming by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -121,10 +122,10 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                     PlaylistActions(
                         playingThis = playback.isFrom(PlaybackSource.playlist(playlist.id)),
                         isPlaying = playback.isPlaying,
-                        shuffle = playback.shuffle,
+                        shuffle = shuffleMode,
                         canPlay = ready.match.matched > 0,
                         onPlay = { viewModel.playOrPause(ready.entries, ready.missing) },
-                        onShuffle = viewModel::toggleShuffle,
+                        onShuffle = viewModel::cycleShuffle,
                     ) {
                         DownloadButton(download) {
                             if (download.kept) confirmingRemoveDownload = true else choosingQuality = true

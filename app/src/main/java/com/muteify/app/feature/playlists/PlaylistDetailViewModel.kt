@@ -6,6 +6,7 @@ import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.core.playback.ShuffleMode
 import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.download.AudioQuality
 import com.muteify.app.data.download.DownloadRepository
@@ -116,10 +117,16 @@ class PlaylistDetailViewModel(
         }
         val playable = entries.indices.filter { entries[it].track.id !in missing }
         if (playable.isEmpty()) return
-        play(entries, missing, if (player.state.value.shuffle) playable.random() else playable.first())
+        val shuffled = player.shuffleModeFor(PlaybackSource.playlist(playlistId)) != ShuffleMode.OFF
+        play(entries, missing, if (shuffled) playable.random() else playable.first())
     }
 
-    fun toggleShuffle() = player.toggleShuffle()
+    /** This playlist's shuffle mode: the queue's while it plays, else the one it was left with. */
+    val shuffleMode: StateFlow<ShuffleMode> = combine(player.state, player.shuffleModes) { _, _ ->
+        player.shuffleModeFor(PlaybackSource.playlist(playlistId))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), player.shuffleModeFor(PlaybackSource.playlist(playlistId)))
+
+    fun cycleShuffle() = player.cycleShuffleFor(PlaybackSource.playlist(playlistId))
 
     fun toggleFavorite(track: Track) {
         viewModelScope.launch { library.setFavorite(track.id, !track.isFavorite) }

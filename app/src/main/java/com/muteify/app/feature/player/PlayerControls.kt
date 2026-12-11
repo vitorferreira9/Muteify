@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -34,7 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import com.muteify.app.R
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.shuffleActionLabel
+import com.muteify.app.core.design.shufflePainter
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.RepeatMode
@@ -64,7 +66,7 @@ internal fun Controls(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showModes) ModeButton(Icons.Filled.Shuffle, stringResource(R.string.shuffle), active = state.shuffle, onClick = controller::toggleShuffle)
+        if (showModes) ModeButton(shufflePainter(state.shuffleMode), shuffleActionLabel(state.shuffleMode), active = state.shuffle, onClick = controller::cycleShuffle)
         IconButton(onClick = controller::previous, modifier = Modifier.size((iconSize + 16).dp)) {
             Icon(Icons.Filled.SkipPrevious, stringResource(R.string.action_previous), tint = MuteifyColors.OnMedia, modifier = Modifier.size(iconSize.dp))
         }
@@ -78,7 +80,7 @@ internal fun Controls(
             )
         }
         if (showModes) ModeButton(
-            if (state.repeat == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+            rememberVectorPainter(if (state.repeat == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat),
             when (state.repeat) {
                 RepeatMode.OFF -> stringResource(R.string.repeat_off)
                 RepeatMode.ALL -> stringResource(R.string.repeat_all)
@@ -92,7 +94,7 @@ internal fun Controls(
 
 /** Shuffle and repeat: lime with a dot underneath when on. */
 @Composable
-private fun ModeButton(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+private fun ModeButton(icon: Painter, label: String, active: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, label, tint = if (active) MuteifyColors.Lime else MuteifyColors.OnMedia, modifier = Modifier.size(26.dp))

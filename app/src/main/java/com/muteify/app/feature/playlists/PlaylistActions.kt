@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -29,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import com.muteify.app.R
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
+import com.muteify.app.core.design.shuffleActionLabel
+import com.muteify.app.core.design.shufflePainter
+import com.muteify.app.core.playback.ShuffleMode
 
 /**
  * Action row under the playlist header: secondary actions ([leading]) on the left, shuffle and
@@ -38,7 +40,7 @@ import com.muteify.app.core.design.Spacing
 fun PlaylistActions(
     playingThis: Boolean,
     isPlaying: Boolean,
-    shuffle: Boolean,
+    shuffle: ShuffleMode,
     canPlay: Boolean,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -55,10 +57,11 @@ fun PlaylistActions(
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onShuffle, modifier = Modifier.size(48.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val on = shuffle != ShuffleMode.OFF
                 Icon(
-                    Icons.Filled.Shuffle,
-                    contentDescription = stringResource(if (shuffle) R.string.shuffle_off else R.string.shuffle_on),
-                    tint = if (shuffle) MuteifyColors.Lime else MuteifyColors.TextSecondary,
+                    shufflePainter(shuffle),
+                    contentDescription = shuffleActionLabel(shuffle),
+                    tint = if (on) MuteifyColors.Lime else MuteifyColors.TextSecondary,
                     modifier = Modifier.size(28.dp),
                 )
                 Box(
@@ -66,7 +69,7 @@ fun PlaylistActions(
                         .padding(top = 3.dp)
                         .size(4.dp)
                         .clip(CircleShape)
-                        .background(if (shuffle) MuteifyColors.Lime else Color.Transparent),
+                        .background(if (on) MuteifyColors.Lime else Color.Transparent),
                 )
             }
         }

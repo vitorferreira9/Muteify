@@ -33,12 +33,36 @@ class PlaybackStore(context: Context) {
                 positionMs = prefs.getLong(KEY_POSITION, 0L).coerceAtLeast(0L),
                 source = saved.source,
                 context = saved.context?.toContext(),
-                shuffle = saved.shuffle,
+                shuffleMode = saved.shuffleMode?.let { runCatching { ShuffleMode.valueOf(it) }.getOrNull() }
+                    ?: if (saved.shuffle) ShuffleMode.ON else ShuffleMode.OFF,
                 repeat = runCatching { RepeatMode.valueOf(saved.repeat) }.getOrDefault(RepeatMode.OFF),
             )
         } catch (e: Exception) {
             Log.w(TAG, "could not read the saved queue", e)
             null
+        }
+    }
+
+    /** The shuffle mode last chosen for each list ([PlaybackSource]), Spotify-style. */
+    fun loadShuffleModes(): Map<String, ShuffleMode> {
+        val text = prefs.getString(KEY_SHUFFLE_MODES, null) ?: return emptyMap()
+        return try {
+            json.decodeFromString<Map<String, String>>(text)
+                .mapNotNull { (source, mode) -> runCatching { source to ShuffleMode.valueOf(mode) }.getOrNull() }
+                .toMap()
+        } catch (e: Exception) {
+            Log.w(TAG, "could not read the shuffle modes", e)
+            emptyMap()
+        }
+    }
+
+    /** Writes the shuffle mode of each list as it changes. */
+    fun observeShuffleModes(scope: CoroutineScope, modes: StateFlow<Map<String, ShuffleMode>>) {
+        scope.launch {
+            modes.collect { map ->
+                val text = json.encodeToString(map.mapValues { it.value.name })
+                prefs.edit { putString(KEY_SHUFFLE_MODES, text) }
+            }
         }
     }
 
@@ -65,6 +89,7 @@ class PlaybackStore(context: Context) {
         const val TAG = "PlaybackStore"
         const val KEY_QUEUE = "queue"
         const val KEY_POSITION = "position_ms"
+        const val KEY_SHUFFLE_MODES = "shuffle_modes"
         const val POSITION_STEP_MS = 5_000L
     }
 }
@@ -76,7 +101,7 @@ data class SavedPlayback(
     val positionMs: Long,
     val source: String?,
     val context: PlaybackContext?,
-    val shuffle: Boolean,
+    val shuffleMode: ShuffleMode,
     val repeat: RepeatMode,
 )
 
@@ -86,7 +111,9 @@ private data class SavedQueue(
     val index: Int,
     val source: String? = null,
     val context: SavedContext? = null,
+    /** Before Smart Shuffle: kept to read sessions saved by older versions. */
     val shuffle: Boolean = false,
+    val shuffleMode: String? = null,
     val repeat: String = RepeatMode.OFF.name,
 ) {
     constructor(state: PlaybackState) : this(
@@ -95,6 +122,7 @@ private data class SavedQueue(
         source = state.source,
         context = state.context?.let { SavedContext(it.kind.name, it.name) },
         shuffle = state.shuffle,
+        shuffleMode = state.shuffleMode.name,
         repeat = state.repeat.name,
     )
 }
@@ -109,9 +137,10 @@ private data class SavedItem(
     val videoId: String? = null,
     val suggested: Boolean = false,
     val episode: Boolean = false,
+    val smart: Boolean = false,
 ) {
     constructor(item: QueueItem) : this(
-        item.trackId, item.title, item.artist, item.artworkUrl, item.durationMs, item.videoId, item.suggested, item.episode,
+        item.trackId, item.title, item.artist, item.artworkUrl, item.durationMs, item.videoId, item.suggested, item.episode, item.smart,
     )
 
     fun toItem() = QueueItem(
@@ -123,6 +152,7 @@ private data class SavedItem(
         videoId = videoId,
         suggested = suggested,
         episode = episode,
+        smart = smart,
     )
 }
 

@@ -120,7 +120,7 @@ private fun QueueRow(
                 if (item.suggested) {
                     Icon(
                         Icons.Filled.AutoAwesome,
-                        contentDescription = stringResource(R.string.queue_suggested),
+                        contentDescription = stringResource(if (item.smart) R.string.shuffle_smart else R.string.queue_suggested),
                         tint = MuteifyColors.Lime,
                         modifier = Modifier.padding(end = 4.dp).size(14.dp),
                     )

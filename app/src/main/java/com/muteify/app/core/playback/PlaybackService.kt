@@ -183,7 +183,7 @@ class PlaybackService : Service() {
         // The system moves the position on by itself; only status changes and seeks need an update.
         val now = SystemClock.elapsedRealtime()
         val expected = if (state.status == PlayerStatus.PLAYING) lastPosition + (now - lastPositionAt) else lastPosition
-        val stateKey = listOf(item.trackId, state.status, state.hasNext, state.shuffle, isFavorite)
+        val stateKey = listOf(item.trackId, state.status, state.hasNext, state.shuffleMode, isFavorite)
         if (force || stateKey != shownKey || abs(state.positionMs - expected) > POSITION_DRIFT_MS) {
             lastPosition = state.positionMs
             lastPositionAt = now
@@ -194,8 +194,18 @@ class PlaybackService : Service() {
                     .addCustomAction(
                         SessionState.CustomAction.Builder(
                             CUSTOM_SHUFFLE,
-                            getString(if (state.shuffle) R.string.shuffle_off else R.string.shuffle),
-                            if (state.shuffle) R.drawable.ic_notif_shuffle_on else R.drawable.ic_notif_shuffle,
+                            getString(
+                                when (state.shuffleMode) {
+                                    ShuffleMode.OFF -> R.string.shuffle_on
+                                    ShuffleMode.ON -> R.string.shuffle_smart_on
+                                    ShuffleMode.SMART -> R.string.shuffle_off
+                                },
+                            ),
+                            when (state.shuffleMode) {
+                                ShuffleMode.OFF -> R.drawable.ic_notif_shuffle
+                                ShuffleMode.ON -> R.drawable.ic_notif_shuffle_on
+                                ShuffleMode.SMART -> R.drawable.ic_notif_shuffle_smart
+                            },
                         ).build(),
                     )
                     .addCustomAction(
@@ -320,7 +330,7 @@ class PlaybackService : Service() {
         override fun onStop() = controller.stop()
         override fun onCustomAction(action: String, extras: android.os.Bundle?) {
             when (action) {
-                CUSTOM_SHUFFLE -> controller.toggleShuffle()
+                CUSTOM_SHUFFLE -> controller.cycleShuffle()
                 CUSTOM_FAVORITE -> toggleFavorite()
             }
         }

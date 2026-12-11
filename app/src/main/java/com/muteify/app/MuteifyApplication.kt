@@ -93,7 +93,9 @@ class AppContainer(application: Application) {
         PlayerController(matching, offline = downloads, local = LocalAudioPlayer(application)).apply {
             val store = PlaybackStore(application)
             store.load()?.let(::restore)
+            restoreShuffleModes(store.loadShuffleModes())
             store.observe(applicationScope, state)
+            store.observeShuffleModes(applicationScope, shuffleModes)
             onActive = { PlaybackService.start(application) }
             autoplay = radio
             onPlayed = { trackId, positionMs, completed, source ->

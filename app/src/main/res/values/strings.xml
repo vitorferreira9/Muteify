@@ -26,6 +26,8 @@
     <string name="shuffle">Shuffle</string>
     <string name="shuffle_on">Turn on shuffle</string>
     <string name="shuffle_off">Turn off shuffle</string>
+    <string name="shuffle_smart">Smart Shuffle</string>
+    <string name="shuffle_smart_on">Turn on Smart Shuffle</string>
     <string name="favorite">Favorite</string>
     <string name="favorite_add">Add to favorites</string>
     <string name="favorite_remove">Remove from favorites</string>

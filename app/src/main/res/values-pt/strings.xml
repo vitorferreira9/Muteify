@@ -25,6 +25,8 @@
     <string name="shuffle">Aleatório</string>
     <string name="shuffle_on">Ligar aleatório</string>
     <string name="shuffle_off">Desligar aleatório</string>
+    <string name="shuffle_smart">Aleatório inteligente</string>
+    <string name="shuffle_smart_on">Ligar aleatório inteligente</string>
     <string name="favorite">Favoritar</string>
     <string name="favorite_add">Adicionar aos favoritos</string>
     <string name="favorite_remove">Remover dos favoritos</string>

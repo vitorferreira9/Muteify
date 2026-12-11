@@ -90,6 +90,12 @@ class PlayerController(
 
     /** Where autoplay finds songs to keep playing after the queue; null turns it off. */
     var autoplay: AutoplaySource? = null
+    /** Fetches the songs Smart Shuffle mixes in; see [fillSmart]. */
+    private var smartJob: Job? = null
+
+    private val _shuffleModes = MutableStateFlow<Map<String, ShuffleMode>>(emptyMap())
+    /** The shuffle mode last chosen for each list ([PlaybackSource]), kept like Spotify does. */
+    val shuffleModes: StateFlow<Map<String, ShuffleMode>> = _shuffleModes.asStateFlow()
     private var extendJob: Job? = null
     private var sleepJob: Job? = null
     /** Video the last suggestions came from, so the same radio is not asked for twice. */
@@ -111,11 +117,14 @@ class PlayerController(
         }
         originalQueue = queue
         extendJob?.cancel()
+        smartJob?.cancel()
         extendedFrom = null
+        // Each list comes back the way it was last played; a lone song keeps the mode in use.
+        val mode = if (source != null) _shuffleModes.value[source] ?: ShuffleMode.OFF else old.shuffleMode
         _state.value = PlaybackState(
             queue = queue,
             index = start,
-            shuffle = false,
+            shuffleMode = ShuffleMode.OFF,
             repeat = old.repeat,
             source = source,
             context = context,
@@ -124,7 +133,7 @@ class PlayerController(
             sleepAt = old.sleepAt,
             sleepAtEndOfTrack = old.sleepAtEndOfTrack,
         )
-        if (old.shuffle) toggleShuffle()
+        applyShuffle(mode)
         load(autoplay = true)
         onActive()
     }
@@ -135,7 +144,7 @@ class PlayerController(
      */
     fun restore(saved: SavedPlayback) {
         if (_state.value.current != null) return
-        originalQueue = saved.queue
+        originalQueue = saved.queue.filterNot { it.smart }
         val item = saved.queue[saved.index]
         _state.value = PlaybackState(
             queue = saved.queue,
@@ -143,7 +152,7 @@ class PlayerController(
             status = PlayerStatus.PAUSED,
             positionMs = saved.positionMs,
             durationMs = item.durationMs ?: 0,
-            shuffle = saved.shuffle,
+            shuffleMode = saved.shuffleMode,
             repeat = saved.repeat,
             source = saved.source,
             context = saved.context,
@@ -203,17 +212,128 @@ class PlayerController(
         prefetchUpcoming()
     }
 
-    /** Shuffles what comes after the current track; turning it off restores the original order. */
-    fun toggleShuffle() {
+    /** Puts back the shuffle mode chosen for each list, saved by [PlaybackStore]. */
+    fun restoreShuffleModes(modes: Map<String, ShuffleMode>) {
+        _shuffleModes.value = modes
+    }
+
+    /** The shuffle mode [source] starts with: its saved one, or what plays now if it is the queue. */
+    fun shuffleModeFor(source: String): ShuffleMode {
+        val s = _state.value
+        return if (s.isFrom(source)) s.shuffleMode else _shuffleModes.value[source] ?: ShuffleMode.OFF
+    }
+
+    /** Off, shuffled, Smart Shuffle, off: the next mode for the queue, remembered for its list. */
+    fun cycleShuffle() {
+        val next = _state.value.shuffleMode.next()
+        _state.value.source?.let { remember(it, next) }
+        applyShuffle(next)
+    }
+
+    /**
+     * The shuffle button of [source]'s page: cycles the queue when [source] is playing; otherwise
+     * only chooses how it plays next time, leaving the queue alone.
+     */
+    fun cycleShuffleFor(source: String) {
+        if (_state.value.isFrom(source)) {
+            cycleShuffle()
+        } else {
+            remember(source, shuffleModeFor(source).next())
+        }
+    }
+
+    private fun remember(source: String, mode: ShuffleMode) {
+        _shuffleModes.update { if (mode == ShuffleMode.OFF) it - source else it + (source to mode) }
+    }
+
+    /**
+     * Shuffles what comes after the current track, and with [ShuffleMode.SMART] mixes in songs
+     * like the list's. Off restores the original order without the Smart Shuffle songs.
+     */
+    private fun applyShuffle(mode: ShuffleMode) {
+        if (mode != ShuffleMode.SMART) smartJob?.cancel()
         _state.update { s ->
-            val current = s.current ?: return@update s.copy(shuffle = !s.shuffle)
-            if (!s.shuffle) {
-                val rest = s.queue.filterIndexed { i, _ -> i != s.index }.shuffled()
-                s.copy(queue = listOf(current) + rest, index = 0, shuffle = true)
-            } else {
-                s.copy(queue = originalQueue, index = originalQueue.indexOfFirst { it.uid == current.uid }.coerceAtLeast(0), shuffle = false)
+            val current = s.current ?: return@update s.copy(shuffleMode = mode)
+            when {
+                mode == ShuffleMode.OFF -> {
+                    val at = originalQueue.indexOfFirst { it.uid == current.uid }
+                    // A Smart Shuffle song playing now stays, ahead of the list.
+                    if (at >= 0) {
+                        s.copy(queue = originalQueue, index = at, shuffleMode = mode)
+                    } else {
+                        s.copy(queue = listOf(current) + originalQueue, index = 0, shuffleMode = mode)
+                    }
+                }
+                s.shuffleMode == ShuffleMode.OFF -> {
+                    val rest = s.queue.filterIndexed { i, _ -> i != s.index }.shuffled()
+                    s.copy(queue = listOf(current) + rest, index = 0, shuffleMode = mode)
+                }
+                mode == ShuffleMode.ON -> {
+                    val queue = s.queue.filterIndexed { i, item -> i == s.index || !item.smart }
+                    s.copy(queue = queue, index = queue.indexOfFirst { it.uid == current.uid }, shuffleMode = mode)
+                }
+                else -> s.copy(shuffleMode = mode)
             }
         }
+        if (mode == ShuffleMode.SMART) fillSmart()
+        prefetchUpcoming()
+    }
+
+    /**
+     * Smart Shuffle, as on Spotify: songs like the list's (the YouTube Music radio of a few of
+     * its songs) go in among the songs to come, about one in every [SMART_EVERY], marked
+     * [QueueItem.smart] so turning it off takes them out again.
+     */
+    private fun fillSmart() {
+        val source = autoplay ?: return
+        smartJob?.cancel()
+        val session = _state.value.session
+        smartJob = scope.launch {
+            val seeds = _state.value.queue
+                .filter { !it.smart && !it.suggested && !it.episode && (it.isSaved || it.videoId != null) }
+                .shuffled()
+                .take(SMART_SEEDS)
+            val batches = seeds.mapNotNull { seed ->
+                val video = seed.videoId ?: attempt { matching.videoFor(seed.trackId) } ?: return@mapNotNull null
+                attempt { source.related(video) }?.filter { it.videoId != video }?.shuffled()
+            }
+            val s = _state.value
+            if (s.session != session || s.shuffleMode != ShuffleMode.SMART) return@launch
+            val known = s.queue.flatMapTo(HashSet()) { listOfNotNull(it.videoId, songKey(it)) }
+            // Round-robin over the seeds, so no single song's radio takes over.
+            val picks = (0 until (batches.maxOfOrNull { it.size } ?: 0))
+                .flatMap { i -> batches.mapNotNull { it.getOrNull(i) } }
+                .filter { it.videoId !in known && songKey(it) !in known }
+                .distinctBy(::songKey)
+                .map { it.copy(smart = true, suggested = true) }
+            if (picks.isEmpty()) return@launch
+            _state.update { st ->
+                if (st.session != session || st.shuffleMode != ShuffleMode.SMART) return@update st
+                val head = st.queue.subList(0, st.index + 1)
+                val upcoming = st.queue.drop(st.index + 1).filter { !it.smart }
+                val wanted = (upcoming.size / SMART_EVERY).coerceIn(1, SMART_MAX)
+                val mixed = ArrayList<QueueItem>(upcoming.size + wanted)
+                var used = 0
+                upcoming.forEachIndexed { i, item ->
+                    mixed += item
+                    if ((i + 1) % SMART_EVERY == 0 && used < wanted && used < picks.size) mixed += picks[used++]
+                }
+                if (used == 0) mixed += picks.first()
+                val queue = head + mixed
+                st.copy(queue = queue, index = queue.indexOfFirst { it.uid == st.current?.uid }.coerceAtLeast(0))
+            }
+            prefetchUpcoming()
+        }
+    }
+
+    /** [block], or null when it fails; a cancellation still cancels. */
+    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "smart shuffle lookup failed", e)
+        null
     }
 
     fun cycleRepeat() {
@@ -320,6 +440,7 @@ class PlayerController(
         prefetchJob?.cancel()
         startWatchJob?.cancel()
         extendJob?.cancel()
+        smartJob?.cancel()
         extendedFrom = null
         player?.pause()
         stopLocal()
@@ -797,6 +918,11 @@ class PlayerController(
         /** Songs left after the current one when autoplay adds more. */
         const val AUTOPLAY_REMAINING = 1
         const val AUTOPLAY_BATCH = 25
+        /** List songs whose radio Smart Shuffle draws from. */
+        const val SMART_SEEDS = 3
+        /** Smart Shuffle adds one song after every this many of the list's. */
+        const val SMART_EVERY = 3
+        const val SMART_MAX = 40
         const val TAG = "MuteifyPlayer"
 
         /** Same library track, or the same video for songs not saved yet. */
