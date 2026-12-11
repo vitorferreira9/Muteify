@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/vitorferreira9/Muteify/compare/v0.17.0...v0.18.0) (2026-12-11)
+
+
+### Features
+
+* Smart Shuffle, and each playlist keeps its shuffle mode ([ccff3c7](https://github.com/vitorferreira9/Muteify/commit/ccff3c7f7dfd822a693d78a2b0e7d1527b8b4974))
+
 ## [0.17.0](https://github.com/vitorferreira9/Muteify/compare/v0.16.0...v0.17.0) (2026-12-11)
 
 
