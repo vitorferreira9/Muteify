@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/vitorferreira9/Muteify/compare/v0.16.0...v0.17.0) (2026-12-11)
+
+
+### Features
+
+* import screen in the app's style, and Share &gt; Muteify from Spotify and YouTube ([ada278f](https://github.com/vitorferreira9/Muteify/commit/ada278fb5d709f0cdb2152e4ebf739d98e1cc0a9))
+
 ## [0.16.0](https://github.com/vitorferreira9/Muteify/compare/v0.15.0...v0.16.0) (2026-12-09)
 
 
