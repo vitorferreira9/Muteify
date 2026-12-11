@@ -37,6 +37,7 @@ import com.muteify.app.feature.artist.AlbumScreen
 import com.muteify.app.feature.artist.ArtistScreen
 import com.muteify.app.feature.home.HomeScreen
 import com.muteify.app.feature.importer.ImportScreen
+import com.muteify.app.feature.importer.SharedLinks
 import com.muteify.app.feature.library.CollectionScreen
 import com.muteify.app.feature.library.LibraryScreen
 import com.muteify.app.feature.player.HiddenPlayerHost
@@ -79,6 +80,12 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
             navController.navigateTopLevel(destination)
         }
         Unit
+    }
+
+    // A link shared from Spotify or YouTube opens Import, which reads it.
+    val sharedLink by SharedLinks.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(sharedLink) {
+        if (sharedLink != null && current != TopLevelDestination.IMPORT) navController.navigateTopLevel(TopLevelDestination.IMPORT)
     }
 
     val controller = appContainer().player

@@ -114,12 +114,26 @@
     <string name="chart_international_hits">International hits</string>
 
     <!-- Import -->
-    <string name="import_subtitle">Paste a link to a playlist, album or song</string>
-    <string name="import_paste_link">Paste link</string>
     <string name="import_reading">Reading the playlist…</string>
     <string name="import_fetch">Fetch playlist</string>
-    <string name="import_works_with">Works with</string>
-    <string name="import_privacy_note">Public playlists only. %1$s keeps title, artist, duration and cover; no audio.</string>
+    <string name="share_target_label">Import to Muteify</string>
+    <string name="import_link_hint">Spotify or YouTube link</string>
+    <string name="import_paste_hint">Brings in the playlist you copied</string>
+    <string name="import_how_step3">Choose %1$s, or Copy link and come back here</string>
+    <string name="import_privacy_title">Public playlists only</string>
+    <string name="import_privacy_subtitle">%1$s keeps title, artist, duration and cover; no audio.</string>
+    <string name="import_paste_title">Paste copied link</string>
+    <string name="import_clipboard_empty">Nothing copied yet. Copy the playlist link first.</string>
+    <string name="import_kind_playlist">Playlist</string>
+    <string name="import_kind_album">Album</string>
+    <string name="import_kind_song">Song</string>
+    <string name="import_kind_video">Video</string>
+    <string name="import_how_title">How to copy the link</string>
+    <string name="import_how_step1">Open the playlist in Spotify or YouTube</string>
+    <string name="import_how_step2">Tap ⋯ and then Share</string>
+    <string name="import_sources_title">Where from</string>
+    <string name="import_source_music_kinds">Playlists, albums and songs</string>
+    <string name="import_source_youtube_kinds">Playlists and videos</string>
     <string name="import_saving">Saving…</string>
     <string name="import_save">Save playlist</string>
     <string name="import_other_link">Another link</string>

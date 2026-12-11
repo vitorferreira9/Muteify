@@ -48,6 +48,9 @@ class ImportViewModel(
         load()
     }
 
+    /** The paste button was tapped with nothing copied. */
+    fun clipboardEmpty() = _state.update { it.copy(error = UiText.of(R.string.import_clipboard_empty)) }
+
     fun load() {
         val parsed = try {
             ImportLinkParser.parse(link.text.toString())

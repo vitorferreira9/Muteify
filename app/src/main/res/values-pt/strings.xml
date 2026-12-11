@@ -116,12 +116,26 @@
     <string name="chart_international_hits">Hits internacionais</string>
 
     <!-- Import -->
-    <string name="import_subtitle">Cole o link de uma playlist, álbum ou música</string>
-    <string name="import_paste_link">Colar link</string>
     <string name="import_reading">Lendo a playlist…</string>
     <string name="import_fetch">Buscar playlist</string>
-    <string name="import_works_with">Funciona com</string>
-    <string name="import_privacy_note">Só playlists públicas. O %1$s guarda título, artista, duração e capa; nada de áudio.</string>
+    <string name="share_target_label">Importar no Muteify</string>
+    <string name="import_link_hint">Link do Spotify ou do YouTube</string>
+    <string name="import_paste_hint">Traz a playlist que você copiou</string>
+    <string name="import_how_step3">Escolha %1$s, ou Copiar link e volte aqui</string>
+    <string name="import_privacy_title">Só playlists públicas</string>
+    <string name="import_privacy_subtitle">O %1$s guarda título, artista, duração e capa; nada de áudio.</string>
+    <string name="import_paste_title">Colar link copiado</string>
+    <string name="import_clipboard_empty">Nada copiado ainda. Copie o link da playlist primeiro.</string>
+    <string name="import_kind_playlist">Playlist</string>
+    <string name="import_kind_album">Álbum</string>
+    <string name="import_kind_song">Música</string>
+    <string name="import_kind_video">Vídeo</string>
+    <string name="import_how_title">Como copiar o link</string>
+    <string name="import_how_step1">Abra a playlist no Spotify ou no YouTube</string>
+    <string name="import_how_step2">Toque em ⋯ e depois em Compartilhar</string>
+    <string name="import_sources_title">De onde importar</string>
+    <string name="import_source_music_kinds">Playlists, álbuns e músicas</string>
+    <string name="import_source_youtube_kinds">Playlists e vídeos</string>
     <string name="import_saving">Salvando…</string>
     <string name="import_save">Salvar playlist</string>
     <string name="import_other_link">Outro link</string>

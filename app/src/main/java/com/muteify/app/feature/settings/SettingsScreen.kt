@@ -75,9 +75,13 @@ import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.playlistCount
 import com.muteify.app.core.common.songCount
+import com.muteify.app.core.design.GroupDivider
+import com.muteify.app.core.design.GroupLabel
+import com.muteify.app.core.design.GroupRow
 import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.ProfileAvatar
+import com.muteify.app.core.design.RowGroup
 import com.muteify.app.core.design.ScreenTitle
 import com.muteify.app.core.design.SingleChoiceDialog
 import com.muteify.app.core.design.Spacing
@@ -142,19 +146,19 @@ fun SettingsScreen() {
         }.orEmpty()
         ProfileCard(loaded.displayName, statsText, onEdit = { editingName = true })
 
-        SectionLabel(stringResource(R.string.settings_general))
-        SettingsGroup { LanguageRow() }
+        GroupLabel(stringResource(R.string.settings_general))
+        RowGroup { LanguageRow() }
 
-        SectionLabel(stringResource(R.string.settings_playback))
-        SettingsGroup {
-            SettingRow(
+        GroupLabel(stringResource(R.string.settings_playback))
+        RowGroup {
+            GroupRow(
                 icon = Icons.Outlined.MusicNote,
                 title = stringResource(R.string.settings_audio_source),
                 subtitle = stringResource(loaded.playbackProvider.description),
                 trailing = { ValueText(loaded.playbackProvider.label) },
             )
             GroupDivider()
-            SettingRow(
+            GroupRow(
                 icon = Icons.Outlined.Radio,
                 title = stringResource(R.string.settings_autoplay),
                 subtitle = stringResource(R.string.settings_autoplay_subtitle),
@@ -172,20 +176,20 @@ fun SettingsScreen() {
 
         UpdatesGroup(autoUpdate = loaded.autoUpdate, onAutoUpdate = viewModel::setAutoUpdate)
 
-        SectionLabel(stringResource(R.string.settings_privacy))
-        SettingsGroup {
-            SettingRow(
+        GroupLabel(stringResource(R.string.settings_privacy))
+        RowGroup {
+            GroupRow(
                 icon = Icons.Outlined.Lock,
                 title = stringResource(R.string.settings_local_title),
                 subtitle = stringResource(R.string.settings_local_subtitle),
             )
         }
 
-        SectionLabel(stringResource(R.string.settings_about))
-        SettingsGroup {
-            SettingRow(Icons.Outlined.Info, stringResource(R.string.settings_version), trailing = { ValueText(BuildConfig.VERSION_NAME) })
+        GroupLabel(stringResource(R.string.settings_about))
+        RowGroup {
+            GroupRow(Icons.Outlined.Info, stringResource(R.string.settings_version), trailing = { ValueText(BuildConfig.VERSION_NAME) })
             GroupDivider()
-            SettingRow(
+            GroupRow(
                 icon = Icons.Outlined.Code,
                 title = stringResource(R.string.settings_source_code),
                 subtitle = "github.com/${AppInfo.REPOSITORY}",
@@ -193,7 +197,7 @@ fun SettingsScreen() {
                 trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = MuteifyColors.TextTertiary, modifier = Modifier.size(18.dp)) },
             )
             GroupDivider()
-            SettingRow(Icons.Outlined.TextFields, stringResource(R.string.settings_typography), subtitle = "Plus Jakarta Sans · SIL OFL 1.1")
+            GroupRow(Icons.Outlined.TextFields, stringResource(R.string.settings_typography), subtitle = "Plus Jakarta Sans · SIL OFL 1.1")
         }
     }
 }
@@ -202,12 +206,12 @@ fun SettingsScreen() {
 @Composable
 private fun DownloadsGroup(storage: DownloadStorage, wifiOnly: Boolean, onWifiOnly: (Boolean) -> Unit, onClear: () -> Unit) {
     val context = LocalContext.current
-    SectionLabel(stringResource(R.string.settings_downloads))
-    SettingsGroup {
+    GroupLabel(stringResource(R.string.settings_downloads))
+    RowGroup {
         StorageSummary(storage)
         storage.playlists.forEach { playlist ->
             GroupDivider()
-            SettingRow(
+            GroupRow(
                 icon = Icons.AutoMirrored.Outlined.QueueMusic,
                 title = playlist.name,
                 subtitle = songCount(playlist.songs),
@@ -215,7 +219,7 @@ private fun DownloadsGroup(storage: DownloadStorage, wifiOnly: Boolean, onWifiOn
             )
         }
         GroupDivider()
-        SettingRow(
+        GroupRow(
             icon = Icons.Outlined.Wifi,
             title = stringResource(R.string.settings_download_wifi),
             subtitle = stringResource(R.string.settings_download_wifi_subtitle),
@@ -224,7 +228,7 @@ private fun DownloadsGroup(storage: DownloadStorage, wifiOnly: Boolean, onWifiOn
         )
         if (storage.songs > 0) {
             GroupDivider()
-            SettingRow(
+            GroupRow(
                 icon = Icons.Outlined.DeleteOutline,
                 title = stringResource(R.string.settings_download_clear),
                 onClick = onClear,
@@ -314,9 +318,9 @@ private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
     val updater = appContainer().updater
     if (!updater.enabled) return
     val state by updater.state.collectAsStateWithLifecycle()
-    SectionLabel(stringResource(R.string.settings_updates))
-    SettingsGroup {
-        SettingRow(
+    GroupLabel(stringResource(R.string.settings_updates))
+    RowGroup {
+        GroupRow(
             icon = Icons.Outlined.Autorenew,
             title = stringResource(R.string.settings_auto_update),
             subtitle = stringResource(R.string.settings_auto_update_subtitle),
@@ -326,7 +330,7 @@ private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
         GroupDivider()
         val busy = state == UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
         val ready = state as? UpdateState.Ready
-        SettingRow(
+        GroupRow(
             icon = Icons.Outlined.SystemUpdate,
             title = when {
                 ready != null -> stringResource(R.string.update_install_version, ready.release.version)
@@ -362,7 +366,7 @@ private fun LanguageRow() {
     val activity = LocalActivity.current ?: return
     val current = remember { AppLocale.current(activity) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    SettingRow(
+    GroupRow(
         icon = Icons.Outlined.Language,
         title = stringResource(R.string.settings_language),
         onClick = { picking = true },
@@ -382,87 +386,8 @@ private fun LanguageRow() {
     )
 }
 
-/** Small heading above a group, in pale lime. */
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        color = MuteifyColors.LimeSoft,
-        modifier = Modifier.padding(start = Spacing.xs, top = Spacing.lg, bottom = Spacing.xs),
-    )
-}
-
-/** Rounded panel that holds rows of one section. */
-@Composable
-private fun SettingsGroup(content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(MuteifyColors.Surface),
-    ) { content() }
-}
-
-@Composable
-private fun GroupDivider() {
-    HorizontalDivider(Modifier.padding(start = 68.dp), color = MuteifyColors.Outline.copy(alpha = 0.5f))
-}
-
 @Composable
 private fun ValueText(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
 }
 
-/**
- * One row of a group: tinted icon, title and subtitle, and a trailing value, switch or arrow.
- * With [checked] the whole row toggles the switch; with [onClick] it is tappable.
- */
-@Composable
-private fun SettingRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String? = null,
-    onClick: (() -> Unit)? = null,
-    checked: Boolean? = null,
-    onCheckedChange: (Boolean) -> Unit = {},
-    highlight: Boolean = false,
-    trailing: @Composable () -> Unit = {},
-) {
-    val interaction = when {
-        checked != null -> Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-        onClick != null -> Modifier.clickable(onClick = onClick)
-        else -> Modifier
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(interaction)
-            .padding(horizontal = Spacing.lg, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(36.dp).clip(CircleShape).background(if (highlight) MuteifyColors.Lime else MuteifyColors.SurfaceHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, tint = if (highlight) MuteifyColors.OnLime else MuteifyColors.LimeSoft, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(Spacing.md))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (highlight) MuteifyColors.Lime else Color.Unspecified)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
-            }
-        }
-        Spacer(Modifier.width(Spacing.md))
-        if (checked != null) {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedTrackColor = MuteifyColors.Lime, checkedThumbColor = MuteifyColors.Background),
-            )
-        }
-        trailing()
-    }
-}

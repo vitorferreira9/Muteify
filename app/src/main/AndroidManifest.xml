@@ -40,6 +40,23 @@
             </intent-filter>
         </activity>
 
+        <!-- "Share > Muteify" in Spotify and YouTube: opens Import with the shared link. -->
+        <activity
+            android:name=".feature.importer.ShareLinkActivity"
+            android:exported="true"
+            android:label="@string/share_target_label"
+            android:icon="@mipmap/ic_launcher"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".core.playback.PlaybackService"
             android:exported="false"
