@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/vitorferreira9/Muteify/compare/v0.22.0...v0.23.0) (2026-12-12)
+
+
+### Features
+
+* similar songs at the end of a playlist, and service logos on import ([5a7aca0](https://github.com/vitorferreira9/Muteify/commit/5a7aca09a67f375580711c4c870b7b2183083dfc))
+
 ## [0.22.0](https://github.com/vitorferreira9/Muteify/compare/v0.21.0...v0.22.0) (2026-12-12)
 
 
