@@ -32,13 +32,15 @@
 Muteify is a local-first music player and organizer for Android. Paste a link to a
 Spotify or YouTube Music playlist, album or song, and Muteify copies its track list into a
 library that lives on your phone. Each track is matched to its official recording on
-YouTube Music and played through YouTube's official embedded player.
+YouTube Music and played through YouTube's official embedded player, or from a copy you
+downloaded to play offline.
 
 There is no sign-up, no backend and no tracking. Your playlists, favorites and history
 stay in a local database on the device.
 
 > [!NOTE]
-> The app's interface is currently in Brazilian Portuguese.
+> The interface is in Brazilian Portuguese and English. It follows the phone's language,
+> and you can pick one in Settings.
 
 ## Features
 
@@ -47,27 +49,51 @@ stay in a local database on the device.
 - YouTube and YouTube Music playlists, albums and videos.
 - A preview before saving shows the cover, owner, track list and any warning about a
   partial list, and lets you rename the playlist.
+- Share a link from the Spotify or YouTube app and pick "Import to Muteify": the Import
+  tab opens and reads it at once. A copied link can also be pasted with one tap.
 
 **Library**
-- Playlists keep their source order and duplicates; albums, artists and favorites are
-  collected as you import.
+- Playlists keep their source order and duplicates; albums and liked songs are collected
+  as you import and play.
+- Liked songs open from a pinned "Liked songs" entry at the top of the Library.
+- Pin playlists and folders to the top, and group playlists in folders.
 - Imported playlists sync with their source when you open them (at most every 15
   minutes, or on demand): new, removed and reordered tracks are applied.
 - Create your own playlists, add songs from search, remove them, and reorder by
   long-pressing and dragging.
 - Covers for your own playlists are a 2×2 mosaic of the first four distinct track
   covers, updated as the order changes.
+- A playlist's header takes its cover's color, and the cover shrinks as you scroll. Under
+  the title: who made it and the total length. Search inside a playlist by title, artist
+  or album, accents ignored.
+- The playlist, album or artist that is playing is marked with an equalizer. Tapping the
+  song already playing opens Now Playing instead of restarting it.
+- Touch and hold a song, or tap its ⋮, to open its sheet: like it, add it to a playlist,
+  play it next or add it to the queue.
+
+**Offline downloads**
+- Download a playlist to play it with no network. Pick the quality (data saver, normal or
+  high) and whether to download on Wi-Fi only.
+- Downloads resume where they stopped, and songs added to a downloaded playlist download
+  too.
+- Settings show how much space downloads take, per playlist, and can remove them all.
 
 **Discover**
-- Home shows Spotify's charts: Top 50 Brazil, Top Brazil, Top 50 Global, Top 50 USA and
-  Today's Top Hits. Opening one imports it.
+- Home opens with the playlists you played most in the last 30 days, then Spotify's
+  charts: Top 50 Brazil, Top Brazil, Top 50 Global, Top 50 USA and Today's Top Hits.
+  Opening a chart imports it.
 - Recently played: the songs you listened to for at least 30 seconds, newest first.
 - Your mixes: one mix per artist you play most (last 30 days), built from YouTube Music's
   radio for one of their songs.
-- Artist pages: play a mix of the artist, their popular songs from YouTube Music, and the
-  songs of theirs already in your library.
-- Search covers your library and YouTube Music. Play a result right away, or add it to a
-  playlist.
+- Explore: YouTube Music's charts and top artists by country, genres and popular
+  podcasts.
+- Artist pages: banner, play and mix buttons, popular songs, albums, singles and EPs, and
+  similar artists.
+- Podcasts from YouTube Music: show pages with their episodes, which play like songs.
+  Episodes are not saved to the library.
+- Search covers your library and YouTube Music, with recent searches and a top result.
+  Type part of a lyric and Muteify finds the song and shows the matching line. Play a
+  result right away, or add it to a playlist.
 
 **Playback**
 - Automatic matching scores YouTube Music candidates by title, artist and duration, and
@@ -76,6 +102,9 @@ stay in a local database on the device.
   view over the blurred cover, with seek bar, shuffle and repeat (queue or track). The top
   of Now Playing says where the queue came from ("Playing from album", playlist or artist).
   Swipe the mini player left for the next song, right for the previous one, or down to stop.
+- Shuffle cycles off, shuffle and Smart Shuffle. Smart Shuffle mixes in one song like the
+  list's for every three, marked with a sparkle; turning it off restores the original
+  order. Each playlist, album and artist remembers its mode.
 - Picks up where you left off: reopen the app and the last queue is back, paused at the
   second you stopped. Press play and it carries on from there.
 - Keeps playing with the screen off or the app in the background, with a media
@@ -85,15 +114,15 @@ stay in a local database on the device.
   car) and move it to another connected device through Android's output switcher. With the
   "Nearby devices" permission, paired Bluetooth devices are listed by name.
 - Queue: see what plays next, tap a song to jump to it, drag to reorder, or remove it.
-  The ⋮ menu on any song (library, playlist, search, artist) has "Play next" and "Add to
-  queue".
+  The song sheet (touch and hold, or ⋮) has "Play next" and "Add to queue".
 - Sleep timer: pause after 5 to 90 minutes, or at the end of the current song.
 - Autoplay: when the queue is about to end, songs like the one playing are added, as
   YouTube Music's radio would play them, so the music never stops. Play one song from
   search and a whole radio follows. Suggested songs are marked in the queue and join the
   library only when they play. Turn it off in Settings.
-- Synced lyrics below the player, on the cover's color: scroll down in Now Playing and the line being sung is
-  highlighted; tap a line to jump there. Lyrics come from [LRCLIB](https://lrclib.net).
+- Synced lyrics below the player, on the cover's color: scroll down in Now Playing and the
+  line being sung is highlighted; tap a line to jump there. Expand them to full screen,
+  with the seek bar and controls below. Lyrics come from [LRCLIB](https://lrclib.net).
 - If a video cannot be embedded, the next best match is tried automatically.
 
 **Design**
@@ -119,7 +148,11 @@ Each release lists a SHA-256 checksum next to the APK.
    Results are cached per track.
 3. **Play.** The matched video plays in YouTube's official IFrame player, through
    [android-youtube-player](https://github.com/PierfrancescoSoffritti/android-youtube-player).
-   No audio is downloaded, stored or extracted.
+   Streaming downloads no audio.
+4. **Download (optional).** For a playlist you choose to download, the audio of each
+   matched song is fetched with
+   [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) by a WorkManager
+   job, stored in the app's private storage and played with ExoPlayer.
 
 For the details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -135,6 +168,9 @@ For the details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **YouTube:** only public and unlisted lists. Mixes (`RD…`), Liked videos and Watch later
   are personal and are refused. Up to about 1,000 videos per import.
 - Ads, when YouTube serves them, play as audio. Muteify does not block them.
+- **Downloads** rely on NewPipeExtractor, which breaks when YouTube changes its site
+  until a new version is out. Downloaded files are deleted with the app.
+- **Podcasts:** episodes are not saved to the library and have no lyrics or like button.
 - The YouTube Music web client is not a documented API and may change without notice.
 
 ## Building from source
@@ -163,7 +199,8 @@ install, launch and screenshot the app over ADB.
 | UI | Jetpack Compose, Material 3, Navigation Compose |
 | Storage | Room, DataStore |
 | Network and images | OkHttp, Coil 3 |
-| Playback | android-youtube-player (YouTube IFrame API) |
+| Playback | android-youtube-player (YouTube IFrame API), Media3 ExoPlayer for downloads |
+| Downloads | NewPipeExtractor, WorkManager |
 | Build | AGP 9, Kotlin 2.4, KSP, Gradle version catalog |
 
 Dependency injection is a small hand-written container, with no code generation.
@@ -194,9 +231,10 @@ before you start.
 Muteify is an independent project. It is not affiliated with, endorsed by or sponsored by
 Spotify, YouTube or Google. All trademarks belong to their owners.
 
-Muteify does not download, store or redistribute audio. Playback goes through YouTube's
-official embedded player, which Muteify keeps off-screen so that only the cover art is
-shown. This goes against YouTube's embed guidelines and is a deliberate choice of this
+Muteify does not redistribute audio. Streaming goes through YouTube's official embedded
+player, which Muteify keeps off-screen so that only the cover art is shown. Downloads are
+optional, made by you, and stay in the app's private storage on your phone; YouTube's
+terms do not allow them. This goes against YouTube's embed guidelines and is a deliberate choice of this
 project; YouTube may refuse or limit this use at any time. Track lists are read from
 public pages and undocumented web clients that can change or stop working. Use Muteify
 in line with the terms of the services involved.
