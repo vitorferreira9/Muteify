@@ -4,3 +4,12 @@
 *.png binary
 *.jar binary
 *.ttf binary
+
+# GitHub language bar: count config and script files too, not only Kotlin
+*.xml  linguist-detectable
+*.yml  linguist-detectable
+*.json linguist-detectable
+*.toml linguist-detectable
+*.md   linguist-detectable
+gradlew     linguist-vendored=false linguist-detectable
+gradlew.bat linguist-vendored=false linguist-detectable
