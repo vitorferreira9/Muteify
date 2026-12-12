@@ -433,4 +433,16 @@
     <string name="settings_download_used">Ocupado pelos downloads</string>
     <string name="playlist_search">Buscar na playlist</string>
     <string name="playlist_search_empty">Nenhuma música com “%1$s”.</string>
+
+    <!-- Other versions of a song -->
+    <string name="versions_explore">Explorar outras versões</string>
+    <string name="versions_title">Outras versões</string>
+    <string name="versions_empty">Nenhuma outra versão encontrada.</string>
+    <string name="version_studio">Estúdio</string>
+    <string name="version_video">Clipe</string>
+    <string name="version_live">Ao vivo</string>
+    <string name="version_acoustic">Acústico</string>
+    <string name="version_remix">Remix</string>
+    <string name="version_instrumental">Instrumental</string>
+    <string name="version_cover">Cover</string>
 </resources>

@@ -70,6 +70,7 @@ fun TrackListItem(
         TrackMenu(
             title = track.title,
             subtitle = metaLine(track.artist, track.album),
+            artist = track.artist,
             artworkUrl = track.artworkUrl,
             trackId = track.id,
             state = menu,

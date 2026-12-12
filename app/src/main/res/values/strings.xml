@@ -427,4 +427,16 @@
     <string name="settings_download_used">Used by downloads</string>
     <string name="playlist_search">Find in playlist</string>
     <string name="playlist_search_empty">No song matches “%1$s”.</string>
+
+    <!-- Other versions of a song -->
+    <string name="versions_explore">Explore other versions</string>
+    <string name="versions_title">Other versions</string>
+    <string name="versions_empty">No other versions found.</string>
+    <string name="version_studio">Studio</string>
+    <string name="version_video">Video</string>
+    <string name="version_live">Live</string>
+    <string name="version_acoustic">Acoustic</string>
+    <string name="version_remix">Remix</string>
+    <string name="version_instrumental">Instrumental</string>
+    <string name="version_cover">Cover</string>
 </resources>

@@ -37,6 +37,7 @@ import com.muteify.app.data.radio.MusicRadio
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.update.AppUpdater
+import com.muteify.app.data.versions.SongVersions
 import com.muteify.app.data.youtube.YouTubeAudioStreams
 import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.domain.catalog.MusicCatalog
@@ -81,6 +82,7 @@ class AppContainer(application: Application) {
     val genreCovers: GenreCovers by lazy { GenreCovers(application, catalog) }
     val explore: ExploreRepository by lazy { ExploreRepository(application, catalog, playlistLinks) }
     val radio: MusicRadio by lazy { MusicRadio(catalog, library, preferences, matching) }
+    val versions: SongVersions by lazy { SongVersions(catalog) }
     /** Offline playlists: what is kept, and the files on the device. */
     val downloads: DownloadRepository by lazy {
         DownloadRepository(application, database.downloadDao(), preferences, applicationScope)

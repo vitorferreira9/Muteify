@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +54,8 @@ import kotlinx.coroutines.launch
  * library first; a song not yet in the library is saved when it is liked or added to a
  * playlist. [trackId] is the song's library id when known, to show whether it is liked.
  * [state] opens the sheet: hoist it so that holding the song's row opens it too.
+ * "Explore other versions" searches by [artist] (the subtitle when it is only the artist);
+ * [showVersions] is false in the versions list itself.
  */
 @Composable
 fun TrackMenu(
@@ -63,6 +66,8 @@ fun TrackMenu(
     enabled: Boolean = true,
     trackId: Long? = null,
     state: MutableState<Boolean> = remember { mutableStateOf(false) },
+    artist: String = subtitle,
+    showVersions: Boolean = true,
     moreActions: @Composable (close: () -> Unit) -> Unit = {},
 ) {
     var open by state
@@ -70,7 +75,7 @@ fun TrackMenu(
         Icon(Icons.Filled.MoreVert, stringResource(R.string.track_options), tint = MuteifyColors.TextSecondary)
     }
     if (open) {
-        TrackSheet(title, subtitle, artworkUrl, queueItem, enabled, trackId, moreActions) { open = false }
+        TrackSheet(title, subtitle, artworkUrl, queueItem, enabled, trackId, artist.takeIf { showVersions }, moreActions) { open = false }
     }
 }
 
@@ -82,6 +87,8 @@ private fun TrackSheet(
     queueItem: suspend () -> QueueItem,
     enabled: Boolean,
     trackId: Long?,
+    /** The artist to search other versions by; null hides the option. */
+    versionsArtist: String?,
     moreActions: @Composable (close: () -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -91,11 +98,17 @@ private fun TrackSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var choosingPlaylist by remember { mutableStateOf(false) }
+    var exploringVersions by remember { mutableStateOf(false) }
     val liked by remember(trackId) { trackId?.let(library::observeIsFavorite) ?: flowOf(false) }.collectAsState(false)
     val toast = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
     // A suggestion or search result joins the library only when the user keeps it.
     val savedId: suspend () -> Long = {
         trackId ?: queueItem().let { if (it.isSaved) it.trackId else container.radio.trackIdFor(it) }
+    }
+
+    if (exploringVersions && versionsArtist != null) {
+        VersionsSheet(title, versionsArtist, onDismiss)
+        return
     }
 
     if (choosingPlaylist) {
@@ -185,6 +198,13 @@ private fun TrackSheet(
                 }
                 SheetOption(stringResource(R.string.play_next), onClick = { enqueue(true) }, icon = Icons.AutoMirrored.Outlined.PlaylistPlay)
                 SheetOption(stringResource(R.string.add_to_queue), onClick = { enqueue(false) }, icon = Icons.AutoMirrored.Outlined.QueueMusic)
+            }
+            if (versionsArtist != null) {
+                SheetOption(
+                    stringResource(R.string.versions_explore),
+                    onClick = { exploringVersions = true },
+                    icon = Icons.Outlined.LibraryMusic,
+                )
             }
             moreActions(onDismiss)
         }
