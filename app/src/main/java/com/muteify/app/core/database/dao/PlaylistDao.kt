@@ -33,7 +33,7 @@ interface PlaylistDao {
     fun search(query: String): Flow<List<PlaylistSummaryRow>>
 
     @Query(
-        "SELECT t.*, pt.position, (f.track_id IS NOT NULL) AS is_favorite FROM playlist_tracks pt " +
+        "SELECT t.*, pt.position, pt.user_added, (f.track_id IS NOT NULL) AS is_favorite FROM playlist_tracks pt " +
             "JOIN tracks t ON t.id = pt.track_id LEFT JOIN favorites f ON f.track_id = t.id " +
             "WHERE pt.playlist_id = :playlistId ORDER BY pt.position",
     )
@@ -61,6 +61,9 @@ interface PlaylistDao {
 
     @Query("SELECT track_id FROM playlist_tracks WHERE playlist_id = :playlistId ORDER BY position")
     suspend fun trackIds(playlistId: Long): List<Long>
+
+    @Query("SELECT * FROM playlist_tracks WHERE playlist_id = :playlistId ORDER BY position")
+    suspend fun entries(playlistId: Long): List<PlaylistTrackEntity>
 
     @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId")
     suspend fun clearEntries(playlistId: Long)

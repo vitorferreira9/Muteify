@@ -92,6 +92,9 @@ class PlaylistDetailViewModel(
 
     fun refresh() = sync.sync(playlistId)
 
+    /** Applies what the last check found changed at the source. */
+    fun applySync() = sync.apply(playlistId)
+
     val playback: StateFlow<PlaybackState> = player.state
 
     fun retryMissing() = matching.matchPlaylist(playlistId, retryMisses = true)

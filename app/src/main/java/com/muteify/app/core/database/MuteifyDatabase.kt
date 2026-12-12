@@ -36,7 +36,7 @@ import com.muteify.app.core.database.entity.TrackEntity
         PlaylistDownloadEntity::class,
         DownloadEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class MuteifyDatabase : RoomDatabase() {
@@ -50,7 +50,7 @@ abstract class MuteifyDatabase : RoomDatabase() {
             Room.databaseBuilder(context, MuteifyDatabase::class.java, "muteify.db")
                 // Version 1 was a pre-release build (manual paste import) that never shipped.
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }
@@ -83,5 +83,12 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
                 "PRIMARY KEY(track_id), FOREIGN KEY(track_id) REFERENCES tracks(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS index_downloads_state ON downloads (state)")
+    }
+}
+
+/** Songs the user adds to an imported playlist, kept in place when it resyncs. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE playlist_tracks ADD COLUMN user_added INTEGER NOT NULL DEFAULT 0")
     }
 }

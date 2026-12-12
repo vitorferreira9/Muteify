@@ -73,6 +73,26 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun resyncKeepsSongsTheUserAdded() = runTest {
+        val a = ImportedTrack("A", "X", provider = "spotify", externalId = "a")
+        val b = ImportedTrack("B", "X", provider = "spotify", externalId = "b")
+        val c = ImportedTrack("C", "X", provider = "spotify", externalId = "c")
+        val id = repository.saveImportedPlaylist("P", MusicProvider.SPOTIFY, URL, listOf(a, b))
+        val mine = repository.trackIdFor(ImportedTrack("Mine", "Me"))
+        repository.addTrackToPlaylist(id, mine)
+        repository.moveInPlaylist(id, from = 2, to = 1)
+        assertNull("The user's song alone is no change at the source", repository.previewResync(id, listOf(a, b)))
+
+        assertEquals(SyncChange(added = 1, removed = 0), repository.previewResync(id, listOf(a, c, b)))
+        assertEquals("A preview saves nothing", listOf("A", "Mine", "B"), repository.observePlaylistEntries(id).first().map { it.track.title })
+
+        repository.resyncPlaylist(id, listOf(a, c, b), artworkUrl = null)
+        val entries = repository.observePlaylistEntries(id).first()
+        assertEquals(listOf("A", "Mine", "C", "B"), entries.map { it.track.title })
+        assertEquals(listOf(false, true, false, false), entries.map { it.userAdded })
+    }
+
+    @Test
     fun favoritesAndDeletion() = runTest {
         val id = repository.saveImportedPlaylist("P", MusicProvider.SPOTIFY, URL, listOf(ImportedTrack("T", "A")))
         val trackId = repository.observePlaylistEntries(id).first().single().track.id

@@ -26,6 +26,7 @@ data class PlaylistTrackRow(
     @Embedded val track: TrackEntity,
     val position: Int,
     @ColumnInfo(name = "is_favorite") val isFavorite: Boolean,
+    @ColumnInfo(name = "user_added") val userAdded: Boolean,
 )
 
 data class ArtistSummaryRow(

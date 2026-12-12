@@ -113,7 +113,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                 onBack = onBack,
                 status = {
                     DownloadStatusLine(download, onRetry = viewModel::retryDownload)
-                    if (!playlist.isLocal) SyncStatusLine(syncStatus, playlist.sourceLabel)
+                    if (!playlist.isLocal) SyncStatusLine(syncStatus, playlist.sourceLabel, onApply = viewModel::applySync)
                     // Progress matters only while searching, or when something was not found.
                     if (ready.match.running || ready.match.missing > 0) {
                         MatchStatusRow(ready.match, onRetry = viewModel::retryMissing)
@@ -158,7 +158,9 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
         }
         itemsIndexed(shown, key = { _, entry -> entry.position }) { i, entry ->
             val menu = remember(entry.position) { mutableStateOf(false) }
-            val reorderable = playlist.isLocal && !searching
+            // In an imported playlist only the songs the user added are theirs to move or remove.
+            val editable = playlist.isLocal || entry.userAdded
+            val reorderable = editable && !searching
             TrackListItem(
                 entry.track,
                 Modifier
@@ -172,7 +174,7 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                 playing = playback.isCurrent(PlaybackSource.playlist(playlist.id), entry.track.id),
                 onClick = { if (!reorderable || !reorder.wasHeld(entry.position)) viewModel.play(shown, ready.missing, i) },
                 moreActions = { close ->
-                    if (playlist.isLocal) {
+                    if (editable) {
                         SheetOption(
                             stringResource(R.string.remove_from_playlist),
                             onClick = { close(); viewModel.remove(i) },

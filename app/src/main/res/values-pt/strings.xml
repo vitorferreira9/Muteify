@@ -195,6 +195,9 @@
         <item quantity="many">%d removidas</item>
         <item quantity="other">%d removidas</item>
     </plurals>
+    <string name="sync_pending">Mudou no %1$s: %2$s.</string>
+    <string name="sync_pending_order">A ordem mudou no %1$s.</string>
+    <string name="sync_apply">Atualizar</string>
     <string name="sync_reordered">Ordem atualizada.</string>
     <string name="sync_updated">Atualizada: %1$s.</string>
     <string name="sync_error_timeout">A fonte demorou demais para responder. Tente de novo.</string>

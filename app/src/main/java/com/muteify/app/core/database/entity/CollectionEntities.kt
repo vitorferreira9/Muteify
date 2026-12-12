@@ -59,6 +59,8 @@ data class PlaylistTrackEntity(
     @ColumnInfo(name = "playlist_id") val playlistId: Long,
     val position: Int,
     @ColumnInfo(name = "track_id") val trackId: Long,
+    /** Added in Muteify to an imported playlist: a resync keeps it where the user put it. */
+    @ColumnInfo(name = "user_added", defaultValue = "0") val userAdded: Boolean = false,
 )
 
 @Entity(

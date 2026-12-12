@@ -117,7 +117,12 @@ fun AddToPlaylistDialog(
                         )
                         Column {
                             Text(playlist.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(songCount(playlist.trackCount), style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
+                            Text(
+                                // Imported playlists name their source: the song joins it as one of the user's.
+                                if (playlist.isLocal) songCount(playlist.trackCount) else "${playlist.sourceLabel} · ${songCount(playlist.trackCount)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MuteifyColors.TextSecondary,
+                            )
                         }
                     }
                 }

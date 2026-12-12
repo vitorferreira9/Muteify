@@ -112,7 +112,7 @@ private fun TrackSheet(
     }
 
     if (choosingPlaylist) {
-        val playlists by library.observeLocalPlaylists().collectAsState(emptyList())
+        val playlists by library.observePlaylists().collectAsState(emptyList())
         AddToPlaylistDialog(
             trackTitle = title,
             playlists = playlists,

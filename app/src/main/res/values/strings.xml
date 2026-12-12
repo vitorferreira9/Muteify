@@ -190,6 +190,9 @@
         <item quantity="one">%d removed</item>
         <item quantity="other">%d removed</item>
     </plurals>
+    <string name="sync_pending">Changed on %1$s: %2$s.</string>
+    <string name="sync_pending_order">The order changed on %1$s.</string>
+    <string name="sync_apply">Update</string>
     <string name="sync_reordered">Order updated.</string>
     <string name="sync_updated">Updated: %1$s.</string>
     <string name="sync_error_timeout">The source took too long to respond. Try again.</string>

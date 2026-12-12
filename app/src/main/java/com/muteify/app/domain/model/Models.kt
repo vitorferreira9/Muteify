@@ -14,7 +14,8 @@ data class Track(
 )
 
 /** A track in a playlist; [position] keeps order and lets duplicates coexist. */
-data class PlaylistEntry(val position: Int, val track: Track)
+/** [userAdded]: the user added it to an imported playlist, so it is theirs to move or remove. */
+data class PlaylistEntry(val position: Int, val track: Track, val userAdded: Boolean = false)
 
 data class PlaylistSummary(
     val id: Long,

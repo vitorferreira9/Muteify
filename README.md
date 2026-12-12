@@ -57,8 +57,12 @@ stay in a local database on the device.
   as you import and play.
 - Liked songs open from a pinned "Liked songs" entry at the top of the Library.
 - Pin playlists and folders to the top, and group playlists in folders.
-- Imported playlists sync with their source when you open them (at most every 15
-  minutes, or on demand): new, removed and reordered tracks are applied.
+- Imported playlists check their source when you open them (at most every 15 minutes).
+  When the source changed, the playlist says what changed and waits for you to tap
+  Update; the refresh button applies changes at once.
+- Add songs to an imported playlist too, and drag them where you want. When it updates,
+  your songs keep their places and the source's new, removed and reordered songs fit
+  around them.
 - Create your own playlists, add songs from search, remove them, and reorder by
   long-pressing and dragging.
 - Covers for your own playlists are a 2×2 mosaic of the first four distinct track

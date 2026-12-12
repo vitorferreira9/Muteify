@@ -39,16 +39,12 @@ class LibraryRepository(
     fun observePlaylists(limit: Int = Int.MAX_VALUE): Flow<List<PlaylistSummary>> =
         playlists.observeSummaries(limit).map { rows -> rows.map { it.toModel() } }
 
-    /** Playlists made in Muteify, the ones search results can be added to. */
-    fun observeLocalPlaylists(): Flow<List<PlaylistSummary>> =
-        observePlaylists().map { list -> list.filter { it.isLocal } }
-
     fun observePlaylist(id: Long): Flow<PlaylistSummary?> =
         playlists.observeSummary(id).map { it?.toModel() }
 
     fun observePlaylistEntries(id: Long): Flow<List<PlaylistEntry>> =
         playlists.observeTracks(id).map { rows ->
-            rows.map { PlaylistEntry(it.position, it.track.toModel(it.isFavorite)) }
+            rows.map { PlaylistEntry(it.position, it.track.toModel(it.isFavorite), it.userAdded) }
         }
 
     fun observeRecentTracks(limit: Int): Flow<List<Track>> = tracks.observeRecent(limit).map(::toTracks)
@@ -143,14 +139,14 @@ class LibraryRepository(
     suspend fun addToPlaylist(playlistId: Long, item: ImportedTrack) = database.withTransaction {
         val now = clock()
         val trackId = findOrInsertTrack(item, now)
-        playlists.insertEntries(listOf(PlaylistTrackEntity(playlistId, playlists.nextPosition(playlistId), trackId)))
+        playlists.insertEntries(listOf(PlaylistTrackEntity(playlistId, playlists.nextPosition(playlistId), trackId, userAdded = true)))
         playlists.touch(playlistId, now)
         refreshOwnCover(playlistId)
     }
 
     /** Appends a library track to the end of a playlist. */
     suspend fun addTrackToPlaylist(playlistId: Long, trackId: Long) = database.withTransaction {
-        playlists.insertEntries(listOf(PlaylistTrackEntity(playlistId, playlists.nextPosition(playlistId), trackId)))
+        playlists.insertEntries(listOf(PlaylistTrackEntity(playlistId, playlists.nextPosition(playlistId), trackId, userAdded = true)))
         playlists.touch(playlistId, clock())
         refreshOwnCover(playlistId)
     }
@@ -166,13 +162,13 @@ class LibraryRepository(
     }
 
     /** Applies [change] to the ordered track ids and stores them again with positions 0..n-1. */
-    private suspend fun rewriteEntries(playlistId: Long, change: (MutableList<Long>) -> Unit) = database.withTransaction {
-        val ids = playlists.trackIds(playlistId).toMutableList()
-        val before = ids.toList()
-        change(ids)
-        if (ids == before) return@withTransaction
+    private suspend fun rewriteEntries(playlistId: Long, change: (MutableList<PlaylistTrackEntity>) -> Unit) = database.withTransaction {
+        val entries = playlists.entries(playlistId).toMutableList()
+        val before = entries.toList()
+        change(entries)
+        if (entries == before) return@withTransaction
         playlists.clearEntries(playlistId)
-        playlists.insertEntries(ids.mapIndexed { i, trackId -> PlaylistTrackEntity(playlistId, i, trackId) })
+        playlists.insertEntries(entries.mapIndexed { i, entry -> entry.copy(position = i) })
         playlists.touch(playlistId, clock())
         refreshOwnCover(playlistId)
     }
@@ -243,9 +239,21 @@ class LibraryRepository(
         tracks.sourceIdsWithArtwork(provider.id).toHashSet()
 
     /**
-     * Makes a playlist match what its source lists now, in one transaction. Order and
-     * duplicates follow the source; tracks that left the playlist stay in the library.
-     * Returns how many tracks came in and went out, or null when nothing changed.
+     * What a resync to [items] would change, without changing anything: null when the
+     * source lists the same songs in the same order. Songs the user added are left out.
+     */
+    suspend fun previewResync(id: Long, items: List<ImportedTrack>): SyncChange? {
+        val before = playlists.entries(id).filterNot { it.userAdded }.map { it.trackId }
+        // A song not in the library yet gets a stand-in id below zero, one per position.
+        val after = items.mapIndexed { i, item -> findTrackId(item) ?: -(i + 1L) }
+        return if (after == before) null else SyncChange.between(before, after)
+    }
+
+    /**
+     * Makes a playlist match what its source lists now, in one transaction. The source's
+     * songs follow its order and duplicates; songs the user added keep their places, and the
+     * source's move down around them. Tracks that left stay in the library. Returns how many
+     * tracks came in and went out, or null when nothing changed.
      */
     suspend fun resyncPlaylist(id: Long, items: List<ImportedTrack>, artworkUrl: String?): SyncChange? =
         database.withTransaction {
@@ -253,14 +261,20 @@ class LibraryRepository(
             // The cover may change without the tracks changing; the name is left alone,
             // since the user may have renamed the playlist.
             artworkUrl?.let { playlists.setArtwork(id, it) }
-            val before = playlists.trackIds(id)
-            val after = items.map { findOrInsertTrack(it, now) }
-            if (after == before) return@withTransaction null
+            val current = playlists.entries(id)
+            val source = items.map { findOrInsertTrack(it, now) }
+            val merged = mergeUserEntries(current, source)
+            if (merged.map { it.trackId to it.userAdded } == current.map { it.trackId to it.userAdded }) return@withTransaction null
             playlists.clearEntries(id)
-            playlists.insertEntries(after.mapIndexed { i, trackId -> PlaylistTrackEntity(id, i, trackId) })
+            playlists.insertEntries(merged.mapIndexed { i, entry -> entry.copy(playlistId = id, position = i) })
             playlists.touch(id, now)
-            SyncChange.between(before, after)
+            SyncChange.between(current.filterNot { it.userAdded }.map { it.trackId }, source)
         }
+
+    /** The library id of [item] when it is already saved; saves nothing. */
+    private suspend fun findTrackId(item: ImportedTrack): Long? =
+        item.provider?.let { provider -> item.externalId?.let { tracks.trackIdBySource(provider, it) } }
+            ?: tracks.trackIdByKeys(textKey(item.title), textKey(item.artist))
 
     private suspend fun findOrInsertTrack(item: ImportedTrack, now: Long, exact: Boolean = false): Long {
         val titleKey = textKey(item.title)
@@ -313,6 +327,29 @@ class LibraryRepository(
 
 /** `source_provider` of playlists made in Muteify. */
 const val LOCAL_SOURCE = "local"
+
+/**
+ * The source's songs ([source], in its order) around the songs the user added to [current]:
+ * each of the user's keeps its index, and the source's fill the other places in order, so a
+ * source song at the index of one of the user's moves down one place. User songs past the
+ * new end go last, in their order.
+ */
+internal fun mergeUserEntries(current: List<PlaylistTrackEntity>, source: List<Long>): List<PlaylistTrackEntity> {
+    val playlistId = current.firstOrNull()?.playlistId ?: 0
+    val user = current.withIndex().filter { it.value.userAdded }
+    val result = ArrayList<PlaylistTrackEntity>(source.size + user.size)
+    var u = 0
+    var s = 0
+    while (u < user.size || s < source.size) {
+        val userFirst = u < user.size && (s >= source.size || user[u].index <= result.size)
+        if (userFirst) {
+            result += user[u++].value
+        } else {
+            result += PlaylistTrackEntity(playlistId, 0, source[s++])
+        }
+    }
+    return result
+}
 
 /** Result of a resync that changed the playlist; [added]/[removed] count tracks, not positions. */
 data class SyncChange(val added: Int, val removed: Int) {
