@@ -70,6 +70,8 @@ stay in a local database on the device.
 - A playlist's header takes its cover's color, and the cover shrinks as you scroll. Under
   the title: who made it and the total length. Search inside a playlist by title, artist
   or album, accents ignored.
+- At the end of a playlist, Similar songs mixes the radios of a few of its songs into ten
+  it does not have yet; refresh for ten others, or search any song, and add each with +.
 - The playlist, album or artist that is playing is marked with an equalizer. Tapping the
   song already playing opens Now Playing instead of restarting it.
 - Touch and hold a song, or tap its ⋮, to open its sheet: like it, add it to a playlist,

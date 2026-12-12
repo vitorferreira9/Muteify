@@ -430,6 +430,15 @@
     <string name="settings_download_used">Used by downloads</string>
     <string name="playlist_search">Find in playlist</string>
     <string name="playlist_search_empty">No song matches “%1$s”.</string>
+    <string name="similar_songs_title">Similar songs</string>
+    <string name="similar_songs_subtitle">A mix of this playlist, to add to it</string>
+    <string name="similar_songs_refresh">Other suggestions</string>
+    <string name="similar_songs_search">Search a song to add</string>
+    <string name="similar_songs_add">Add to this playlist</string>
+    <string name="similar_songs_added">Added to this playlist</string>
+    <string name="similar_songs_empty">Add songs to this playlist to see suggestions.</string>
+    <string name="similar_songs_no_results">No new song found.</string>
+    <string name="similar_songs_error">Could not load suggestions. Check your connection.</string>
 
     <!-- Other versions of a song -->
     <string name="versions_explore">Explore other versions</string>

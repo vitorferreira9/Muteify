@@ -1,5 +1,6 @@
 package com.muteify.app.feature.importer
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,16 +20,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +68,7 @@ import com.muteify.app.core.design.GroupLabel
 import com.muteify.app.core.design.GroupRow
 import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.logo
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.RowGroup
 import com.muteify.app.core.design.ScreenTitle
@@ -187,11 +187,8 @@ private fun LinkForm(state: ImportUiState, viewModel: ImportViewModel) {
             MusicProvider.entries.forEachIndexed { index, provider ->
                 if (index > 0) GroupDivider()
                 GroupRow(
-                    icon = when (provider) {
-                        MusicProvider.SPOTIFY -> Icons.Outlined.MusicNote
-                        MusicProvider.YOUTUBE -> Icons.Outlined.SmartDisplay
-                        MusicProvider.YOUTUBE_MUSIC -> Icons.Outlined.Album
-                    },
+                    icon = null,
+                    logo = painterResource(provider.logo),
                     title = provider.label,
                     subtitle = stringResource(
                         if (provider == MusicProvider.YOUTUBE) R.string.import_source_youtube_kinds else R.string.import_source_music_kinds,
@@ -272,7 +269,7 @@ private fun DetectedTag(link: ImportLink) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(MuteifyColors.Lime))
+        Image(painterResource(provider.logo), null, Modifier.size(16.dp))
         Text(
             metaLine(provider.label, stringResource(kind)),
             style = MaterialTheme.typography.labelMedium,
@@ -338,7 +335,7 @@ private fun PreviewHeader(preview: ImportedPlaylist, state: ImportUiState, viewM
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(MuteifyColors.Lime))
+                Image(painterResource(preview.provider.logo), null, Modifier.size(16.dp))
                 Text(preview.provider.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             Text(

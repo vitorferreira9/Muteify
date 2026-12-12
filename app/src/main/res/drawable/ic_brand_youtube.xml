@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- YouTube's mark: a white play triangle on a red rounded rectangle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF0000"
+        android:pathData="M5,4.8H19A4.5,4.5 0,0 1,23.5 9.3V14.7A4.5,4.5 0,0 1,19 19.2H5A4.5,4.5 0,0 1,0.5 14.7V9.3A4.5,4.5 0,0 1,5 4.8Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M9.6,8.9L15.6,12L9.6,15.1Z" />
+</vector>

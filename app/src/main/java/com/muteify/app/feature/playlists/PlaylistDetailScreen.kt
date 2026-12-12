@@ -71,6 +71,13 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val shuffleMode by viewModel.shuffleMode.collectAsStateWithLifecycle()
+    val similar = appViewModel(key = "similar-$playlistId") {
+        SimilarSongsViewModel(it.suggestions, it.library, it.radio, it.player, playlistId)
+    }
+    val similarMix by similar.mix.collectAsStateWithLifecycle()
+    val similarRefreshing by similar.refreshing.collectAsStateWithLifecycle()
+    val similarResults by similar.results.collectAsStateWithLifecycle()
+    val similarAdded by similar.added.collectAsStateWithLifecycle()
     var renaming by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -186,6 +193,8 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                 },
             )
         }
+        // Songs to add, below the playlist's own; hidden while finding a song in it.
+        if (!searching) similarSongs(similar, similarMix, similarRefreshing, similarResults, similarAdded, playback)
     }
 
     if (choosingQuality) {

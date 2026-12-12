@@ -16,6 +16,9 @@ object PlaybackSource {
 
     fun mix(artistId: Long) = "mix:$artistId"
 
+    /** The songs suggested at the end of a playlist. */
+    fun similar(playlistId: Long) = "similar:$playlistId"
+
     /** An artist's or album's YouTube Music page, by its browse id. */
     fun remote(browseId: String) = "yt:$browseId"
 

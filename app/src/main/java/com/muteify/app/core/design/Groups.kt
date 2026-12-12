@@ -1,5 +1,6 @@
 package com.muteify.app.core.design
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +64,7 @@ fun GroupDivider() {
  */
 @Composable
 fun GroupRow(
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
@@ -70,6 +72,8 @@ fun GroupRow(
     onCheckedChange: (Boolean) -> Unit = {},
     highlight: Boolean = false,
     trailing: @Composable () -> Unit = {},
+    /** Drawn in place of [icon]'s circle: a service's logo. */
+    logo: Painter? = null,
 ) {
     val interaction = when {
         checked != null -> Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
@@ -83,11 +87,18 @@ fun GroupRow(
             .padding(horizontal = Spacing.lg, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(36.dp).clip(CircleShape).background(if (highlight) MuteifyColors.Lime else MuteifyColors.SurfaceHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, tint = if (highlight) MuteifyColors.OnLime else MuteifyColors.LimeSoft, modifier = Modifier.size(20.dp))
+        if (logo != null) {
+            // A service's own mark, in its own colors.
+            Image(logo, null, Modifier.size(36.dp))
+        } else {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(if (highlight) MuteifyColors.Lime else MuteifyColors.SurfaceHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (icon != null) {
+                    Icon(icon, null, tint = if (highlight) MuteifyColors.OnLime else MuteifyColors.LimeSoft, modifier = Modifier.size(20.dp))
+                }
+            }
         }
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f)) {
