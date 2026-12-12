@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/vitorferreira9/Muteify/compare/v0.19.0...v0.20.0) (2026-12-12)
+
+
+### Features
+
+* touch and hold a song to open its options ([6746a76](https://github.com/vitorferreira9/Muteify/commit/6746a76409eb49b5069fc1ed3dab8d649c98d333))
+
 ## [0.19.0](https://github.com/vitorferreira9/Muteify/compare/v0.18.0...v0.19.0) (2026-12-12)
 
 
