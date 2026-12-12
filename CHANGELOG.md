@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.22.0](https://github.com/vitorferreira9/Muteify/compare/v0.21.0...v0.22.0) (2026-12-12)
+
+
+### Features
+
+* add songs to imported playlists and keep them through updates ([ecc0c1f](https://github.com/vitorferreira9/Muteify/commit/ecc0c1fcd85459b7ecb8db9c993d0a3f8ad57eed))
+
+
+### Bug Fixes
+
+* a version picked in Other versions is saved as itself ([3923ccb](https://github.com/vitorferreira9/Muteify/commit/3923ccb78f9854c55bced9fd1736a361d1c1385a))
+
 ## [0.21.0](https://github.com/vitorferreira9/Muteify/compare/v0.20.0...v0.21.0) (2026-12-12)
 
 
