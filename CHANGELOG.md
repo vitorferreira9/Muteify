@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/vitorferreira9/Muteify/compare/v0.20.0...v0.21.0) (2026-12-12)
+
+
+### Features
+
+* explore other versions of a song from its sheet ([7245322](https://github.com/vitorferreira9/Muteify/commit/7245322106106c7cf640c489804541b65120826a))
+
 ## [0.20.0](https://github.com/vitorferreira9/Muteify/compare/v0.19.0...v0.20.0) (2026-12-12)
 
 
