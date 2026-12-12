@@ -249,7 +249,7 @@ internal fun SongRow(
         highlighted = playing,
         modifier = Modifier.padding(horizontal = Spacing.md),
     ) {
-        TrackMenu(queueItem = { queueItem() })
+        TrackMenu(song.title, song.artistLine, song.thumbnailUrl, queueItem = { queueItem() })
     }
 }
 

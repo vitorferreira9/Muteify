@@ -43,6 +43,7 @@ import com.muteify.app.appViewModel
 import com.muteify.app.core.common.mosaicUrls
 import com.muteify.app.core.design.FullScreenMessage
 import com.muteify.app.core.design.MuteifyColors
+import com.muteify.app.core.design.SheetOption
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.domain.model.Track
@@ -158,7 +159,6 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
         itemsIndexed(shown, key = { _, entry -> entry.position }) { i, entry ->
             TrackListItem(
                 entry.track,
-                viewModel::toggleFavorite,
                 Modifier
                     .padding(horizontal = Spacing.md)
                     .then(if (playlist.isLocal && !searching) reorder.itemModifier(this, entry.position) else Modifier),
@@ -169,10 +169,12 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                 onClick = { viewModel.play(shown, ready.missing, i) },
                 moreActions = { close ->
                     if (playlist.isLocal) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.remove_from_playlist), color = MuteifyColors.Error) },
-                            leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, null, tint = MuteifyColors.Error) },
+                        SheetOption(
+                            stringResource(R.string.remove_from_playlist),
                             onClick = { close(); viewModel.remove(i) },
+                            icon = Icons.Outlined.RemoveCircleOutline,
+                            color = MuteifyColors.Error,
+                            iconTint = MuteifyColors.Error,
                         )
                     }
                 },

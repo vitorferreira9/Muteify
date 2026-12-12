@@ -267,7 +267,7 @@ fun LibraryScreen(
                     EmptyState(Icons.Outlined.FavoriteBorder, stringResource(R.string.favorites_empty_title), stringResource(R.string.favorites_empty_message))
                 }
                 items(state.favorites, key = { it.id }) { track ->
-                    TrackListItem(track, viewModel::toggleFavorite, rowModifier)
+                    TrackListItem(track, rowModifier)
                 }
             }
         }

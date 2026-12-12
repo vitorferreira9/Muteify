@@ -12,13 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +48,6 @@ import com.muteify.app.core.design.playlistArtworkSeed
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.domain.catalog.RemotePodcast
 import com.muteify.app.domain.catalog.RemoteSong
-import com.muteify.app.feature.common.AddToPlaylistDialog
 import com.muteify.app.feature.common.MuteifyTextField
 import com.muteify.app.feature.common.TrackMenu
 import com.muteify.app.navigation.BottomBarClearance
@@ -68,23 +63,13 @@ fun SearchScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val remote by viewModel.remote.collectAsStateWithLifecycle()
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
-    val playlists by viewModel.ownPlaylists.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
-    val notice by viewModel.notice.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf<RemoteSong?>(null) }
-    val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val explore = appViewModel { ExploreViewModel(it.explore, it.catalog) }
     val exploreState by explore.state.collectAsStateWithLifecycle()
     var pickingCountry by rememberSaveable { mutableStateOf(false) }
     val language = LocalConfiguration.current.locales[0].language
     LaunchedEffect(language) { explore.start(language) }
-    LaunchedEffect(notice) {
-        notice?.let {
-            snackbar.showSnackbar(it.resolve(context))
-            viewModel.noticeShown()
-        }
-    }
     // Leaves the field once the user moves on (plays, scrolls, presses Search). If it kept
     // focus, the keyboard would come back each time a sheet over this screen closed.
     val focus = LocalFocusManager.current
@@ -104,13 +89,7 @@ fun SearchScreen(
         onOpenPodcast(podcast.browseId, podcast.title)
     }
     val moreActions: @Composable (RemoteSong) -> Unit = { item ->
-        TrackMenu(queueItem = { viewModel.queueItemFor(item) }) { close ->
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.add_to_playlist)) },
-                leadingIcon = { Icon(Icons.Outlined.AddCircleOutline, null) },
-                onClick = { close(); adding = item },
-            )
-        }
+        TrackMenu(item.title, item.artistLine, item.thumbnailUrl, queueItem = { viewModel.queueItemFor(item) })
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -239,8 +218,8 @@ fun SearchScreen(
             }
 
             // 3. Songs on the device: kept ones, then ones only played before.
-            localTracks(R.string.in_your_library, "t", state.tracks, playback, viewModel::toggleFavorite, viewModel::playLocal)
-            localTracks(R.string.search_played_before, "h", state.played, playback, viewModel::toggleFavorite, viewModel::playLocal)
+            localTracks(R.string.in_your_library, "t", state.tracks, playback, viewModel::playLocal)
+            localTracks(R.string.search_played_before, "h", state.played, playback, viewModel::playLocal)
             if (state.playlists.isNotEmpty()) {
                 item { ListSectionHeader(stringResource(R.string.search_your_playlists)) }
                 items(state.playlists, key = { "p-${it.id}" }) { playlist ->
@@ -290,7 +269,6 @@ fun SearchScreen(
                 else -> Unit
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp))
     }
 
     if (pickingCountry) {
@@ -301,22 +279,6 @@ fun SearchScreen(
                 explore.selectCountry(it)
             },
             onDismiss = { pickingCountry = false },
-        )
-    }
-
-    adding?.let { item ->
-        AddToPlaylistDialog(
-            trackTitle = item.title,
-            playlists = playlists,
-            onDismiss = { adding = null },
-            onPick = {
-                viewModel.addTo(item, it)
-                adding = null
-            },
-            onCreate = {
-                viewModel.createAndAdd(it, item)
-                adding = null
-            },
         )
     }
 }

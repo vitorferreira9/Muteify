@@ -273,7 +273,6 @@ internal fun LazyListScope.localTracks(
     keyPrefix: String,
     tracks: List<Track>,
     playback: PlaybackState,
-    onToggleFavorite: (Track) -> Unit,
     onPlay: (Track) -> Unit,
 ) {
     if (tracks.isEmpty()) return
@@ -281,7 +280,6 @@ internal fun LazyListScope.localTracks(
     items(tracks.take(MAX_LOCAL), key = { "$keyPrefix-${it.id}" }) { track ->
         TrackListItem(
             track,
-            onToggleFavorite,
             Modifier.padding(horizontal = Spacing.md),
             playing = playback.isCurrent(PlaybackSource.SEARCH, track.id),
             onClick = { onPlay(track) },

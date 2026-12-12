@@ -1,6 +1,11 @@
 package com.muteify.app.feature.player
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +78,7 @@ fun NowPlayingScreen(
     val item = state.current ?: return
     BackHandler(onBack = onCollapse)
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
     val lyrics = rememberLyrics(item)
     val openQueue = { showQueue = true }
     if (showQueue) QueueSheet(state, controller, onDismiss = { showQueue = false })
@@ -94,7 +100,9 @@ fun NowPlayingScreen(
             val lyricsColor = animatedCoverColor(item.artworkUrl)
             val lyricsCard = @Composable { modifier: Modifier ->
                 // Podcast episodes have no lyrics: no card at all.
-                if (!item.episode) LyricsCard(lyrics, state.positionMs, controller::seekTo, lyricsColor, modifier)
+                if (!item.episode) {
+                    LyricsCard(lyrics, state.positionMs, controller::seekTo, lyricsColor, { showLyrics = true }, modifier)
+                }
             }
             if (wide) {
                 Column(Modifier.fillMaxSize()) {
@@ -136,6 +144,14 @@ fun NowPlayingScreen(
                     lyricsCard(Modifier.widthIn(max = MaxDetailsWidth).padding(bottom = Spacing.xl))
                 }
             }
+        }
+        val lyricsOpen = showLyrics && !item.episode && lyrics is LyricsUiState.Found
+        AnimatedVisibility(
+            visible = lyricsOpen,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+        ) {
+            LyricsFullScreen(item, lyrics, state, controller, animatedCoverColor(item.artworkUrl)) { showLyrics = false }
         }
     }
 }

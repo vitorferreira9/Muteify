@@ -128,10 +128,6 @@ class PlaylistDetailViewModel(
 
     fun cycleShuffle() = player.cycleShuffleFor(PlaybackSource.playlist(playlistId))
 
-    fun toggleFavorite(track: Track) {
-        viewModelScope.launch { library.setFavorite(track.id, !track.isFavorite) }
-    }
-
     fun remove(index: Int) {
         viewModelScope.launch { library.removeFromPlaylist(playlistId, index) }
     }

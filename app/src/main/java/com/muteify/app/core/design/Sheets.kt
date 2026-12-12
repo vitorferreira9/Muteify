@@ -45,6 +45,7 @@ fun SheetOption(
     icon: ImageVector? = null,
     selected: Boolean = false,
     color: Color = MuteifyColors.TextPrimary,
+    iconTint: Color? = null,
 ) {
     Row(
         Modifier
@@ -55,7 +56,7 @@ fun SheetOption(
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = MuteifyColors.TextSecondary, modifier = Modifier.padding(horizontal = 10.dp))
+            Icon(icon, null, tint = iconTint ?: MuteifyColors.TextSecondary, modifier = Modifier.padding(horizontal = 10.dp))
         }
         Text(
             label,

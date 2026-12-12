@@ -250,6 +250,8 @@
     <string name="track_options">Opções da música</string>
     <string name="play_next">Tocar a seguir</string>
     <string name="add_to_queue">Adicionar à fila</string>
+    <string name="toast_liked">Adicionada às músicas curtidas</string>
+    <string name="toast_unliked">Removida das músicas curtidas</string>
     <string name="toast_play_next">Vai tocar a seguir</string>
     <string name="toast_added_to_queue">Adicionada à fila</string>
 
@@ -305,6 +307,8 @@
     <string name="lyrics_missing">Letra não encontrada para esta música.</string>
     <string name="lyrics_instrumental">Instrumental: sem letra.</string>
     <string name="lyrics_credit">Letras: LRCLIB</string>
+    <string name="lyrics_expand">Ver letra em tela cheia</string>
+    <string name="lyrics_collapse">Fechar letra</string>
 
     <!-- Devices -->
     <string name="devices_description">Dispositivos: tocando em %1$s</string>

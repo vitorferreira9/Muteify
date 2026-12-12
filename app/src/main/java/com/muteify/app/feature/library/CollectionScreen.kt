@@ -88,7 +88,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                                 playback.current?.videoId == song.videoId,
                             modifier = Modifier.padding(horizontal = Spacing.md),
                         ) {
-                            TrackMenu(queueItem = { song })
+                            TrackMenu(song.title, song.artist, song.artworkUrl, queueItem = { song })
                         }
                     }
                 }
@@ -108,7 +108,6 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
         itemsIndexed(list, key = { _, t -> t.id }) { index, track ->
             TrackListItem(
                 track,
-                viewModel::toggleFavorite,
                 Modifier.padding(horizontal = Spacing.md),
                 index = index + 1,
                 playing = playback.isCurrent(viewModel.source, track.id),

@@ -14,17 +14,15 @@ import androidx.compose.ui.unit.dp
 import com.muteify.app.R
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.common.metaLine
-import com.muteify.app.core.design.FavoriteButton
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.domain.model.Track
 
-/** Track row with duration and a favorite toggle that writes straight to Room. */
+/** Track row with duration and the "⋮" sheet, where the song is liked or queued. */
 @Composable
 fun TrackListItem(
     track: Track,
-    onToggleFavorite: (Track) -> Unit,
     modifier: Modifier = Modifier,
     index: Int? = null,
     unavailable: Boolean = false,
@@ -61,8 +59,11 @@ fun TrackListItem(
         track.durationMs?.let {
             Text(formatDuration(it), style = MaterialTheme.typography.labelMedium, color = MuteifyColors.TextTertiary)
         }
-        FavoriteButton(track.isFavorite, onToggle = { onToggleFavorite(track) })
         TrackMenu(
+            title = track.title,
+            subtitle = metaLine(track.artist, track.album),
+            artworkUrl = track.artworkUrl,
+            trackId = track.id,
             queueItem = { track.toQueueItem() },
             enabled = !unavailable,
             moreActions = moreActions,

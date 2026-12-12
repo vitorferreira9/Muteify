@@ -215,18 +215,7 @@ class SearchViewModel(
     val recentSearches: StateFlow<List<String>> =
         preferences.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val ownPlaylists: StateFlow<List<PlaylistSummary>> =
-        library.observeLocalPlaylists().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     val playback: StateFlow<PlaybackState> = player.state
-
-    private val _notice = MutableStateFlow<UiText?>(null)
-    /** Short confirmation after adding a song, shown as a snackbar. */
-    val notice: StateFlow<UiText?> = _notice.asStateFlow()
-
-    fun noticeShown() {
-        _notice.value = null
-    }
 
     /** Fills the field, from a recent search or a genre tile. */
     fun search(text: String) {
@@ -251,10 +240,6 @@ class SearchViewModel(
         if (q.isNotEmpty()) viewModelScope.launch { preferences.addRecentSearch(q) }
     }
 
-    fun toggleFavorite(track: Track) {
-        viewModelScope.launch { library.setFavorite(track.id, !track.isFavorite) }
-    }
-
     fun playLocal(track: Track) {
         remember()
         player.play(listOf(track.toQueueItem()), 0, PlaybackSource.SEARCH)
@@ -271,21 +256,6 @@ class SearchViewModel(
         val track = item.toImported()
         val id = library.trackIdFor(track)
         return QueueItem(id, track.title, track.artist, track.artworkUrl, track.durationMs)
-    }
-
-    fun addTo(item: RemoteSong, playlist: PlaylistSummary) {
-        viewModelScope.launch {
-            library.addToPlaylist(playlist.id, item.toImported())
-            _notice.value = UiText.of(R.string.search_added_to, playlist.name)
-        }
-    }
-
-    fun createAndAdd(name: String, item: RemoteSong) {
-        viewModelScope.launch {
-            val id = library.createPlaylist(name)
-            library.addToPlaylist(id, item.toImported())
-            _notice.value = UiText.of(R.string.search_playlist_created, name)
-        }
     }
 
     private fun RemoteSong.toImported() = YouTubeImporter.toTrack(this, MusicProvider.YOUTUBE_MUSIC, album)

@@ -244,6 +244,8 @@
     <string name="track_options">Song options</string>
     <string name="play_next">Play next</string>
     <string name="add_to_queue">Add to queue</string>
+    <string name="toast_liked">Added to Liked Songs</string>
+    <string name="toast_unliked">Removed from Liked Songs</string>
     <string name="toast_play_next">Plays next</string>
     <string name="toast_added_to_queue">Added to queue</string>
 
@@ -297,6 +299,8 @@
     <string name="lyrics_missing">Lyrics not found for this song.</string>
     <string name="lyrics_instrumental">Instrumental: no lyrics.</string>
     <string name="lyrics_credit">Lyrics: LRCLIB</string>
+    <string name="lyrics_expand">Show lyrics full screen</string>
+    <string name="lyrics_collapse">Close lyrics</string>
 
     <!-- Devices -->
     <string name="devices_description">Devices: playing on %1$s</string>

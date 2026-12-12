@@ -76,10 +76,6 @@ class LibraryViewModel(private val library: LibraryRepository) : ViewModel() {
     fun createPlaylist(name: String, onCreated: (Long) -> Unit) {
         viewModelScope.launch { onCreated(library.createPlaylist(name)) }
     }
-
-    fun toggleFavorite(track: Track) {
-        viewModelScope.launch { library.setFavorite(track.id, !track.isFavorite) }
-    }
 }
 
 /** Tracks of one artist or album. */
@@ -125,10 +121,6 @@ class CollectionViewModel(
                     .fold(onSuccess = { PopularSongs.Loaded(it) }, onFailure = { PopularSongs.Failed })
             }
         }
-    }
-
-    fun toggleFavorite(track: Track) {
-        viewModelScope.launch { library.setFavorite(track.id, !track.isFavorite) }
     }
 
     /** Plays the page's library songs from [index]. */

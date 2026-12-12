@@ -6,23 +6,31 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.muteify.app.R
 import com.muteify.app.appContainer
@@ -61,7 +69,7 @@ private val SyncedHeight = 380.dp
 /**
  * Card below the player controls, on the cover's [color] like the mini player. Synced lyrics
  * follow the song, with the line being sung in full white; tapping a line jumps there. Plain
- * lyrics are shown whole.
+ * lyrics are shown whole. Once lyrics are found, [onExpand] opens them full screen.
  */
 @Composable
 fun LyricsCard(
@@ -69,6 +77,7 @@ fun LyricsCard(
     positionMs: Long,
     onSeek: (Long) -> Unit,
     color: Color,
+    onExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -79,18 +88,34 @@ fun LyricsCard(
             .padding(vertical = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Text(
-            stringResource(R.string.lyrics_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MuteifyColors.OnMedia,
-            modifier = Modifier.padding(horizontal = Spacing.lg),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.xs).height(32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.lyrics_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MuteifyColors.OnMedia,
+                modifier = Modifier.weight(1f),
+            )
+            val expandable = (lyrics as? LyricsUiState.Found)?.lyrics.let { it is Lyrics.Synced || it is Lyrics.Plain }
+            if (expandable) {
+                IconButton(onClick = onExpand) {
+                    Icon(
+                        Icons.Filled.OpenInFull,
+                        stringResource(R.string.lyrics_expand),
+                        tint = MuteifyColors.OnMedia,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
         when (lyrics) {
             LyricsUiState.Loading -> Note(stringResource(R.string.lyrics_loading))
             LyricsUiState.Missing -> Note(stringResource(R.string.lyrics_missing))
             is LyricsUiState.Found -> when (val l = lyrics.lyrics) {
-                is Lyrics.Synced -> SyncedLines(l, positionMs, onSeek)
+                is Lyrics.Synced -> SyncedLines(l, positionMs, onSeek, Modifier.height(SyncedHeight), SyncedHeight)
                 is Lyrics.Plain -> Text(
                     l.text,
                     style = MaterialTheme.typography.titleMedium,
@@ -111,7 +136,7 @@ fun LyricsCard(
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyLarge,
@@ -120,17 +145,29 @@ private fun Note(text: String) {
     )
 }
 
+/**
+ * Synced lines, scrolled so the line being sung sits near the top. With [scrollable] the
+ * listener may scroll freely; the next line change brings the sung line back.
+ */
 @Composable
-private fun SyncedLines(lyrics: Lyrics.Synced, positionMs: Long, onSeek: (Long) -> Unit) {
+internal fun SyncedLines(
+    lyrics: Lyrics.Synced,
+    positionMs: Long,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier,
+    viewportHeight: Dp,
+    scrollable: Boolean = false,
+) {
     val current = lyrics.lineAt(positionMs)
     val listState = rememberLazyListState()
-    // Keep the line being sung near the top third of the card.
-    LaunchedEffect(current) { listState.animateScrollToItem((current - 1).coerceAtLeast(0)) }
+    LaunchedEffect(current) {
+        if (!listState.isScrollInProgress) listState.animateScrollToItem((current - 1).coerceAtLeast(0))
+    }
     LazyColumn(
         state = listState,
-        userScrollEnabled = false,
-        contentPadding = PaddingValues(bottom = SyncedHeight / 2),
-        modifier = Modifier.fillMaxWidth().height(SyncedHeight),
+        userScrollEnabled = scrollable,
+        contentPadding = PaddingValues(bottom = viewportHeight / 2),
+        modifier = modifier.fillMaxWidth(),
     ) {
         itemsIndexed(lyrics.lines) { i, line ->
             val color by animateColorAsState(

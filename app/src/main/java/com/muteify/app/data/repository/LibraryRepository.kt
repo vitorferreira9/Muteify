@@ -148,6 +148,13 @@ class LibraryRepository(
         refreshOwnCover(playlistId)
     }
 
+    /** Appends a library track to the end of a playlist. */
+    suspend fun addTrackToPlaylist(playlistId: Long, trackId: Long) = database.withTransaction {
+        playlists.insertEntries(listOf(PlaylistTrackEntity(playlistId, playlists.nextPosition(playlistId), trackId)))
+        playlists.touch(playlistId, clock())
+        refreshOwnCover(playlistId)
+    }
+
     /** Removes the entry at [index] (playlist order); later entries move up one place. */
     suspend fun removeFromPlaylist(playlistId: Long, index: Int) = rewriteEntries(playlistId) { ids ->
         if (index in ids.indices) ids.removeAt(index)
