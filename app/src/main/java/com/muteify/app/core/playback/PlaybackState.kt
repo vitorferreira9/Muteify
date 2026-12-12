@@ -26,6 +26,11 @@ data class QueueItem(
     val episode: Boolean = false,
     /** Added by Smart Shuffle between the list's songs; leaves the queue when it is turned off. */
     val smart: Boolean = false,
+    /**
+     * A version the user picked (a live take, a clip): saved as its own track, never merged
+     * into a library song with the same title and artist.
+     */
+    val exactVersion: Boolean = false,
 ) {
     /** Saved in the library; a suggestion is not until its turn comes. */
     val isSaved: Boolean get() = trackId > 0

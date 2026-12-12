@@ -189,7 +189,12 @@ class LibraryRepository(
     }
 
     /** Library id for a track from a provider, adding it to the library when new. */
-    suspend fun trackIdFor(item: ImportedTrack): Long = database.withTransaction { findOrInsertTrack(item, clock()) }
+    /**
+     * The library id of [item], saving it when new. With [exact], only the same video counts:
+     * a live take or clip of a song already saved becomes a track of its own.
+     */
+    suspend fun trackIdFor(item: ImportedTrack, exact: Boolean = false): Long =
+        database.withTransaction { findOrInsertTrack(item, clock(), exact) }
 
     /** Saved playlist imported from [url], if any. */
     suspend fun playlistIdBySource(url: String): Long? = playlists.idBySourceUrl(url)
@@ -257,12 +262,12 @@ class LibraryRepository(
             SyncChange.between(before, after)
         }
 
-    private suspend fun findOrInsertTrack(item: ImportedTrack, now: Long): Long {
+    private suspend fun findOrInsertTrack(item: ImportedTrack, now: Long, exact: Boolean = false): Long {
         val titleKey = textKey(item.title)
         val artistKey = textKey(item.artist)
         val existing = item.provider?.let { provider ->
             item.externalId?.let { tracks.trackIdBySource(provider, it) }
-        } ?: tracks.trackIdByKeys(titleKey, artistKey)
+        } ?: if (exact) null else tracks.trackIdByKeys(titleKey, artistKey)
         if (existing != null) {
             item.artworkUrl?.let { tracks.fillArtwork(existing, it) }
             return existing

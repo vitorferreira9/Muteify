@@ -90,7 +90,7 @@ internal fun VersionsSheet(title: String, artist: String, onDismiss: () -> Unit)
                                 version = version,
                                 playing = version.song.videoId == playingVideo,
                                 onPlay = {
-                                    player.play(container.radio.queueItems(listOf(version.song)), 0, PlaybackSource.SEARCH)
+                                    player.play(container.radio.queueItems(listOf(version.song), exactVersion = true), 0, PlaybackSource.SEARCH)
                                     onDismiss()
                                 },
                             )
@@ -121,7 +121,7 @@ private fun VersionRow(version: SongVersion, playing: Boolean, onPlay: () -> Uni
             song.title,
             song.artistLine,
             song.thumbnailUrl,
-            queueItem = { radio.queueItems(listOf(song)).single() },
+            queueItem = { radio.queueItems(listOf(song), exactVersion = true).single() },
             state = menu,
             showVersions = false,
         )

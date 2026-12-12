@@ -138,9 +138,11 @@ private data class SavedItem(
     val suggested: Boolean = false,
     val episode: Boolean = false,
     val smart: Boolean = false,
+    val exactVersion: Boolean = false,
 ) {
     constructor(item: QueueItem) : this(
         item.trackId, item.title, item.artist, item.artworkUrl, item.durationMs, item.videoId, item.suggested, item.episode, item.smart,
+        item.exactVersion,
     )
 
     fun toItem() = QueueItem(
@@ -153,6 +155,7 @@ private data class SavedItem(
         suggested = suggested,
         episode = episode,
         smart = smart,
+        exactVersion = exactVersion,
     )
 }
 

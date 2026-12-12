@@ -62,6 +62,17 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun exactVersionIsItsOwnTrack() = runTest {
+        val studio = ImportedTrack("Oceano", "Djavan", provider = "youtube_music", externalId = "studio")
+        val live = studio.copy(album = "Djavan Ao Vivo", externalId = "live")
+        val studioId = repository.trackIdFor(studio)
+        assertEquals("Same title and artist reuses the song", studioId, repository.trackIdFor(live))
+        val liveId = repository.trackIdFor(live.copy(externalId = "live2"), exact = true)
+        assertTrue("A picked version is saved apart", liveId != studioId)
+        assertEquals(liveId, repository.trackIdFor(live.copy(externalId = "live2"), exact = true))
+    }
+
+    @Test
     fun favoritesAndDeletion() = runTest {
         val id = repository.saveImportedPlaylist("P", MusicProvider.SPOTIFY, URL, listOf(ImportedTrack("T", "A")))
         val trackId = repository.observePlaylistEntries(id).first().single().track.id

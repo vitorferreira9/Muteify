@@ -55,10 +55,11 @@ class MusicRadio(
     }
 
     /** YouTube Music songs (an artist's or album's) as a queue; each joins the library when it plays. */
-    fun queueItems(items: List<RemoteSong>): List<QueueItem> = items.map { toQueueItem(it, suggested = false) }
+    fun queueItems(items: List<RemoteSong>, exactVersion: Boolean = false): List<QueueItem> =
+        items.map { toQueueItem(it, suggested = false, exactVersion = exactVersion) }
 
     /** A song not yet in the library: saved by [trackIdFor] when its turn comes. */
-    private fun toQueueItem(item: RemoteSong, suggested: Boolean): QueueItem {
+    private fun toQueueItem(item: RemoteSong, suggested: Boolean, exactVersion: Boolean = false): QueueItem {
         val track = YouTubeImporter.toTrack(item, MusicProvider.YOUTUBE_MUSIC, album = item.album)
         pending[item.videoId] = track
         return QueueItem(
@@ -69,6 +70,7 @@ class MusicRadio(
             durationMs = track.durationMs,
             videoId = item.videoId,
             suggested = suggested,
+            exactVersion = exactVersion,
         )
     }
 
@@ -83,6 +85,6 @@ class MusicRadio(
             externalId = videoId,
             artworkUrl = item.artworkUrl,
         )
-        return library.trackIdFor(track)
+        return library.trackIdFor(track, exact = item.exactVersion)
     }
 }
