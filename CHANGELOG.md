@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/vitorferreira9/Muteify/compare/v0.18.0...v0.19.0) (2026-12-12)
+
+
+### Features
+
+* full-screen lyrics, and a song sheet in place of the ⋮ menu ([d9625b6](https://github.com/vitorferreira9/Muteify/commit/d9625b626614aa4d26f5a4f93c26c8eaa8771214))
+
 ## [0.18.0](https://github.com/vitorferreira9/Muteify/compare/v0.17.0...v0.18.0) (2026-12-11)
 
 
