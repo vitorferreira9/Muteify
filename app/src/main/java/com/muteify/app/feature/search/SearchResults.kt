@@ -3,6 +3,7 @@ package com.muteify.app.feature.search
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,11 +30,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -224,16 +230,35 @@ internal fun ArtistResultCard(artist: RemoteArtist, onClick: () -> Unit, modifie
 
 /** A song found by its lyrics: the usual row, then the line that matched. */
 @Composable
-internal fun LyricResultRow(match: LyricResult, playing: Boolean, onClick: () -> Unit, more: @Composable () -> Unit) {
+internal fun LyricResultRow(
+    match: LyricResult,
+    playing: Boolean,
+    onClick: () -> Unit,
+    more: @Composable (menu: MutableState<Boolean>) -> Unit,
+) {
     val item = match.item
-    Column(Modifier.padding(horizontal = Spacing.md).clip(Corners.Row).clickable(onClick = onClick)) {
+    val menu = remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Column(
+        Modifier
+            .padding(horizontal = Spacing.md)
+            .clip(Corners.Row)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menu.value = true
+                },
+                onLongClickLabel = stringResource(R.string.track_options),
+            ),
+    ) {
         TrackRow(
             title = item.title,
             subtitle = item.subtitle,
             artworkSeed = item.artworkSeed,
             artworkUrl = item.thumbnailUrl,
             highlighted = playing,
-        ) { more() }
+        ) { more(menu) }
         Row(
             Modifier.padding(start = Spacing.sm, end = Spacing.lg, bottom = Spacing.sm),
             verticalAlignment = Alignment.Top,

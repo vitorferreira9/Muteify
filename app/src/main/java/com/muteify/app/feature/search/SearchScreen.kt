@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,8 +89,8 @@ fun SearchScreen(
         viewModel.remember()
         onOpenPodcast(podcast.browseId, podcast.title)
     }
-    val moreActions: @Composable (RemoteSong) -> Unit = { item ->
-        TrackMenu(item.title, item.artistLine, item.thumbnailUrl, queueItem = { viewModel.queueItemFor(item) })
+    val moreActions: @Composable (RemoteSong, MutableState<Boolean>) -> Unit = { item, menu ->
+        TrackMenu(item.title, item.artistLine, item.thumbnailUrl, queueItem = { viewModel.queueItemFor(item) }, state = menu)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -170,7 +171,7 @@ fun SearchScreen(
                         match,
                         playing = playback.isRemote(match.item),
                         onClick = { viewModel.playRemote(match.item) },
-                        more = { moreActions(match.item) },
+                        more = { menu -> moreActions(match.item, menu) },
                     )
                 }
             } else if (loaded?.checkingLyrics == true) {
@@ -254,15 +255,17 @@ fun SearchScreen(
                             )
                         }
                         items(rest, key = { "yt-${it.videoId}" }) { item ->
+                            val menu = remember { mutableStateOf(false) }
                             TrackRow(
                                 title = item.title,
                                 subtitle = item.subtitle,
                                 artworkSeed = item.artworkSeed,
                                 artworkUrl = item.thumbnailUrl,
                                 onClick = { viewModel.playRemote(item) },
+                                onLongClick = { menu.value = true },
                                 highlighted = playback.isRemote(item),
                                 modifier = Modifier.padding(horizontal = Spacing.md),
-                            ) { moreActions(item) }
+                            ) { moreActions(item, menu) }
                         }
                     }
                 }

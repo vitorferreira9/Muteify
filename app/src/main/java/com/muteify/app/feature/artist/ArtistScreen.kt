@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -237,6 +239,7 @@ internal fun SongRow(
     queueItem: () -> QueueItem,
     showArtwork: Boolean = true,
 ) {
+    val menu = remember { mutableStateOf(false) }
     TrackRow(
         title = song.title,
         subtitle = metaLine(song.artistLine, song.durationMs?.let(::formatDuration)),
@@ -246,10 +249,11 @@ internal fun SongRow(
         // Every track of an album shares its cover, already shown in the header.
         artwork = if (showArtwork) null else ({}),
         onClick = onClick,
+        onLongClick = { menu.value = true },
         highlighted = playing,
         modifier = Modifier.padding(horizontal = Spacing.md),
     ) {
-        TrackMenu(song.title, song.artistLine, song.thumbnailUrl, queueItem = { queueItem() })
+        TrackMenu(song.title, song.artistLine, song.thumbnailUrl, queueItem = { queueItem() }, state = menu)
     }
 }
 

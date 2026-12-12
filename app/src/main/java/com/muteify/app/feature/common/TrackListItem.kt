@@ -7,6 +7,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
@@ -30,6 +33,10 @@ fun TrackListItem(
     downloaded: Boolean = false,
     playing: Boolean = false,
     onClick: (() -> Unit)? = null,
+    /** Opens the song's sheet; holding the row opens it unless [holdOpensMenu] is off. */
+    menu: MutableState<Boolean> = remember { mutableStateOf(false) },
+    /** Off where holding the row starts a drag, which opens the sheet by itself when released in place. */
+    holdOpensMenu: Boolean = true,
     /** More entries for the track's menu, after the queue actions; each gets a close callback. */
     moreActions: @Composable (close: () -> Unit) -> Unit = {},
 ) {
@@ -45,6 +52,7 @@ fun TrackListItem(
         artworkUrl = track.artworkUrl,
         leadingIndex = index,
         onClick = onClick,
+        onLongClick = if (holdOpensMenu) ({ menu.value = true }) else null,
         highlighted = playing,
         modifier = if (unavailable) modifier.alpha(0.5f) else modifier,
     ) {
@@ -64,6 +72,7 @@ fun TrackListItem(
             subtitle = metaLine(track.artist, track.album),
             artworkUrl = track.artworkUrl,
             trackId = track.id,
+            state = menu,
             queueItem = { track.toQueueItem() },
             enabled = !unavailable,
             moreActions = moreActions,

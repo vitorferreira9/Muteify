@@ -51,26 +51,42 @@ class ReorderState<T> internal constructor(
     private var draggedKey by mutableStateOf<Any?>(null)
     private var offset by mutableFloatStateOf(0f)
     private var fromIndex = -1
+    /** Row being held: its tap, which the row's click still reports on release, is not a tap. */
+    private var heldKey: Any? = null
+
+    /** True when the click on [key] ends a hold (a drag or the long press), not a tap. */
+    fun wasHeld(key: Any): Boolean = heldKey == key
 
     /** Rows in the order to draw them. */
     val shown: List<T> get() = dragging ?: committed ?: source
 
-    /** Gesture and drag visuals for the row with [key] (its item's [keyOf]). */
-    fun itemModifier(scope: LazyItemScope, key: Any): Modifier {
+    /**
+     * Gesture and drag visuals for the row with [key] (its item's [keyOf]). A long press
+     * released without moving is not a drag: it calls [onLongPress] instead.
+     */
+    fun itemModifier(scope: LazyItemScope, key: Any, onLongPress: () -> Unit = {}): Modifier {
         val isDragged = draggedKey == key
         // The gesture comes first and the chain keeps the same shape whether dragged or not,
         // so the running gesture is never recreated and its deltas are not affected by the
         // translation applied after it.
         return Modifier
             .pointerInput(key) {
+                var travel = 0f
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { start(key) },
+                    onDragStart = {
+                        travel = 0f
+                        heldKey = key
+                        start(key)
+                    },
                     onDrag = { change, amount ->
                         change.consume()
+                        travel += kotlin.math.abs(amount.y)
                         drag(amount.y)
                     },
-                    onDragEnd = ::finish,
-                    onDragCancel = ::finish,
+                    // The row's click takes the release, so a hold that ends in place
+                    // arrives here as a cancel more often than as an end.
+                    onDragEnd = { release(travel < viewConfiguration.touchSlop, onLongPress) },
+                    onDragCancel = { release(travel < viewConfiguration.touchSlop, onLongPress) },
                 )
             }
             .then(
@@ -82,6 +98,12 @@ class ReorderState<T> internal constructor(
             .graphicsLayer { translationY = if (isDragged) offset else 0f }
             .shadow(if (isDragged) 12.dp else 0.dp, RowShape)
             .background(if (isDragged) MuteifyColors.SurfaceHigh else Color.Transparent, RowShape)
+    }
+
+    private fun release(inPlace: Boolean, onLongPress: () -> Unit) {
+        finish()
+        heldKey = null
+        if (inPlace) onLongPress()
     }
 
     private fun start(key: Any) {

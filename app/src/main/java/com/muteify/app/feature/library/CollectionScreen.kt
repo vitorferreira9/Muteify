@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                 is PopularSongs.Loaded -> if (p.songs.isNotEmpty()) {
                     item { ListSectionHeader(stringResource(R.string.label_popular)) }
                     itemsIndexed(p.songs, key = { _, s -> "pop-${s.videoId}" }) { index, song ->
+                        val menu = remember { mutableStateOf(false) }
                         TrackRow(
                             title = song.title,
                             subtitle = metaLine(song.artist, song.durationMs?.let(::formatDuration)),
@@ -84,11 +87,12 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
                             artworkUrl = song.artworkUrl,
                             leadingIndex = index + 1,
                             onClick = { viewModel.playPopular(index) },
+                            onLongClick = { menu.value = true },
                             highlighted = playback.isFrom(viewModel.popularSource) &&
                                 playback.current?.videoId == song.videoId,
                             modifier = Modifier.padding(horizontal = Spacing.md),
                         ) {
-                            TrackMenu(song.title, song.artist, song.artworkUrl, queueItem = { song })
+                            TrackMenu(song.title, song.artist, song.artworkUrl, queueItem = { song }, state = menu)
                         }
                     }
                 }

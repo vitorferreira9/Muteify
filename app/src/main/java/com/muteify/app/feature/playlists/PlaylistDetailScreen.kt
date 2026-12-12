@@ -157,16 +157,20 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
             }
         }
         itemsIndexed(shown, key = { _, entry -> entry.position }) { i, entry ->
+            val menu = remember(entry.position) { mutableStateOf(false) }
+            val reorderable = playlist.isLocal && !searching
             TrackListItem(
                 entry.track,
                 Modifier
                     .padding(horizontal = Spacing.md)
-                    .then(if (playlist.isLocal && !searching) reorder.itemModifier(this, entry.position) else Modifier),
+                    .then(if (reorderable) reorder.itemModifier(this, entry.position) { menu.value = true } else Modifier),
+                menu = menu,
+                holdOpensMenu = !reorderable,
                 index = i + 1,
                 unavailable = entry.track.id in ready.missing,
                 downloaded = entry.track.id in downloaded,
                 playing = playback.isCurrent(PlaybackSource.playlist(playlist.id), entry.track.id),
-                onClick = { viewModel.play(shown, ready.missing, i) },
+                onClick = { if (!reorderable || !reorder.wasHeld(entry.position)) viewModel.play(shown, ready.missing, i) },
                 moreActions = { close ->
                     if (playlist.isLocal) {
                         SheetOption(

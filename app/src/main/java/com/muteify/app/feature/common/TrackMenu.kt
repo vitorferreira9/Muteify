@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import kotlinx.coroutines.launch
  * screen (as [SheetOption]s). [queueItem] may suspend, for a search result that joins the
  * library first; a song not yet in the library is saved when it is liked or added to a
  * playlist. [trackId] is the song's library id when known, to show whether it is liked.
+ * [state] opens the sheet: hoist it so that holding the song's row opens it too.
  */
 @Composable
 fun TrackMenu(
@@ -60,9 +62,10 @@ fun TrackMenu(
     queueItem: suspend () -> QueueItem,
     enabled: Boolean = true,
     trackId: Long? = null,
+    state: MutableState<Boolean> = remember { mutableStateOf(false) },
     moreActions: @Composable (close: () -> Unit) -> Unit = {},
 ) {
-    var open by remember { mutableStateOf(false) }
+    var open by state
     IconButton(onClick = { open = true }) {
         Icon(Icons.Filled.MoreVert, stringResource(R.string.track_options), tint = MuteifyColors.TextSecondary)
     }
