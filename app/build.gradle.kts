@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.baselineprofile)
 }
 
 // Release signing: keystore.properties (local, git-ignored) or MUTEIFY_* environment
@@ -76,6 +77,12 @@ android {
         compose = true
     }
 
+    // Unit tests run classes that log (android.util.Log) and read SystemClock: the stubs
+    // return 0/null instead of throwing, so player and ViewModel logic runs on the JVM.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     // Lists the app's languages (values-*/strings.xml) to Android 13+, which then offers
     // a per-app language in system settings. Without a choice the device language is used;
     // English is the fallback for any language without a translation.
@@ -91,6 +98,9 @@ room {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    // Installs the app's and libraries' Baseline Profiles on sideloaded installs (no Play Store).
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

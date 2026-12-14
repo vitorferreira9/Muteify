@@ -20,3 +20,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Muteify"
 include(":app")
+include(":baselineprofile")
