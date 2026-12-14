@@ -1,13 +1,13 @@
 package com.muteify.app.data.importer.spotify
 
 import com.muteify.app.R
-import com.muteify.app.data.importer.ImportException
+import com.muteify.app.core.common.LenientJson
+import com.muteify.app.core.common.UserFacingException
 import com.muteify.app.data.importer.path
 import com.muteify.app.data.importer.string
 import com.muteify.app.domain.model.ImportedTrack
 import com.muteify.app.domain.model.MusicProvider
 import kotlin.io.encoding.Base64
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
@@ -33,7 +33,7 @@ data class SpotifyEntity(
  */
 object SpotifyEmbedParser {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
     private val scriptPattern =
         Regex("<script[^>]*\\bid=\"(__NEXT_DATA__|initial-state|resource)\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
 
@@ -46,7 +46,7 @@ object SpotifyEmbedParser {
         } ?: scripts["resource"]?.let { raw -> json.parseToJsonElement(decodeBase64(raw)) }
 
         val obj = entity as? JsonObject
-            ?: throw ImportException(R.string.error_spotify_format)
+            ?: throw UserFacingException(R.string.error_spotify_format)
         return toEntity(obj)
     }
 

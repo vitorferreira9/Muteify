@@ -1,5 +1,6 @@
 package com.muteify.app.data.radio
 
+import com.muteify.app.core.common.songKey
 import com.muteify.app.domain.catalog.RemoteSong
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,7 +19,7 @@ class PlaylistSuggestionsTest {
 
     @Test
     fun leavesOutSongsOfThePlaylistAndRepeats() {
-        val inPlaylist = PlaylistSuggestions.songKey("Halo", "Beyoncé")
+        val inPlaylist = songKey("Halo", "Beyoncé")
         val a = listOf(song("v1", "Halo (Ao Vivo)", "Beyonce"), song("v2", "Single Ladies", "Beyoncé"))
         val b = listOf(song("v3", "Single Ladies", "Beyoncé, Someone"), song("v4", "Irreplaceable", "Beyoncé"))
         val mixed = PlaylistSuggestions.interleave(listOf(a, b), setOf(inPlaylist))

@@ -7,6 +7,7 @@ import com.muteify.app.core.common.UiText
 import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.userMessage
 import com.muteify.app.data.explore.ExploreRepository
+import com.muteify.app.data.explore.GenreCovers
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.RemoteChartPlaylist
 import com.muteify.app.domain.catalog.RemoteCharts
@@ -37,9 +38,19 @@ data class ExploreUiState(
 )
 
 /** Explore of the empty search: a country's charts, popular podcasts and YouTube Music's genres. */
-class ExploreViewModel(private val explore: ExploreRepository, private val catalog: MusicCatalog) : ViewModel() {
+class ExploreViewModel(
+    private val explore: ExploreRepository,
+    private val catalog: MusicCatalog,
+    private val covers: GenreCovers,
+) : ViewModel() {
 
-    private val _state = MutableStateFlow(ExploreUiState(country = explore.country, deviceCountry = explore.deviceCountry))
+    /** A genre's cover already known, to draw it at once. */
+    fun cachedCover(genre: String): String? = covers.cached(genre)
+
+    /** A genre's cover, looked up when it is not known yet; null when there is none. */
+    suspend fun cover(genre: String): String? = covers.cover(genre)
+
+    private val _state = MutableStateFlow(ExploreUiState(country = explore.defaultCountry, deviceCountry = explore.deviceCountry))
     val state: StateFlow<ExploreUiState> = _state.asStateFlow()
 
     private var language: String? = null
@@ -48,8 +59,18 @@ class ExploreViewModel(private val explore: ExploreRepository, private val catal
     /** Loads the pages in [language] (the app's), again when it changes. */
     fun start(language: String) {
         if (language == this.language) return
+        val first = this.language == null
         this.language = language
-        loadCharts()
+        if (first) {
+            // The saved country is read once; the charts wait for it.
+            viewModelScope.launch {
+                val country = explore.country()
+                _state.update { it.copy(country = country) }
+                loadCharts()
+            }
+        } else {
+            loadCharts()
+        }
         viewModelScope.launch {
             val genres = runCatchingCancellable { explore.genres(language) }.getOrElse { explore.fallbackGenres() }
             _state.update { it.copy(genres = genres) }
@@ -62,7 +83,7 @@ class ExploreViewModel(private val explore: ExploreRepository, private val catal
 
     fun selectCountry(country: String) {
         if (country == _state.value.country) return
-        explore.country = country
+        viewModelScope.launch { explore.setCountry(country) }
         _state.update { it.copy(country = country, error = null) }
         loadCharts()
     }

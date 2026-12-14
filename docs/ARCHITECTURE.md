@@ -8,7 +8,7 @@ database.
 | Item | Version | Why |
 | --- | --- | --- |
 | AGP | 9.5.3 | Built-in Kotlin support (no `kotlin-android` plugin) |
-| Kotlin (KGP) | 2.4.21 | Pinned in the root `build.gradle.kts` |
+| Kotlin (KGP) | 2.5.0 | Pinned in the root `build.gradle.kts` |
 | Gradle | 9.9.3 | Wrapper; runs on JDK 17 to 25 |
 | compileSdk / targetSdk / minSdk | 37.2 / 36 / 26 | Current AndroidX libraries need 37.1 or newer |
 | Compose BOM | 2026.12.00 | UI |
@@ -19,7 +19,8 @@ database.
 
 Also in use: OkHttp 5.5.1 (network), Coil 3.6.3 (remote covers) and
 android-youtube-player core 13.1.0 (YouTube's official IFrame player in a WebView).
-Media3 is not used, because there is no audio stream of our own to play.
+Media3 ExoPlayer plays the songs downloaded for offline use; streaming goes through the
+YouTube IFrame player.
 
 There is no Hilt. The dependency graph is small, so a hand-written `AppContainer`
 (`MuteifyApplication.kt`) avoids code generation and build time.

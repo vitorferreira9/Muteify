@@ -1,5 +1,7 @@
 package com.muteify.app.data.lyrics
 
+import com.muteify.app.core.common.cleanTitle
+import com.muteify.app.core.common.firstArtist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

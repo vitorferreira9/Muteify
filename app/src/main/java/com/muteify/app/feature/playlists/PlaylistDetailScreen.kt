@@ -38,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
-import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
 import com.muteify.app.core.common.mosaicUrls
 import com.muteify.app.core.design.FullScreenMessage
@@ -52,16 +51,13 @@ import com.muteify.app.feature.common.TrackListItem
 import com.muteify.app.feature.common.rememberReorderState
 import com.muteify.app.navigation.BottomBarClearance
 import java.text.Normalizer
-import kotlinx.coroutines.flow.map
 
 @Composable
 fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
     val viewModel = appViewModel(key = "playlist-$playlistId") {
-        PlaylistDetailViewModel(it.library, it.matching, it.player, it.playlistSync, it.downloads, playlistId)
+        PlaylistDetailViewModel(it.library, it.matching, it.player, it.playlistSync, it.downloads, it.preferences, playlistId)
     }
-    val ownerName by appContainer().preferences.preferences
-        .map { it.displayName }
-        .collectAsStateWithLifecycle(initialValue = "")
+    val ownerName by viewModel.ownerName.collectAsStateWithLifecycle()
     val search = rememberTextFieldState()
     val download by viewModel.download.collectAsStateWithLifecycle()
     val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()

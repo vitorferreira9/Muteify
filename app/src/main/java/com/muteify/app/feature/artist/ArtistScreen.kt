@@ -21,8 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -37,8 +35,6 @@ import coil3.compose.AsyncImage
 import com.muteify.app.R
 import com.muteify.app.appViewModel
 import com.muteify.app.core.common.asString
-import com.muteify.app.core.common.formatDuration
-import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.CircleIconButton
 import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.FullScreenMessage
@@ -50,14 +46,12 @@ import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.SecondaryButton
 import com.muteify.app.core.design.Spacing
-import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.playback.PlaybackState
-import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.domain.catalog.RemoteArtistPage
 import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.feature.common.Carousel
 import com.muteify.app.feature.common.CoverCard
-import com.muteify.app.feature.common.TrackMenu
+import com.muteify.app.feature.common.RemoteSongRow
 import com.muteify.app.navigation.BottomBarClearance
 
 /** How many top songs show before "Ver mais". */
@@ -138,8 +132,13 @@ private fun ArtistContent(
             }
             item { ListSectionHeader(stringResource(R.string.label_popular)) }
             itemsIndexed(songs, key = { _, s -> "song-${s.videoId}" }) { index, song ->
-                SongRow(song, index, playing = playback.isFrom(viewModel.source) && playback.current?.videoId == song.videoId,
-                    onClick = { viewModel.play(index) }, queueItem = { viewModel.queueItem(song) })
+                RemoteSongRow(
+                    song,
+                    playing = playback.isFrom(viewModel.source) && playback.current?.videoId == song.videoId,
+                    onClick = { viewModel.play(index) },
+                    queueItem = { viewModel.queueItem(song) },
+                    leadingIndex = index + 1,
+                )
             }
             if (canShowMore) {
                 item {
@@ -226,34 +225,6 @@ private fun Banner(page: RemoteArtistPage, onBack: () -> Unit) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
             }
         }
-    }
-}
-
-/** A numbered song of an artist or album page, with the usual "⋮" menu. */
-@Composable
-internal fun SongRow(
-    song: RemoteSong,
-    index: Int,
-    playing: Boolean,
-    onClick: () -> Unit,
-    queueItem: () -> QueueItem,
-    showArtwork: Boolean = true,
-) {
-    val menu = remember { mutableStateOf(false) }
-    TrackRow(
-        title = song.title,
-        subtitle = metaLine(song.artistLine, song.durationMs?.let(::formatDuration)),
-        artworkSeed = song.artists.firstOrNull() ?: song.title,
-        artworkUrl = song.thumbnailUrl,
-        leadingIndex = index + 1,
-        // Every track of an album shares its cover, already shown in the header.
-        artwork = if (showArtwork) null else ({}),
-        onClick = onClick,
-        onLongClick = { menu.value = true },
-        highlighted = playing,
-        modifier = Modifier.padding(horizontal = Spacing.md),
-    ) {
-        TrackMenu(song.title, song.artistLine, song.thumbnailUrl, queueItem = { queueItem() }, state = menu)
     }
 }
 

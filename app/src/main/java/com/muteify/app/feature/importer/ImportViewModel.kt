@@ -1,6 +1,5 @@
 package com.muteify.app.feature.importer
 
-import android.content.Context
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -8,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
+import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.userMessage
 import com.muteify.app.data.importer.ImportLinkParser
 import com.muteify.app.data.importer.ImportedPlaylist
@@ -33,8 +33,8 @@ data class ImportUiState(
 class ImportViewModel(
     private val importer: LinkImporter,
     private val library: LibraryRepository,
-    /** Application context, for the words saved with a playlist (in the current language). */
-    private val context: Context,
+    /** Turns the words saved with a playlist into text, in the app's current language. */
+    private val resolve: (UiText) -> String,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ImportUiState())
     val state: StateFlow<ImportUiState> = _state.asStateFlow()
@@ -63,7 +63,7 @@ class ImportViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val playlist = importer.import(parsed)
-                name.setTextAndPlaceCursorAtEnd(playlist.title.ifBlank { context.getString(R.string.untitled) }.take(NAME_MAX))
+                name.setTextAndPlaceCursorAtEnd(playlist.title.ifBlank { resolve(UiText.of(R.string.untitled)) }.take(NAME_MAX))
                 _state.update { it.copy(loading = false, preview = playlist) }
             } catch (e: CancellationException) {
                 throw e
@@ -86,21 +86,20 @@ class ImportViewModel(
         if (current.saving) return
         _state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 library.saveImportedPlaylist(
-                    name = name.text.toString().trim().ifBlank { preview.title }.ifBlank { context.getString(R.string.untitled) },
+                    name = name.text.toString().trim().ifBlank { preview.title }.ifBlank { resolve(UiText.of(R.string.untitled)) },
                     provider = preview.provider,
                     sourceUrl = preview.sourceUrl,
                     items = preview.tracks,
-                    description = preview.owner?.let { context.getString(R.string.import_description, preview.provider.label, it) },
+                    description = preview.owner?.let { resolve(UiText.of(R.string.import_description, preview.provider.label, it)) },
                     artworkUrl = preview.artworkUrl,
                 )
             }.onSuccess { id ->
                 link.clearText()
                 name.clearText()
                 _state.value = ImportUiState(savedPlaylistId = id)
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
+            }.onFailure {
                 _state.update { it.copy(saving = false, error = UiText.of(R.string.import_error_save)) }
             }
         }

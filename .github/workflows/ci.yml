@@ -36,6 +36,9 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
+      - name: Lint
+        run: ./gradlew lintDebug
+
       - name: Debug build
         run: ./gradlew assembleDebug
 
@@ -49,4 +52,6 @@ jobs:
         if: failure()
         with:
           name: test-reports
-          path: app/build/reports/tests/
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html

@@ -1,7 +1,7 @@
 package com.muteify.app.feature.library
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
 import com.muteify.app.appViewModel
+import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
@@ -45,6 +46,7 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val popular by viewModel.popular.collectAsStateWithLifecycle()
     val mixLoading by viewModel.mixLoading.collectAsStateWithLifecycle()
+    val mixError by viewModel.mixError.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val list = tracks ?: return FullScreenMessage(stringResource(R.string.loading))
     val artist = kind == CollectionKind.ARTIST
@@ -66,11 +68,17 @@ fun CollectionScreen(kind: String, id: Long, title: String, onBack: () -> Unit) 
         }
         if (artist) {
             item {
-                Box(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm)) {
+                Column(
+                    Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
                     if (mixLoading) {
                         LoadingSpinner(size = 32.dp)
                     } else {
                         PrimaryButton(stringResource(R.string.play_mix_named, viewModel.artistName), onClick = viewModel::playMix)
+                    }
+                    mixError?.let {
+                        Text(it.asString(), style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
                     }
                 }
             }

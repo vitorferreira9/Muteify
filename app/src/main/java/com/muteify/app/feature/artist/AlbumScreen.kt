@@ -26,6 +26,7 @@ import com.muteify.app.core.design.FullScreenMessage
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.Spacing
+import com.muteify.app.feature.common.RemoteSongRow
 import com.muteify.app.feature.playlists.CollectionHeader
 import com.muteify.app.navigation.BottomBarClearance
 
@@ -89,9 +90,9 @@ fun AlbumScreen(
             }
         }
         itemsIndexed(page.tracks, key = { i, t -> "t-$i-${t.videoId}" }) { index, track ->
-            SongRow(
+            RemoteSongRow(
                 track,
-                index,
+                leadingIndex = index + 1,
                 playing = playback.isFrom(viewModel.source) && playback.current?.videoId == track.videoId,
                 onClick = { viewModel.play(index) },
                 queueItem = { viewModel.queueItem(track) },

@@ -1,11 +1,11 @@
 package com.muteify.app.data.versions
 
+import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.textKey
 import com.muteify.app.data.matching.TrackMatcher
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.domain.catalog.SearchKind
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -26,15 +26,7 @@ class SongVersions(private val catalog: MusicCatalog) {
         val query = "${TrackMatcher.artistNames(artist).firstOrNull() ?: artist} ${TrackMatcher.coreTitle(title)}".trim()
         val songs = async { catalog.search(query, SearchKind.SONGS) }
         // Videos only add live takes and clips: the list still shows when they fail.
-        val videos = async {
-            try {
-                catalog.search(query, SearchKind.VIDEOS)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            }
-        }
+        val videos = async { runCatchingCancellable { catalog.search(query, SearchKind.VIDEOS) }.getOrDefault(emptyList()) }
         pick(title, artist, songs.await() + videos.await())
     }
 

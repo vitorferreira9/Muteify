@@ -23,7 +23,6 @@
     <string name="action_stop">Stop</string>
     <string name="loading">Loading…</string>
     <string name="loading_named">Loading %1$s…</string>
-    <string name="shuffle">Shuffle</string>
     <string name="shuffle_on">Turn on shuffle</string>
     <string name="shuffle_off">Turn off shuffle</string>
     <string name="shuffle_smart">Smart Shuffle</string>
@@ -221,7 +220,6 @@
     <string name="delete_folder_message">Its playlists go back to the library; none of them is deleted.</string>
 
     <!-- Playlist -->
-    <string name="playlist_eyebrow">Playlist · %1$s</string>
     <string name="playlist_resync">Update from %1$s</string>
     <string name="playlist_play">Play playlist</string>
     <string name="playlist_pause">Pause playlist</string>
@@ -423,7 +421,6 @@
     <string name="settings_downloads">Downloads</string>
     <string name="settings_download_wifi">Download on Wi-Fi only</string>
     <string name="settings_download_wifi_subtitle">Saves mobile data.</string>
-    <string name="settings_download_storage">Downloaded songs</string>
     <string name="settings_download_clear">Remove all downloads</string>
     <string name="settings_download_clear_message">Every offline playlist goes back to streaming. Frees %1$s.</string>
     <string name="settings_download_free">%1$s free on the device</string>
@@ -451,4 +448,6 @@
     <string name="version_remix">Remix</string>
     <string name="version_instrumental">Instrumental</string>
     <string name="version_cover">Cover</string>
+    <string name="duration_hours_minutes">%1$d h %2$02d min</string>
+    <string name="duration_minutes">%1$d min</string>
 </resources>

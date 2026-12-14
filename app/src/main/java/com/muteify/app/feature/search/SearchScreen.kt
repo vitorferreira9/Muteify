@@ -14,8 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -25,14 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
 import com.muteify.app.appViewModel
@@ -51,6 +47,8 @@ import com.muteify.app.domain.catalog.RemotePodcast
 import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.feature.common.MuteifyTextField
 import com.muteify.app.feature.common.TrackMenu
+import com.muteify.app.feature.common.artworkSeed
+import com.muteify.app.feature.common.subtitle
 import com.muteify.app.navigation.BottomBarClearance
 import kotlinx.coroutines.flow.filter
 
@@ -66,7 +64,7 @@ fun SearchScreen(
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val explore = appViewModel { ExploreViewModel(it.explore, it.catalog) }
+    val explore = appViewModel { ExploreViewModel(it.explore, it.catalog, it.genreCovers) }
     val exploreState by explore.state.collectAsStateWithLifecycle()
     var pickingCountry by rememberSaveable { mutableStateOf(false) }
     val language = LocalConfiguration.current.locales[0].language
@@ -138,6 +136,8 @@ fun SearchScreen(
                         onOpenArtist(browseId, name)
                     },
                     onGenre = { viewModel.search(it.title) },
+                    cachedCover = explore::cachedCover,
+                    loadCover = explore::cover,
                     onOpenPodcast = { podcast ->
                         focus.clearFocus()
                         onOpenPodcast(podcast.browseId, podcast.title)

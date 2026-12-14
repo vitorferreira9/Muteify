@@ -4,8 +4,8 @@ import android.os.SystemClock
 import android.util.Log
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
+import com.muteify.app.core.common.runCatchingCancellable
 import androidx.media3.common.PlaybackException
-import com.muteify.app.data.matching.MatchingService
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import kotlinx.coroutines.CancellationException
@@ -31,7 +31,7 @@ import kotlinx.coroutines.withTimeout
  * the network; events from the player not in use are ignored.
  */
 class PlayerController(
-    private val matching: MatchingService,
+    private val matching: VideoResolver,
     private val offline: OfflineAudio? = null,
     private val local: LocalAudioPlayer? = null,
 ) {
@@ -97,7 +97,7 @@ class PlayerController(
     /** The shuffle mode last chosen for each list ([PlaybackSource]), kept like Spotify does. */
     val shuffleModes: StateFlow<Map<String, ShuffleMode>> = _shuffleModes.asStateFlow()
     private var extendJob: Job? = null
-    private var sleepJob: Job? = null
+    private val sleepTimer = SleepTimer(scope)
     /** Video the last suggestions came from, so the same radio is not asked for twice. */
     private var extendedFrom: String? = null
 
@@ -161,24 +161,21 @@ class PlayerController(
 
     /** Pauses after [minutes]; replaces any timer already set. */
     fun setSleepTimer(minutes: Int) {
-        sleepJob?.cancel()
-        val at = SystemClock.elapsedRealtime() + minutes * 60_000L
-        _state.update { it.copy(sleepAt = at, sleepAtEndOfTrack = false) }
-        sleepJob = scope.launch {
-            delay(at - SystemClock.elapsedRealtime())
+        val at = sleepTimer.start(minutes) {
             _state.update { it.copy(sleepAt = null) }
             pause()
         }
+        _state.update { it.copy(sleepAt = at, sleepAtEndOfTrack = false) }
     }
 
     /** Pauses when the song playing now ends, instead of going on to the next one. */
     fun sleepAtEndOfTrack() {
-        sleepJob?.cancel()
+        sleepTimer.cancel()
         _state.update { it.copy(sleepAt = null, sleepAtEndOfTrack = true) }
     }
 
     fun cancelSleepTimer() {
-        sleepJob?.cancel()
+        sleepTimer.cancel()
         _state.update { it.copy(sleepAt = null, sleepAtEndOfTrack = false) }
     }
 
@@ -198,17 +195,9 @@ class PlayerController(
             play(listOf(item), 0)
             return
         }
-        fun insert(list: List<QueueItem>, from: Int): List<QueueItem> {
-            val at = if (next) {
-                from
-            } else {
-                (from..list.lastIndex).firstOrNull { list[it].suggested } ?: list.size
-            }
-            return list.toMutableList().apply { add(at.coerceIn(0, size), item) }
-        }
-        _state.update { it.copy(queue = insert(it.queue, it.index + 1)) }
+        _state.update { it.copy(queue = Queues.insert(it.queue, it.index + 1, item, next)) }
         val inOriginal = originalQueue.indexOfFirst { it.uid == current.uid }
-        originalQueue = insert(originalQueue, inOriginal + 1)
+        originalQueue = Queues.insert(originalQueue, inOriginal + 1, item, next)
         prefetchUpcoming()
     }
 
@@ -252,29 +241,7 @@ class PlayerController(
      */
     private fun applyShuffle(mode: ShuffleMode) {
         if (mode != ShuffleMode.SMART) smartJob?.cancel()
-        _state.update { s ->
-            val current = s.current ?: return@update s.copy(shuffleMode = mode)
-            when {
-                mode == ShuffleMode.OFF -> {
-                    val at = originalQueue.indexOfFirst { it.uid == current.uid }
-                    // A Smart Shuffle song playing now stays, ahead of the list.
-                    if (at >= 0) {
-                        s.copy(queue = originalQueue, index = at, shuffleMode = mode)
-                    } else {
-                        s.copy(queue = listOf(current) + originalQueue, index = 0, shuffleMode = mode)
-                    }
-                }
-                s.shuffleMode == ShuffleMode.OFF -> {
-                    val rest = s.queue.filterIndexed { i, _ -> i != s.index }.shuffled()
-                    s.copy(queue = listOf(current) + rest, index = 0, shuffleMode = mode)
-                }
-                mode == ShuffleMode.ON -> {
-                    val queue = s.queue.filterIndexed { i, item -> i == s.index || !item.smart }
-                    s.copy(queue = queue, index = queue.indexOfFirst { it.uid == current.uid }, shuffleMode = mode)
-                }
-                else -> s.copy(shuffleMode = mode)
-            }
-        }
+        _state.update { Queues.shuffle(it, mode, originalQueue) }
         if (mode == ShuffleMode.SMART) fillSmart()
         prefetchUpcoming()
     }
@@ -294,47 +261,24 @@ class PlayerController(
                 .shuffled()
                 .take(SMART_SEEDS)
             val batches = seeds.mapNotNull { seed ->
-                val video = seed.videoId ?: attempt { matching.videoFor(seed.trackId) } ?: return@mapNotNull null
+                val video = seed.videoId ?: attempt { matching.videoFor(seed.trackId, emptySet()) } ?: return@mapNotNull null
                 attempt { source.related(video) }?.filter { it.videoId != video }?.shuffled()
             }
             val s = _state.value
             if (s.session != session || s.shuffleMode != ShuffleMode.SMART) return@launch
-            val known = s.queue.flatMapTo(HashSet()) { listOfNotNull(it.videoId, songKey(it)) }
-            // Round-robin over the seeds, so no single song's radio takes over.
-            val picks = (0 until (batches.maxOfOrNull { it.size } ?: 0))
-                .flatMap { i -> batches.mapNotNull { it.getOrNull(i) } }
-                .filter { it.videoId !in known && songKey(it) !in known }
-                .distinctBy(::songKey)
-                .map { it.copy(smart = true, suggested = true) }
+            val picks = Queues.smartPicks(batches, s.queue)
             if (picks.isEmpty()) return@launch
             _state.update { st ->
-                if (st.session != session || st.shuffleMode != ShuffleMode.SMART) return@update st
-                val head = st.queue.subList(0, st.index + 1)
-                val upcoming = st.queue.drop(st.index + 1).filter { !it.smart }
-                val wanted = (upcoming.size / SMART_EVERY).coerceIn(1, SMART_MAX)
-                val mixed = ArrayList<QueueItem>(upcoming.size + wanted)
-                var used = 0
-                upcoming.forEachIndexed { i, item ->
-                    mixed += item
-                    if ((i + 1) % SMART_EVERY == 0 && used < wanted && used < picks.size) mixed += picks[used++]
-                }
-                if (used == 0) mixed += picks.first()
-                val queue = head + mixed
-                st.copy(queue = queue, index = queue.indexOfFirst { it.uid == st.current?.uid }.coerceAtLeast(0))
+                if (st.session != session || st.shuffleMode != ShuffleMode.SMART) st
+                else Queues.mixSmart(st, picks, SMART_EVERY, SMART_MAX)
             }
             prefetchUpcoming()
         }
     }
 
     /** [block], or null when it fails; a cancellation still cancels. */
-    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Log.w(TAG, "smart shuffle lookup failed", e)
-        null
-    }
+    private suspend fun <T> attempt(block: suspend () -> T): T? =
+        runCatchingCancellable { block() }.onFailure { Log.w(TAG, "smart shuffle lookup failed", it) }.getOrNull()
 
     fun cycleRepeat() {
         _state.update {
@@ -406,26 +350,19 @@ class PlayerController(
 
     /** Moves a queue entry; the current track keeps playing wherever it ends up. */
     fun moveInQueue(from: Int, to: Int) {
-        _state.update { s ->
-            if (from !in s.queue.indices || to !in s.queue.indices || from == to) return@update s
-            val current = s.current
-            val queue = s.queue.toMutableList().apply { add(to, removeAt(from)) }
-            // Without shuffle the edited order is the order to come back to.
-            if (!s.shuffle) originalQueue = queue
-            s.copy(queue = queue, index = queue.indexOfFirst { it.uid == current?.uid }.coerceAtLeast(0))
-        }
+        val moved = Queues.move(_state.value, from, to) ?: return
+        // Without shuffle the edited order is the order to come back to.
+        if (!moved.shuffle) originalQueue = moved.queue
+        _state.value = moved
         prefetchUpcoming()
     }
 
     /** Removes an upcoming or past entry; the current track cannot be removed while playing. */
     fun removeFromQueue(index: Int) {
-        _state.update { s ->
-            if (index !in s.queue.indices || index == s.index) return@update s
-            val removed = s.queue[index]
-            originalQueue = originalQueue.filter { it.uid != removed.uid }
-            val queue = s.queue.filterIndexed { i, _ -> i != index }
-            s.copy(queue = queue, index = if (index < s.index) s.index - 1 else s.index)
-        }
+        val s = _state.value
+        val removed = s.queue.getOrNull(index) ?: return
+        _state.value = Queues.remove(s, index) ?: return
+        originalQueue = originalQueue.filter { it.uid != removed.uid }
         prefetchUpcoming()
     }
 
@@ -435,7 +372,7 @@ class PlayerController(
     }
 
     fun stop() {
-        sleepJob?.cancel()
+        sleepTimer.cancel()
         resolveJob?.cancel()
         prefetchJob?.cancel()
         startWatchJob?.cancel()
@@ -534,17 +471,14 @@ class PlayerController(
         local?.stop()
     }
 
-    /** [MatchingService.videoFor], tried once more after a short pause, within [RESOLVE_TIMEOUT_MS]. */
+    /** [VideoResolver.videoFor], tried once more after a short pause, within [RESOLVE_TIMEOUT_MS]. */
     private suspend fun resolveVideo(item: QueueItem): String? = try {
         withTimeout(RESOLVE_TIMEOUT_MS) {
-            try {
-                matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                delay(RESOLVE_RETRY_DELAY_MS)
-                matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
-            }
+            runCatchingCancellable { matching.videoFor(item.trackId, refused[item.trackId].orEmpty()) }
+                .getOrElse {
+                    delay(RESOLVE_RETRY_DELAY_MS)
+                    matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
+                }
         }
     } catch (e: TimeoutCancellationException) {
         // Not a cancellation of the caller: report it as the failure it is.
@@ -594,14 +528,9 @@ class PlayerController(
      * gets lyrics. Null when the queue moved on meanwhile or saving failed (then skipped).
      */
     private suspend fun save(item: QueueItem): QueueItem? {
-        val trackId = try {
-            autoplay?.trackIdFor(item)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "could not save suggestion ${item.title}", e)
-            null
-        }
+        val trackId = runCatchingCancellable { autoplay?.trackIdFor(item) }
+            .onFailure { Log.w(TAG, "could not save suggestion ${item.title}", it) }
+            .getOrNull()
         if (_state.value.current?.uid != item.uid) return null
         if (trackId == null) {
             skipUnplayable(UiText.of(R.string.player_error_cannot_play, item.title))
@@ -636,10 +565,10 @@ class PlayerController(
             }
             if (_state.value.session != s.session) return@launch
             extendedFrom = seedVideoId
-            val known = _state.value.queue.flatMapTo(HashSet()) { listOfNotNull(it.videoId, songKey(it)) }
+            val known = _state.value.queue.flatMapTo(HashSet()) { listOfNotNull(it.videoId, Queues.key(it)) }
             val fresh = related
-                .filter { it.videoId != seedVideoId && it.videoId !in known && songKey(it) !in known }
-                .distinctBy(::songKey)
+                .filter { it.videoId != seedVideoId && it.videoId !in known && Queues.key(it) !in known }
+                .distinctBy(Queues::key)
                 .take(AUTOPLAY_BATCH)
             if (fresh.isEmpty()) return@launch
             originalQueue = originalQueue + fresh
@@ -876,13 +805,7 @@ class PlayerController(
             _state.update { it.copy(status = PlayerStatus.RESOLVING) }
             resolveJob?.cancel()
             resolveJob = scope.launch {
-                val id = try {
-                    resolveVideo(item)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
+                val id = runCatchingCancellable { resolveVideo(item) }.getOrNull()
                 if (_state.value.current?.uid != item.uid) return@launch
                 if (id == null) {
                     skipUnplayable(UiText.of(R.string.player_error_generic, item.title))
@@ -928,8 +851,5 @@ class PlayerController(
         /** Same library track, or the same video for songs not saved yet. */
         fun sameSong(a: QueueItem, b: QueueItem): Boolean =
             (a.isSaved && a.trackId == b.trackId) || (a.videoId != null && a.videoId == b.videoId)
-
-        /** Same song for autoplay, whatever its source: title and artist, case ignored. */
-        fun songKey(item: QueueItem): String = "${item.title.trim().lowercase()}|${item.artist.trim().lowercase()}"
     }
 }

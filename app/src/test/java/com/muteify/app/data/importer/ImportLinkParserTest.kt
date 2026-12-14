@@ -2,7 +2,6 @@ package com.muteify.app.data.importer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +9,8 @@ import org.junit.Test
 class ImportLinkParserTest {
 
     private fun spotify(input: String) = ImportLinkParser.parse(input) as ImportLink.Spotify
-    private fun youtube(input: String) = ImportLinkParser.parse(input) as ImportLink.YouTube
+    private fun playlist(input: String) = ImportLinkParser.parse(input) as ImportLink.YouTube.Playlist
+    private fun video(input: String) = ImportLinkParser.parse(input) as ImportLink.YouTube.Video
 
     @Test
     fun spotifyPlaylistWithTrackingQuery() {
@@ -40,31 +40,30 @@ class ImportLinkParserTest {
 
     @Test
     fun youtubePlaylist() {
-        val link = youtube("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")
+        val link = playlist("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")
         assertEquals("PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", link.playlistId)
         assertFalse(link.music)
     }
 
     @Test
     fun youtubeMusicPlaylistAndBrowse() {
-        val link = youtube("https://music.youtube.com/playlist?list=OLAK5uy_kXnSYNYhG3P8fXQZZ3qSRp7aKq6hNFz8U")
+        val link = playlist("https://music.youtube.com/playlist?list=OLAK5uy_kXnSYNYhG3P8fXQZZ3qSRp7aKq6hNFz8U")
         assertTrue(link.music)
         assertEquals("OLAK5uy_kXnSYNYhG3P8fXQZZ3qSRp7aKq6hNFz8U", link.playlistId)
-        assertEquals("PLabcdefghij", youtube("https://music.youtube.com/browse/VLPLabcdefghij").playlistId)
+        assertEquals("PLabcdefghij", playlist("https://music.youtube.com/browse/VLPLabcdefghij").playlistId)
     }
 
     @Test
     fun youtubeVideoForms() {
-        assertEquals("dQw4w9WgXcQ", youtube("https://youtu.be/dQw4w9WgXcQ?t=10").videoId)
-        assertEquals("dQw4w9WgXcQ", youtube("https://m.youtube.com/watch?v=dQw4w9WgXcQ").videoId)
-        assertEquals("dQw4w9WgXcQ", youtube("https://www.youtube.com/shorts/dQw4w9WgXcQ").videoId)
+        assertEquals("dQw4w9WgXcQ", video("https://youtu.be/dQw4w9WgXcQ?t=10").videoId)
+        assertEquals("dQw4w9WgXcQ", video("https://m.youtube.com/watch?v=dQw4w9WgXcQ").videoId)
+        assertEquals("dQw4w9WgXcQ", video("https://www.youtube.com/shorts/dQw4w9WgXcQ").videoId)
     }
 
     @Test
     fun youtubeMixFallsBackToVideoOrIsRejected() {
-        val link = youtube("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ")
-        assertNull(link.playlistId)
-        assertEquals("dQw4w9WgXcQ", link.videoId)
+        // An automatic mix is personal: the video is imported instead.
+        assertEquals("dQw4w9WgXcQ", video("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ").videoId)
         assertThrows(UnsupportedLinkException::class.java) { ImportLinkParser.parse("https://www.youtube.com/playlist?list=LL") }
     }
 

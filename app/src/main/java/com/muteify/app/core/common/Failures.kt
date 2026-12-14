@@ -1,6 +1,6 @@
 package com.muteify.app.core.common
 
-import com.muteify.app.data.importer.ImportException
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -16,5 +16,13 @@ inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
         Result.failure(e)
     }
 
-/** The message to show for this failure: the importer's own one, else [fallback]. */
-fun Throwable.userMessage(fallback: UiText): UiText = (this as? ImportException)?.text ?: fallback
+/**
+ * A failure whose cause the user can understand and act on (offline, link not found, a
+ * service limiting requests), with the words to show for it.
+ */
+class UserFacingException(val text: UiText, cause: Throwable? = null) : Exception(text.toString(), cause) {
+    constructor(@StringRes message: Int, vararg args: Any) : this(UiText.of(message, *args))
+}
+
+/** The message to show for this failure: its own one when it has one, else [fallback]. */
+fun Throwable.userMessage(fallback: UiText): UiText = (this as? UserFacingException)?.text ?: fallback

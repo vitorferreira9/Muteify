@@ -21,7 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
-import com.muteify.app.appContainer
+import com.muteify.app.appViewModel
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.data.update.Release
@@ -35,7 +35,7 @@ import com.muteify.app.data.update.UpdateState
  */
 @Composable
 fun UpdateDialog() {
-    val updater = appContainer().updater
+    val updater = appViewModel { UpdateViewModel(it.updater) }
     val state by updater.state.collectAsStateWithLifecycle()
     val ready = state as? UpdateState.Ready ?: return
     var dismissed by rememberSaveable { mutableStateOf<String?>(null) }
@@ -51,7 +51,7 @@ fun UpdateDialog() {
         title = { Text(stringResource(R.string.update_new_version, ready.release.version)) },
         text = { ReleaseNotes(ready.release, permissionNeeded = !canInstall) },
         confirmButton = {
-            TextButton(onClick = { if (updater.canInstall()) updater.installNow() else updater.openInstallPermission() }) {
+            TextButton(onClick = updater::install) {
                 Text(stringResource(if (canInstall) R.string.update_action else R.string.action_allow), color = MuteifyColors.Lime)
             }
         },

@@ -94,11 +94,11 @@ class YtPodcastParserTest {
 
     @Test
     fun `durations in Portuguese and English`() {
-        assertEquals(9_780_000L, YtPodcastParser.parseDuration("2 h 43 min"))
-        assertEquals(9_780_000L, YtPodcastParser.parseDuration("2 hr 43 min"))
-        assertEquals(3_480_000L, YtPodcastParser.parseDuration("58 min"))
-        assertEquals(45_000L, YtPodcastParser.parseDuration("45 s"))
-        assertNull(YtPodcastParser.parseDuration("ao vivo"))
+        assertEquals(9_780_000L, YtPodcastParser.parseSpokenDuration("2 h 43 min"))
+        assertEquals(9_780_000L, YtPodcastParser.parseSpokenDuration("2 hr 43 min"))
+        assertEquals(3_480_000L, YtPodcastParser.parseSpokenDuration("58 min"))
+        assertEquals(45_000L, YtPodcastParser.parseSpokenDuration("45 s"))
+        assertNull(YtPodcastParser.parseSpokenDuration("ao vivo"))
     }
 
     @Test

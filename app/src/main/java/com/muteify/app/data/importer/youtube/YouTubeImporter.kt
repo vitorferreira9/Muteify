@@ -1,7 +1,7 @@
 package com.muteify.app.data.importer.youtube
 
 import com.muteify.app.R
-import com.muteify.app.data.importer.ImportException
+import com.muteify.app.core.common.UserFacingException
 import com.muteify.app.data.importer.ImportLink
 import com.muteify.app.data.importer.ImportedPlaylist
 import com.muteify.app.domain.catalog.MusicCatalog
@@ -17,10 +17,9 @@ class YouTubeImporter(private val client: MusicCatalog) {
 
     suspend fun import(link: ImportLink.YouTube): ImportedPlaylist {
         val provider = if (link.music) MusicProvider.YOUTUBE_MUSIC else MusicProvider.YOUTUBE
-        return if (link.playlistId != null) {
-            importPlaylist(link.playlistId, provider)
-        } else {
-            importVideo(link.videoId!!, provider)
+        return when (link) {
+            is ImportLink.YouTube.Playlist -> importPlaylist(link.playlistId, provider)
+            is ImportLink.YouTube.Video -> importVideo(link.videoId, provider)
         }
     }
 
@@ -41,7 +40,7 @@ class YouTubeImporter(private val client: MusicCatalog) {
         items: List<RemoteSong>,
         album: String?,
     ): ImportedPlaylist {
-        if (items.isEmpty()) throw ImportException(R.string.error_youtube_no_public_tracks)
+        if (items.isEmpty()) throw UserFacingException(R.string.error_youtube_no_public_tracks)
         return ImportedPlaylist(
             title = title,
             owner = owner,
@@ -54,7 +53,7 @@ class YouTubeImporter(private val client: MusicCatalog) {
 
     private suspend fun importVideo(videoId: String, provider: MusicProvider): ImportedPlaylist {
         val item = client.song(videoId)
-            ?: throw ImportException(R.string.error_youtube_video_not_found)
+            ?: throw UserFacingException(R.string.error_youtube_video_not_found)
         val track = toTrack(item, provider, album = null)
         return ImportedPlaylist(
             title = track.title,

@@ -16,10 +16,10 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.muteify.app.core.common.AppLocale
 import com.muteify.app.core.database.MuteifyDatabase
 import com.muteify.app.core.network.createHttpClient
+import com.muteify.app.core.playback.LocalAudioPlayer
 import com.muteify.app.core.playback.PlaybackService
 import com.muteify.app.core.playback.PlaybackStore
 import com.muteify.app.core.playback.PlayerController
-import com.muteify.app.core.playback.LocalAudioPlayer
 import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.download.DownloadRepository
 import com.muteify.app.data.download.DownloadRunner
@@ -42,6 +42,7 @@ import com.muteify.app.data.versions.SongVersions
 import com.muteify.app.data.youtube.YouTubeAudioStreams
 import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.feature.common.SongActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,7 +82,7 @@ class AppContainer(application: Application) {
     }
     val lyrics: LyricsRepository by lazy { LyricsRepository(http, application.cacheDir) }
     val genreCovers: GenreCovers by lazy { GenreCovers(application, catalog) }
-    val explore: ExploreRepository by lazy { ExploreRepository(application, catalog, playlistLinks) }
+    val explore: ExploreRepository by lazy { ExploreRepository(application, catalog, playlistLinks, preferences) }
     val radio: MusicRadio by lazy { MusicRadio(catalog, library, preferences, matching) }
     val versions: SongVersions by lazy { SongVersions(catalog) }
     val suggestions: PlaylistSuggestions by lazy { PlaylistSuggestions(catalog, matching) }
@@ -107,6 +108,7 @@ class AppContainer(application: Application) {
             }
         }
     }
+    val songActions: SongActions by lazy { SongActions(context, library, player, radio, applicationScope) }
     val updater: AppUpdater by lazy {
         AppUpdater(application, http, preferences, applicationScope, isPlaying = { player.state.value.isPlaying })
     }

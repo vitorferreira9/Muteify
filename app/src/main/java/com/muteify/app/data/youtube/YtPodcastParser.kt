@@ -77,13 +77,13 @@ object YtPodcastParser {
             title = title,
             description = text(node.array("description", "runs")).ifEmpty { null },
             published = text(node.array("subtitle", "runs")).ifEmpty { null },
-            durationMs = duration?.let(::parseDuration),
+            durationMs = duration?.let(::parseSpokenDuration),
             thumbnailUrl = YtMusicParser.bestThumbnail(node.path("thumbnail")),
         )
     }
 
     /** "2 h 43 min", "2 hr 43 min", "58 min", "45 s" (as YouTube Music writes them in Portuguese and English). */
-    internal fun parseDuration(text: String): Long? {
+    internal fun parseSpokenDuration(text: String): Long? {
         val h = hours.find(text)?.groupValues?.get(1)?.toLong() ?: 0
         val m = minutes.find(text)?.groupValues?.get(1)?.toLong() ?: 0
         val s = seconds.find(text)?.groupValues?.get(1)?.toLong() ?: 0

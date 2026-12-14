@@ -7,6 +7,7 @@ import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.SearchKind
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -51,6 +52,6 @@ class GenreCovers(
 
     private companion object {
         const val TAG = "MuteifyGenreCovers"
-        const val TTL_MS = 7 * 24 * 60 * 60 * 1000L
+        val TTL_MS = 7.days.inWholeMilliseconds
     }
 }

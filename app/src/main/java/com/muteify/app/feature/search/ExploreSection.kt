@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.muteify.app.R
-import com.muteify.app.appContainer
 import com.muteify.app.core.common.asString
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.ErrorText
@@ -77,6 +76,8 @@ internal fun LazyListScope.exploreSection(
     onOpenArtist: (browseId: String, name: String) -> Unit,
     onGenre: (RemoteGenre) -> Unit,
     onOpenPodcast: (RemotePodcast) -> Unit,
+    cachedCover: (String) -> String?,
+    loadCover: suspend (String) -> String?,
 ) {
     item(key = "explore-header") { ListSectionHeader(stringResource(R.string.search_explore)) }
     item(key = "explore-countries") { CountryChips(state, onSelectCountry, onPickCountry) }
@@ -93,7 +94,7 @@ internal fun LazyListScope.exploreSection(
             Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            row.forEach { (index, genre) -> GenreTile(genre, index, Modifier.weight(1f), onClick = { onGenre(genre) }) }
+            row.forEach { (index, genre) -> GenreTile(genre, index, cachedCover, loadCover, Modifier.weight(1f), onClick = { onGenre(genre) }) }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
@@ -224,13 +225,19 @@ private fun ChartsBlock(
 }
 
 @Composable
-private fun GenreTile(genre: RemoteGenre, index: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun GenreTile(
+    genre: RemoteGenre,
+    index: Int,
+    cachedCover: (String) -> String?,
+    loadCover: suspend (String) -> String?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     // YouTube Music's own color for the genre, deepened so white text reads on it; by
     // position when it has none, so neighbors never share a gradient.
     val (a, b) = genre.color?.let { Color(it.toInt()) }?.let { c -> lerp(c, Color.Black, 0.15f) to lerp(c, Color.Black, 0.55f) }
         ?: MuteifyColors.ArtworkGradients[index % MuteifyColors.ArtworkGradients.size]
-    val covers = appContainer().genreCovers
-    val cover by produceState(covers.cached(genre.title), genre.title) { value = covers.cover(genre.title) }
+    val cover by produceState(cachedCover(genre.title), genre.title) { value = loadCover(genre.title) }
     Box(
         modifier
             .height(96.dp)

@@ -34,9 +34,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
-import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
-import com.muteify.app.core.common.formatDuration
+import com.muteify.app.core.common.formatTotalDuration
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
 import com.muteify.app.core.common.variousArtists
@@ -72,9 +71,9 @@ fun LibraryScreen(
     onOpenCollection: (kind: String, id: Long, title: String) -> Unit,
     onImport: () -> Unit,
 ) {
-    val viewModel = appViewModel { LibraryViewModel(it.library) }
+    val viewModel = appViewModel { LibraryViewModel(it.library, it.player) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val playback by appContainer().player.state.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     val rowModifier = Modifier.padding(horizontal = Spacing.md)
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -219,7 +218,7 @@ fun LibraryScreen(
                                 subtitle = metaLine(
                                     p.sourceLabel,
                                     songCount(p.trackCount),
-                                    p.totalDurationMs.takeIf { it > 0 }?.let(::formatDuration),
+                                    formatTotalDuration(p.totalDurationMs).takeIf { p.totalDurationMs > 0 },
                                 ),
                                 artworkSeed = playlistArtworkSeed(p.id),
                                 artworkUrl = p.artworkUrl,

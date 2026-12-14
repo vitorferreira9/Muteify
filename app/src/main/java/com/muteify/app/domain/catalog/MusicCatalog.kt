@@ -1,11 +1,13 @@
 package com.muteify.app.domain.catalog
 
+import com.muteify.app.core.common.UserFacingException
+
 /**
  * The online catalog the app searches and browses. Screens and repositories depend on this,
  * never on the implementation, so the service behind it (YouTube Music today, see
  * `data/youtube/YouTubeMusicClient`) can be fixed or replaced in one place.
  *
- * Failures come out as [com.muteify.app.data.importer.ImportException] with a message for the
+ * Failures come out as [com.muteify.app.data.importer.UserFacingException] with a message for the
  * user.
  */
 interface MusicCatalog {

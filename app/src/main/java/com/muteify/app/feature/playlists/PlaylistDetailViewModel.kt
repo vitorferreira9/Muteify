@@ -11,6 +11,7 @@ import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.download.AudioQuality
 import com.muteify.app.data.download.DownloadRepository
 import com.muteify.app.data.download.PlaylistDownloadStatus
+import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.sync.PlaylistSyncService
@@ -21,6 +22,7 @@ import com.muteify.app.domain.model.Track
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -41,8 +43,13 @@ class PlaylistDetailViewModel(
     private val player: PlayerController,
     private val sync: PlaylistSyncService,
     private val downloads: DownloadRepository,
+    preferences: UserPreferencesRepository,
     private val playlistId: Long,
 ) : ViewModel() {
+    /** The user's name, shown as the owner of their own playlists. */
+    val ownerName: StateFlow<String> = preferences.preferences.map { it.displayName }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
     val download: StateFlow<PlaylistDownloadStatus> =
         downloads.observePlaylist(playlistId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistDownloadStatus.NONE)
 

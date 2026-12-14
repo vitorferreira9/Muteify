@@ -89,7 +89,7 @@ private val PreviewCoverShape = RoundedCornerShape(20.dp)
 
 @Composable
 fun ImportScreen(onSaved: (playlistId: Long) -> Unit) {
-    val viewModel = appViewModel { ImportViewModel(it.linkImporter, it.library, it.context) }
+    val viewModel = appViewModel { ImportViewModel(it.linkImporter, it.library) { text -> text.resolve(it.context) } }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val shared by SharedLinks.pending.collectAsStateWithLifecycle()
 
@@ -262,7 +262,10 @@ private fun DetectedTag(link: ImportLink) {
         }
         is ImportLink.YouTube ->
             (if (link.music) MusicProvider.YOUTUBE_MUSIC else MusicProvider.YOUTUBE) to
-                if (link.playlistId != null) R.string.import_kind_playlist else R.string.import_kind_video
+                when (link) {
+                    is ImportLink.YouTube.Playlist -> R.string.import_kind_playlist
+                    is ImportLink.YouTube.Video -> R.string.import_kind_video
+                }
     }
     Row(
         Modifier.padding(horizontal = Spacing.xs),

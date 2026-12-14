@@ -7,6 +7,7 @@ import com.muteify.app.R
 import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.data.importer.PlaylistLinkOpener
 import com.muteify.app.data.importer.spotify.SpotifyImporter
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -64,7 +65,7 @@ class ChartsRepository(
 
     companion object {
         private const val TAG = "MuteifyCharts"
-        private const val TTL_MS = 60 * 60 * 1000L
+        private val TTL_MS = 1.hours.inWholeMilliseconds
         val CHARTS = listOf(
             Chart("37i9dQZEVXbMXbN3EUUhlg", "Top 50 Brasil", R.string.chart_most_played_brazil),
             Chart("37i9dQZF1DX0FOF1IUWK1W", "Top Brasil", R.string.chart_hits_now),

@@ -32,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
-import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
 import com.muteify.app.core.common.UiText
 import com.muteify.app.core.common.asString
@@ -81,7 +80,7 @@ fun HomeScreen(
     val openingMix by viewModel.openingMix.collectAsStateWithLifecycle()
     val mixError by viewModel.mixError.collectAsStateWithLifecycle()
     val topPlaylists by viewModel.topPlaylists.collectAsStateWithLifecycle()
-    val playback by appContainer().player.state.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

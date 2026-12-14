@@ -15,6 +15,7 @@ import com.muteify.app.core.database.entity.PlaylistEntity
 import com.muteify.app.core.database.entity.PlaylistFolderEntity
 import com.muteify.app.core.database.entity.PlaylistTrackEntity
 import com.muteify.app.core.database.entity.TrackEntity
+import com.muteify.app.core.playback.FavoriteStore
 import com.muteify.app.domain.model.AlbumSummary
 import com.muteify.app.domain.model.ArtistSummary
 import com.muteify.app.domain.model.ImportedTrack
@@ -32,7 +33,7 @@ import kotlinx.coroutines.flow.map
 class LibraryRepository(
     private val database: MuteifyDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
-) {
+) : FavoriteStore {
     private val tracks = database.trackDao()
     private val playlists = database.playlistDao()
 
@@ -121,9 +122,9 @@ class LibraryRepository(
     fun searchPlaylists(query: String): Flow<List<PlaylistSummary>> =
         playlists.search(query.trim()).map { rows -> rows.map { it.toModel() } }
 
-    fun observeIsFavorite(trackId: Long): Flow<Boolean> = tracks.observeIsFavorite(trackId)
+    override fun observeIsFavorite(trackId: Long): Flow<Boolean> = tracks.observeIsFavorite(trackId)
 
-    suspend fun setFavorite(trackId: Long, favorite: Boolean) {
+    override suspend fun setFavorite(trackId: Long, favorite: Boolean) {
         if (favorite) tracks.addFavorite(FavoriteEntity(trackId, clock())) else tracks.removeFavorite(trackId)
     }
 

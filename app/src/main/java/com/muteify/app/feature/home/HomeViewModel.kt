@@ -7,6 +7,7 @@ import com.muteify.app.R
 import com.muteify.app.core.common.UiText
 import com.muteify.app.core.common.userMessage
 import com.muteify.app.core.playback.PlaybackSource
+import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.charts.Chart
@@ -54,6 +55,8 @@ class HomeViewModel(
     private val player: PlayerController,
     private val radio: MusicRadio,
 ) : ViewModel() {
+    val playback: StateFlow<PlaybackState> = player.state
+
     /** "Mix <artist>" cards: radios of the artists played most lately. */
     val mixes: StateFlow<List<MixSeed>> =
         library.observeMixSeeds(limit = 6).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

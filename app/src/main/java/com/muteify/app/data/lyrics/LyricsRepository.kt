@@ -2,15 +2,19 @@ package com.muteify.app.data.lyrics
 
 import android.util.Log
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.LenientJson
+import com.muteify.app.core.common.cleanTitle
+import com.muteify.app.core.common.firstArtist
+import com.muteify.app.core.common.lruMap
 import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.textKey
 import com.muteify.app.core.network.getText
 import java.io.File
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -24,10 +28,8 @@ class LyricsRepository(
     private val cacheDir: File,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
-    private val memory = object : LinkedHashMap<Long, Lyrics?>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Lyrics?>?) = size > MEMORY_ENTRIES
-    }
+    private val json = LenientJson
+    private val memory = lruMap<Long, Lyrics?>(MEMORY_ENTRIES)
 
     /** Lyrics for a track, or null when LRCLIB has none (or cannot be reached). */
     suspend fun lyricsFor(trackId: Long, title: String, artist: String, durationMs: Long?): Lyrics? {
@@ -38,9 +40,7 @@ class LyricsRepository(
         return lyrics
     }
 
-    private val linesMemory = object : LinkedHashMap<String, List<String>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>?) = size > LINES_ENTRIES
-    }
+    private val linesMemory = lruMap<String, List<String>>(LINES_ENTRIES)
 
     /**
      * Text lines of a song's lyrics, for matching a snippet the user typed; empty when there
@@ -103,7 +103,7 @@ class LyricsRepository(
         private const val BASE_URL = "https://lrclib.net/"
         private const val MEMORY_ENTRIES = 32
         private const val LINES_ENTRIES = 64
-        private const val MISS_TTL_MS = 24 * 60 * 60 * 1000L
+        private val MISS_TTL_MS = 1.days.inWholeMilliseconds
     }
 }
 
@@ -145,15 +145,3 @@ internal fun List<LrcRecord>.bestFor(durationMs: Long?): LrcRecord? {
             .thenBy { r -> if (seconds == null) 0.0 else abs((r.duration ?: 0.0) - seconds) },
     )
 }
-
-/** "Samurai (part. Stevie Wonder)" and "Um Amor Puro - Ao Vivo" become the plain song name. */
-internal fun cleanTitle(title: String): String =
-    title
-        .replace(Regex("""\s*[(\[](?:part\.|feat\.?|ft\.?|with|com|ao vivo|live|remaster)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("""\s+-\s+(?:ao vivo|live|remaster).*$""", RegexOption.IGNORE_CASE), "")
-        .trim()
-        .ifEmpty { title }
-
-/** First name of "A, B & C" or "A feat. B"; duos such as "Jorge e Mateus" stay whole. */
-internal fun firstArtist(artist: String): String =
-    artist.split(Regex(""",|&| feat\.? | ft\.? """, RegexOption.IGNORE_CASE)).first().trim().ifEmpty { artist }

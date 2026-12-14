@@ -44,8 +44,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.muteify.app.R
+import com.muteify.app.appViewModel
 import com.muteify.app.core.design.FavoriteButton
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
@@ -79,9 +81,11 @@ fun NowPlayingScreen(
     BackHandler(onBack = onCollapse)
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
-    val lyrics = rememberLyrics(item)
+    val viewModel = appViewModel { NowPlayingViewModel(it.lyrics, it.preferences) }
+    val lyrics = rememberLyrics(viewModel, item)
+    val autoplayOn by viewModel.autoplayOn.collectAsStateWithLifecycle()
     val openQueue = { showQueue = true }
-    if (showQueue) QueueSheet(state, controller, onDismiss = { showQueue = false })
+    if (showQueue) QueueSheet(state, controller, autoplayOn, onDismiss = { showQueue = false })
     Box(
         Modifier
             .fillMaxSize()

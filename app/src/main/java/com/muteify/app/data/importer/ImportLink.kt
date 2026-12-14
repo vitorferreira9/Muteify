@@ -13,13 +13,15 @@ sealed interface ImportLink {
         enum class Kind(val path: String) { PLAYLIST("playlist"), ALBUM("album"), TRACK("track") }
     }
 
-    /** YouTube or YouTube Music. [playlistId] wins over [videoId] when a link has both. */
-    data class YouTube(
-        val playlistId: String?,
-        val videoId: String?,
-        val music: Boolean,
-        override val url: String,
-    ) : ImportLink
+    /** YouTube or YouTube Music ([music]): a playlist, or a single video. */
+    sealed interface YouTube : ImportLink {
+        val music: Boolean
+
+        /** A playlist; it wins over the video when a link has both. */
+        data class Playlist(val playlistId: String, override val music: Boolean, override val url: String) : YouTube
+
+        data class Video(val videoId: String, override val music: Boolean, override val url: String) : YouTube
+    }
 }
 
 /** Why a link was refused, in words for the user. */
@@ -77,7 +79,7 @@ object ImportLinkParser {
         val music = host == "music.youtube.com"
 
         var listId = query["list"]
-        var videoId = query["v"]
+        var videoId: String? = query["v"]
         when {
             host == "youtu.be" -> videoId = segments.firstOrNull()
             segments.firstOrNull() in setOf("shorts", "live", "embed") -> videoId = segments.getOrNull(1)
@@ -92,16 +94,13 @@ object ImportLinkParser {
         }
         listId = listId?.takeIf { youtubeListId.matches(it) }
         videoId = videoId?.takeIf { youtubeVideoId.matches(it) }
-        if (listId == null && videoId == null) {
-            throw UnsupportedLinkException(R.string.error_youtube_use_link)
+        val personal = listId != null && (listId.startsWith("RD") || listId == "LL" || listId == "WL")
+        return when {
+            listId != null && !personal -> ImportLink.YouTube.Playlist(listId, music, original)
+            videoId != null -> ImportLink.YouTube.Video(videoId, music, original)
+            personal -> throw UnsupportedLinkException(R.string.error_youtube_private_lists)
+            else -> throw UnsupportedLinkException(R.string.error_youtube_use_link)
         }
-        if (listId != null && (listId.startsWith("RD") || listId == "LL" || listId == "WL")) {
-            if (videoId == null) {
-                throw UnsupportedLinkException(R.string.error_youtube_private_lists)
-            }
-            listId = null
-        }
-        return ImportLink.YouTube(listId, videoId, music, original)
     }
 
     private fun queryParams(raw: String?): Map<String, String> =

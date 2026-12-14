@@ -1,6 +1,5 @@
 package com.muteify.app.feature.common
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,19 +22,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
 import com.muteify.app.appContainer
 import com.muteify.app.core.design.GeneratedArtwork
@@ -44,8 +41,6 @@ import com.muteify.app.core.design.MuteifySheet
 import com.muteify.app.core.design.SheetOption
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.QueueItem
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 
 /**
  * The "⋮" button of a song. It opens a sheet with the song on top and its actions: like it,
@@ -92,18 +87,15 @@ private fun TrackSheet(
     moreActions: @Composable (close: () -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val container = appContainer()
-    val player = container.player
-    val library = container.library
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val actions = appContainer().songActions
+    val song = remember(title, trackId, queueItem) { SongActions.Song(title, trackId, queueItem) }
     var choosingPlaylist by remember { mutableStateOf(false) }
     var exploringVersions by remember { mutableStateOf(false) }
-    val liked by remember(trackId) { trackId?.let(library::observeIsFavorite) ?: flowOf(false) }.collectAsState(false)
-    val toast = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
-    // A suggestion or search result joins the library only when the user keeps it.
-    val savedId: suspend () -> Long = {
-        trackId ?: queueItem().let { if (it.isSaved) it.trackId else container.radio.trackIdFor(it) }
+    val liked by remember(trackId) { actions.observeIsFavorite(trackId) }.collectAsStateWithLifecycle(false)
+    // Every action closes the sheet first; the work goes on in SongActions.
+    fun act(action: () -> Unit) {
+        onDismiss()
+        action()
     }
 
     if (exploringVersions && versionsArtist != null) {
@@ -112,25 +104,13 @@ private fun TrackSheet(
     }
 
     if (choosingPlaylist) {
-        val playlists by library.observePlaylists().collectAsState(emptyList())
+        val playlists by remember { actions.observePlaylists() }.collectAsStateWithLifecycle(emptyList())
         AddToPlaylistDialog(
             trackTitle = title,
             playlists = playlists,
             onDismiss = onDismiss,
-            onPick = { playlist ->
-                onDismiss()
-                scope.launch {
-                    library.addTrackToPlaylist(playlist.id, savedId())
-                    toast(context.getString(R.string.search_added_to, playlist.name))
-                }
-            },
-            onCreate = { name ->
-                onDismiss()
-                scope.launch {
-                    library.addTrackToPlaylist(library.createPlaylist(name), savedId())
-                    toast(context.getString(R.string.search_playlist_created, name))
-                }
-            },
+            onPick = { playlist -> act { actions.addToPlaylist(song, playlist) } },
+            onCreate = { name -> act { actions.addToNewPlaylist(song, name) } },
         )
         return
     }
@@ -172,11 +152,8 @@ private fun TrackSheet(
             SheetOption(
                 stringResource(if (liked) R.string.favorite_remove else R.string.favorite_add),
                 onClick = {
-                    onDismiss()
-                    scope.launch {
-                        library.setFavorite(savedId(), !liked)
-                        toast(context.getString(if (liked) R.string.toast_unliked else R.string.toast_liked))
-                    }
+                    val like = !liked
+                    act { actions.setFavorite(song, like) }
                 },
                 icon = if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                 iconTint = if (liked) MuteifyColors.Lime else null,
@@ -187,15 +164,7 @@ private fun TrackSheet(
                 icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
             )
             if (enabled) {
-                val enqueue = { next: Boolean ->
-                    onDismiss()
-                    scope.launch {
-                        val item = queueItem()
-                        if (next) player.playNext(item) else player.addToQueue(item)
-                        Toast.makeText(context, if (next) R.string.toast_play_next else R.string.toast_added_to_queue, Toast.LENGTH_SHORT).show()
-                    }
-                    Unit
-                }
+                val enqueue = { next: Boolean -> act { actions.enqueue(song, next) } }
                 SheetOption(stringResource(R.string.play_next), onClick = { enqueue(true) }, icon = Icons.AutoMirrored.Outlined.PlaylistPlay)
                 SheetOption(stringResource(R.string.add_to_queue), onClick = { enqueue(false) }, icon = Icons.AutoMirrored.Outlined.QueueMusic)
             }

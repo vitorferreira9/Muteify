@@ -21,13 +21,18 @@ fun textKey(value: String): String =
         .replace(NON_ALNUM, " ")
         .trim()
 
-/** 3:05, or 1:02:09 past one hour. */
 /** A playlist's total length, rounded to minutes: "19 min", "2 h 05 min". */
+@Composable
 fun formatTotalDuration(millis: Long): String {
-    val minutes = (millis + 30_000) / 60_000
-    return if (minutes >= 60) "%d h %02d min".format(minutes / 60, minutes % 60) else "$minutes min"
+    val minutes = ((millis + 30_000) / 60_000).toInt()
+    return if (minutes >= 60) {
+        stringResource(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
+    } else {
+        stringResource(R.string.duration_minutes, minutes)
+    }
 }
 
+/** 3:05, or 1:02:09 past one hour. */
 fun formatDuration(millis: Long): String {
     val totalSeconds = millis / 1000
     val hours = totalSeconds / 3600

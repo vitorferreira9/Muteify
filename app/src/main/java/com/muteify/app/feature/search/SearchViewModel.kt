@@ -7,8 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
+import com.muteify.app.core.common.cleanTitle
 import com.muteify.app.core.common.runCatchingCancellable
 import com.muteify.app.core.common.textKey
+import com.muteify.app.core.common.titleKey
 import com.muteify.app.core.common.userMessage
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
@@ -18,7 +20,6 @@ import com.muteify.app.core.playback.toQueueItem
 import com.muteify.app.data.importer.youtube.YouTubeImporter
 import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.data.lyrics.LyricsRepository
-import com.muteify.app.data.lyrics.cleanTitle
 import com.muteify.app.data.lyrics.findLyric
 import com.muteify.app.data.lyrics.looksLikeLyrics
 import com.muteify.app.data.lyrics.lyricSnippet
@@ -210,7 +211,7 @@ class SearchViewModel(
     }
 
     /** "Amor de Índio" and "Amor De Índio (Ao Vivo)" are the same song. */
-    private fun songKey(item: RemoteSong) = textKey(cleanTitle(item.title))
+    private fun songKey(item: RemoteSong) = titleKey(item.title)
 
     val recentSearches: StateFlow<List<String>> =
         preferences.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

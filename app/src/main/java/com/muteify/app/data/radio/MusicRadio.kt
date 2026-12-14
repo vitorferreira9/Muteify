@@ -58,6 +58,10 @@ class MusicRadio(
     fun queueItems(items: List<RemoteSong>, exactVersion: Boolean = false): List<QueueItem> =
         items.map { toQueueItem(it, suggested = false, exactVersion = exactVersion) }
 
+    /** [queueItems] for a single song. */
+    fun queueItem(item: RemoteSong, exactVersion: Boolean = false): QueueItem =
+        toQueueItem(item, suggested = false, exactVersion = exactVersion)
+
     /** A song not yet in the library: saved by [trackIdFor] when its turn comes. */
     private fun toQueueItem(item: RemoteSong, suggested: Boolean, exactVersion: Boolean = false): QueueItem {
         val track = YouTubeImporter.toTrack(item, MusicProvider.YOUTUBE_MUSIC, album = item.album)

@@ -1,5 +1,6 @@
 package com.muteify.app.core.playback
 
+import com.muteify.app.core.common.LenientJson
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
@@ -11,7 +12,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * Keeps the queue, the current song and where it was across app restarts, so opening the
@@ -19,7 +19,7 @@ import kotlinx.serialization.json.Json
  */
 class PlaybackStore(context: Context) {
     private val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
 
     /** The last session, or null when there is none or it cannot be read. */
     fun load(): SavedPlayback? {

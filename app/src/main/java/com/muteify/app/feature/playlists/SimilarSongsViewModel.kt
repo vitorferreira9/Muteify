@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.core.common.songKey
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
 import com.muteify.app.core.common.textKey
@@ -75,7 +76,7 @@ class SimilarSongsViewModel(
      * ones on their way. A song removed from the playlist gets its "+" back.
      */
     val added: StateFlow<Set<String>> = combine(tracks, adding) { tracks, adding ->
-        tracks.orEmpty().mapTo(HashSet()) { PlaylistSuggestions.songKey(it.title, it.artist) } + adding
+        tracks.orEmpty().mapTo(HashSet()) { songKey(it.title, it.artist) } + adding
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     /** Songs the mix showed before: a refresh brings others while there are. */
@@ -165,7 +166,7 @@ class SimilarSongsViewModel(
         player.play(radio.queueItems(songs), index, source)
     }
 
-    fun queueItem(song: RemoteSong): QueueItem = radio.queueItems(listOf(song)).single()
+    fun queueItem(song: RemoteSong): QueueItem = radio.queueItem(song)
 
     private suspend fun currentTracks(): List<Track> = tracks.value ?: tracks.first { it != null }.orEmpty()
 

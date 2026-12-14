@@ -1,5 +1,6 @@
 package com.muteify.app.core.playback
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -31,7 +32,7 @@ import com.muteify.app.MuteifyApplication
 import com.muteify.app.R
 import com.muteify.app.core.AppInfo
 import com.muteify.app.core.common.AppLocale
-import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.core.common.AppNotifications
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ class PlaybackService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var controller: PlayerController
-    private lateinit var library: LibraryRepository
+    private lateinit var library: FavoriteStore
     private lateinit var session: MediaSession
     private lateinit var wakeLock: PowerManager.WakeLock
     private var foreground = false
@@ -89,7 +90,7 @@ class PlaybackService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "${AppInfo.NAME}:playback")
             .apply { setReferenceCounted(false) }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(AppNotifications.PLAYBACK_CHANNEL, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
             },
         )
@@ -225,7 +226,7 @@ class PlaybackService : Service() {
             notifiedMeta = metaKey
             val notification = buildNotification(state, item)
             if (foreground) {
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+                updateNotification(notification)
             } else {
                 enterForeground(notification)
             }
@@ -233,12 +234,20 @@ class PlaybackService : Service() {
     }
 
 
+    /**
+     * Replaces the notification of the running service. It is a MediaStyle notification of
+     * an active media session, which Android 13+ shows without POST_NOTIFICATIONS.
+     */
+    @SuppressLint("NotificationPermission")
+    private fun updateNotification(notification: Notification) =
+        getSystemService(NotificationManager::class.java).notify(AppNotifications.PLAYBACK_ID, notification)
+
     private fun enterForeground(notification: Notification) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                startForeground(AppNotifications.PLAYBACK_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             } else {
-                startForeground(NOTIFICATION_ID, notification)
+                startForeground(AppNotifications.PLAYBACK_ID, notification)
             }
             foreground = true
         } catch (e: IllegalStateException) {
@@ -275,7 +284,7 @@ class PlaybackService : Service() {
             if (isFavorite) action(R.drawable.ic_notif_favorite, getString(R.string.favorite_remove), ACTION_FAVORITE)
             else action(R.drawable.ic_notif_favorite_border, getString(R.string.favorite), ACTION_FAVORITE),
         )
-        return Notification.Builder(this, CHANNEL_ID)
+        return Notification.Builder(this, AppNotifications.PLAYBACK_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_muteify)
             .setContentTitle(item.title)
             .setContentText(item.artist)
@@ -297,7 +306,7 @@ class PlaybackService : Service() {
     }
 
     private fun placeholderNotification(): Notification =
-        Notification.Builder(this, CHANNEL_ID)
+        Notification.Builder(this, AppNotifications.PLAYBACK_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_muteify)
             .setContentTitle(getString(R.string.app_name))
             .build()
@@ -344,8 +353,6 @@ class PlaybackService : Service() {
 
     companion object {
         private const val TAG = "MuteifyPlayback"
-        private const val CHANNEL_ID = "playback"
-        private const val NOTIFICATION_ID = 1
         private const val ARTWORK_SIZE = 512
         private const val POSITION_DRIFT_MS = 2_000L
         /** Upper bound in case a release is ever missed; renewed on every state change. */

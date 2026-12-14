@@ -108,7 +108,7 @@ class ArtistViewModel(
         if (songs.isNotEmpty()) player.play(radio.queueItems(songs), index, source, context)
     }
 
-    fun queueItem(item: RemoteSong): QueueItem = radio.queueItems(listOf(item)).single()
+    fun queueItem(item: RemoteSong): QueueItem = radio.queueItem(item)
 
     /** The top song and then its YouTube Music radio. */
     fun playMix() {
@@ -158,5 +158,5 @@ class AlbumViewModel(
         player.play(radio.queueItems(album.tracks), index, source, PlaybackContext(PlaybackContext.Kind.ALBUM, album.title))
     }
 
-    fun queueItem(item: RemoteSong): QueueItem = radio.queueItems(listOf(item)).single()
+    fun queueItem(item: RemoteSong): QueueItem = radio.queueItem(item)
 }

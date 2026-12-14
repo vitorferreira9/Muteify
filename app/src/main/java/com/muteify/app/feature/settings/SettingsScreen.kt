@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,12 +35,9 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,20 +49,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.BuildConfig
 import com.muteify.app.R
-import com.muteify.app.appContainer
 import com.muteify.app.appViewModel
 import com.muteify.app.core.AppInfo
 import com.muteify.app.core.common.AppLanguage
@@ -88,6 +80,7 @@ import com.muteify.app.core.design.Spacing
 import com.muteify.app.data.download.DownloadStorage
 import com.muteify.app.data.update.UpdateState
 import com.muteify.app.feature.common.NameDialog
+import com.muteify.app.feature.update.UpdateViewModel
 import com.muteify.app.navigation.BottomBarClearance
 
 @Composable
@@ -315,7 +308,7 @@ private fun ProfileCard(name: String, stats: String, onEdit: () -> Unit) {
 
 @Composable
 private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
-    val updater = appContainer().updater
+    val updater = appViewModel { UpdateViewModel(it.updater) }
     if (!updater.enabled) return
     val state by updater.state.collectAsStateWithLifecycle()
     GroupLabel(stringResource(R.string.settings_updates))
@@ -340,7 +333,7 @@ private fun UpdatesGroup(autoUpdate: Boolean, onAutoUpdate: (Boolean) -> Unit) {
             subtitle = updateStatus(state),
             onClick = when {
                 busy -> null
-                ready != null -> { { if (updater.canInstall()) updater.installNow() else updater.openInstallPermission() } }
+                ready != null -> updater::install
                 else -> updater::checkNow
             },
             highlight = ready != null,

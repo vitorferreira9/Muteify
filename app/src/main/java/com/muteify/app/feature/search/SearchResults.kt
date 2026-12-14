@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muteify.app.R
-import com.muteify.app.core.common.formatDuration
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.GeneratedArtwork
@@ -62,12 +61,10 @@ import com.muteify.app.domain.catalog.RemoteArtist
 import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.domain.model.Track
 import com.muteify.app.feature.common.TrackListItem
+import com.muteify.app.feature.common.artworkSeed
+import com.muteify.app.feature.common.subtitle
 
 /* Rows and cards of the Search screen: recent searches, hints and results. */
-
-internal val RemoteSong.subtitle: String get() = metaLine(artistLine, durationMs?.let(::formatDuration))
-
-internal val RemoteSong.artworkSeed: String get() = artists.firstOrNull() ?: title
 
 @Composable
 internal fun ClearButton(onClick: () -> Unit) {

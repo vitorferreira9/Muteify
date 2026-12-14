@@ -5,7 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
-import com.muteify.app.data.importer.ImportException
+import com.muteify.app.core.common.UserFacingException
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -48,7 +48,7 @@ fun createHttpClient(context: Context): OkHttpClient {
 
 data class HttpResult(val code: Int, val body: String)
 
-/** GET returning status and body; network failures become [ImportException]. */
+/** GET returning status and body; network failures become [UserFacingException]. */
 suspend fun OkHttpClient.getText(url: String, headers: Map<String, String> = emptyMap()): HttpResult =
     execute(Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build())
 
@@ -67,7 +67,7 @@ suspend fun OkHttpClient.postJson(url: String, json: String, headers: Map<String
  * once, even while the call is still stuck in a lookup or a socket.
  */
 private suspend fun OkHttpClient.execute(request: Request): HttpResult =
-    withTimeoutOrNull(REQUEST_TIMEOUT_MS) { newCall(request).await() } ?: throw ImportException(OFFLINE)
+    withTimeoutOrNull(REQUEST_TIMEOUT_MS) { newCall(request).await() } ?: throw UserFacingException(OFFLINE)
 
 private suspend fun Call.await(): HttpResult = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
@@ -81,7 +81,7 @@ private suspend fun Call.await(): HttpResult = suspendCancellableCoroutine { con
         }
 
         override fun onFailure(call: Call, e: IOException) {
-            continuation.resumeWithException(ImportException(OFFLINE, e))
+            continuation.resumeWithException(UserFacingException(OFFLINE, e))
         }
     })
 }

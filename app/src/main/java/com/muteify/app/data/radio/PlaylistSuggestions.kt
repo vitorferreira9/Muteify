@@ -1,10 +1,8 @@
 package com.muteify.app.data.radio
 
 import com.muteify.app.core.common.runCatchingCancellable
-import com.muteify.app.core.common.textKey
+import com.muteify.app.core.common.songKey
 import com.muteify.app.data.importer.youtube.YouTubeImporter
-import com.muteify.app.data.lyrics.cleanTitle
-import com.muteify.app.data.lyrics.firstArtist
 import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.RemoteSong
@@ -60,9 +58,7 @@ class PlaylistSuggestions(
         /** How the song would be saved, so it compares with the playlist's tracks. */
         fun toImported(song: RemoteSong): ImportedTrack = YouTubeImporter.toTrack(song, MusicProvider.YOUTUBE_MUSIC, song.album)
 
-        /** "Halo (Ao Vivo)" by "Beyoncé, X" and "halo" by "Beyonce" are the same song. */
-        fun songKey(title: String, artist: String): String = textKey(cleanTitle(title)) + "|" + textKey(firstArtist(artist))
-
+        /** [songKey] of [song] as it would be saved, so it compares with the playlist's tracks. */
         fun songKey(song: RemoteSong): String = toImported(song).let { songKey(it.title, it.artist) }
 
         /**

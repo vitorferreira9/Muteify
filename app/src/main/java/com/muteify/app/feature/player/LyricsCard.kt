@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,7 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
-import com.muteify.app.appContainer
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
@@ -49,18 +49,9 @@ sealed interface LyricsUiState {
 
 /** Looks up the lyrics of [item] once per track. */
 @Composable
-fun rememberLyrics(item: QueueItem): LyricsUiState {
-    val repository = appContainer().lyrics
-    val state by produceState<LyricsUiState>(LyricsUiState.Loading, item.trackId, item.videoId) {
-        // Podcast episodes have no lyrics, nor a library track to keep them on.
-        if (item.episode) {
-            value = LyricsUiState.Missing
-            return@produceState
-        }
-        value = LyricsUiState.Loading
-        value = repository.lyricsFor(item.trackId, item.title, item.artist, item.durationMs)
-            ?.let { LyricsUiState.Found(it) } ?: LyricsUiState.Missing
-    }
+fun rememberLyrics(viewModel: NowPlayingViewModel, item: QueueItem): LyricsUiState {
+    val state by remember(item.trackId, item.videoId) { viewModel.lyricsFor(item) }
+        .collectAsStateWithLifecycle(LyricsUiState.Loading)
     return state
 }
 

@@ -2,8 +2,9 @@ package com.muteify.app.data.youtube
 
 import com.muteify.app.R
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.LenientJson
+import com.muteify.app.core.common.UserFacingException
 import com.muteify.app.core.network.postJson
-import com.muteify.app.data.importer.ImportException
 import com.muteify.app.data.importer.deepFindAll
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.RemoteAlbumPage
@@ -17,7 +18,6 @@ import com.muteify.app.domain.catalog.RemotePodcast
 import com.muteify.app.domain.catalog.RemotePodcastPage
 import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.domain.catalog.SearchKind
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -35,7 +35,7 @@ import okhttp3.OkHttpClient
  */
 class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
 
     private suspend fun browse(browseId: String): JsonElement = post("browse") { put("browseId", browseId) }
 
@@ -68,18 +68,18 @@ class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
 
     override suspend fun artist(browseId: String): RemoteArtistPage =
         YtArtistParser.artistPage(browse(browseId))
-            ?: throw ImportException(R.string.error_ytm_unexpected)
+            ?: throw UserFacingException(R.string.error_ytm_unexpected)
 
     override suspend fun album(browseId: String): RemoteAlbumPage =
         YtArtistParser.albumPage(browse(browseId))
-            ?: throw ImportException(R.string.error_ytm_unexpected)
+            ?: throw UserFacingException(R.string.error_ytm_unexpected)
 
     override suspend fun playlistSongs(browseId: String): List<RemoteSong> = YtMusicParser.items(browse(browseId))
 
     override suspend fun playlist(playlistId: String, maxPages: Int): RemotePlaylist {
         val first = browse("VL$playlistId")
         val header = YtMusicParser.header(first)
-            ?: throw ImportException(R.string.error_youtube_playlist_not_found)
+            ?: throw UserFacingException(R.string.error_youtube_playlist_not_found)
         val songs = mutableListOf<RemoteSong>()
         var rows = 0
         var page = first
@@ -129,7 +129,7 @@ class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
 
     override suspend fun podcast(browseId: String): RemotePodcastPage =
         YtPodcastParser.showPage(browseId, browse(browseId))
-            ?: throw ImportException(R.string.error_ytm_unexpected)
+            ?: throw UserFacingException(R.string.error_ytm_unexpected)
 
     override suspend fun moreEpisodes(token: String): RemoteEpisodes =
         YtPodcastParser.moreEpisodes(browseContinuation(token))
@@ -161,12 +161,12 @@ class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
         val response = http.postJson("$BASE/$endpoint?prettyPrint=false", payload.toString(), HEADERS)
         when (response.code) {
             200 -> Unit
-            400, 404 -> throw ImportException(R.string.error_ytm_not_found)
-            429 -> throw ImportException(R.string.error_ytm_rate_limited)
-            else -> throw ImportException(R.string.error_ytm_http, response.code)
+            400, 404 -> throw UserFacingException(R.string.error_ytm_not_found)
+            429 -> throw UserFacingException(R.string.error_ytm_rate_limited)
+            else -> throw UserFacingException(R.string.error_ytm_http, response.code)
         }
         return runCatching { json.parseToJsonElement(response.body) }
-            .getOrElse { throw ImportException(R.string.error_ytm_unexpected) }
+            .getOrElse { throw UserFacingException(R.string.error_ytm_unexpected) }
     }
 
     companion object {

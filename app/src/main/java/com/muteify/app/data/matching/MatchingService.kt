@@ -7,9 +7,11 @@ import com.muteify.app.core.database.dao.ProviderSourceDao
 import com.muteify.app.core.database.dao.TrackDao
 import com.muteify.app.core.database.entity.ProviderSourceEntity
 import com.muteify.app.core.database.entity.TrackEntity
+import com.muteify.app.core.playback.VideoResolver
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.SearchKind
 import com.muteify.app.domain.model.MusicProvider
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -38,7 +40,7 @@ class MatchingService(
     private val youtube: MusicCatalog,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
-) {
+) : VideoResolver {
     private val running = mutableMapOf<Long, Job>()
     /**
      * Shared by every playlist being matched, so syncing several playlists never sends more
@@ -102,7 +104,7 @@ class MatchingService(
      * Null means YouTube Music has no match; a network or service error is thrown instead,
      * so the caller does not take a hiccup for a missing song.
      */
-    suspend fun videoFor(trackId: Long, exclude: Set<String> = emptySet()): String? {
+    override suspend fun videoFor(trackId: Long, exclude: Set<String>): String? {
         val cached = sources.find(trackId, PROVIDER)
         // A stored miss is searched again: the user asked for this song now.
         if (cached != null && cached.status == STATUS_MATCHED && cached.externalId !in exclude) {
@@ -174,7 +176,7 @@ class MatchingService(
         const val STATUS_NOT_FOUND = "not_found"
         private const val CONCURRENCY = 3
         /** A miss older than this is searched again on the next run. */
-        private const val MISS_TTL_MS = 12 * 60 * 60 * 1000L
+        private val MISS_TTL_MS = 12.hours.inWholeMilliseconds
         private const val SECOND_PASS_DELAY_MS = 1_500L
         private const val TAG = "MuteifyMatch"
     }

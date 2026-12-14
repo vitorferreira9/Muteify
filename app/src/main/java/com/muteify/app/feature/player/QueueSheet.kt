@@ -26,9 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
-import com.muteify.app.appContainer
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.MuteifySheet
@@ -45,10 +43,9 @@ import com.muteify.app.feature.common.rememberReorderState
  * and drag to reorder, or remove it with the X. Songs added by autoplay are marked.
  */
 @Composable
-fun QueueSheet(state: PlaybackState, controller: PlayerController, onDismiss: () -> Unit) {
+fun QueueSheet(state: PlaybackState, controller: PlayerController, autoplayOn: Boolean, onDismiss: () -> Unit) {
     val current = state.current ?: return
     val upcoming = state.queue.drop(state.index + 1)
-    val autoplayOn = appContainer().preferences.preferences.collectAsStateWithLifecycle(null).value?.autoplay == true
     val listState = rememberLazyListState()
     val reorder = rememberReorderState(listState, upcoming, keyOf = { it.uid }) { from, to ->
         controller.moveInQueue(state.index + 1 + from, state.index + 1 + to)

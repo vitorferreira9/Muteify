@@ -3,15 +3,17 @@ package com.muteify.app.data.explore
 import android.content.Context
 import android.content.res.Resources
 import android.telephony.TelephonyManager
-import androidx.core.content.edit
 import com.muteify.app.R
 import com.muteify.app.data.importer.PlaylistLinkOpener
+import com.muteify.app.data.local.UserPreferencesRepository
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.RemoteChartPlaylist
 import com.muteify.app.domain.catalog.RemoteCharts
 import com.muteify.app.domain.catalog.RemoteGenre
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.flow.first
 
 /**
  * Data of the Explore section of Search: YouTube Music's genres and the charts of a country.
@@ -22,9 +24,9 @@ class ExploreRepository(
     private val context: Context,
     private val catalog: MusicCatalog,
     private val opener: PlaylistLinkOpener,
+    private val preferences: UserPreferencesRepository,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val prefs = context.getSharedPreferences("explore", Context.MODE_PRIVATE)
     private val genres = ConcurrentHashMap<String, Timed<List<RemoteGenre>>>()
     private val charts = ConcurrentHashMap<String, Timed<RemoteCharts>>()
 
@@ -33,10 +35,13 @@ class ExploreRepository(
     /** The device's country when YouTube Music has charts for it, else null. */
     val deviceCountry: String? by lazy { detectCountry()?.takeIf { it in COUNTRIES } }
 
-    /** The country chosen last, else the device's, else the whole world. */
-    var country: String
-        get() = prefs.getString(KEY_COUNTRY, null) ?: deviceCountry ?: GLOBAL
-        set(value) = prefs.edit { putString(KEY_COUNTRY, value) }
+    /** Before the saved choice is read: the device's country, else the whole world. */
+    val defaultCountry: String get() = deviceCountry ?: GLOBAL
+
+    /** The country chosen last, else [defaultCountry]. */
+    suspend fun country(): String = preferences.exploreCountry.first() ?: defaultCountry
+
+    suspend fun setCountry(country: String) = preferences.setExploreCountry(country)
 
     /** YouTube Music's genres named in [language]; a short built-in list when offline. */
     suspend fun genres(language: String): List<RemoteGenre> {
@@ -82,8 +87,7 @@ class ExploreRepository(
 
     companion object {
         const val GLOBAL = MusicCatalog.GLOBAL_CHARTS
-        private const val KEY_COUNTRY = "country"
-        private const val TTL_MS = 60 * 60 * 1000L
+        private val TTL_MS = 1.hours.inWholeMilliseconds
 
         /** Countries YouTube Music has charts for. */
         val COUNTRIES = setOf(

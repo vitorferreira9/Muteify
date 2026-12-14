@@ -14,13 +14,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -67,11 +67,7 @@ private val MiniPlayerSpace = 88.dp
 fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     val backStack by navController.currentBackStackEntryAsState()
     // The tab a screen was opened from: a playlist opened from Home keeps Home selected.
-    val current = remember(backStack) {
-        navController.currentBackStack.value.asReversed().firstNotNullOfOrNull { entry ->
-            TopLevelDestination.entries.firstOrNull { entry.destination.hasRoute(it.route::class) }
-        }
-    }
+    val current = remember(backStack) { backStack?.let(navController::tabOf) }
     val onSelectTab = { destination: TopLevelDestination ->
         // Tapping the open tab again goes back to its first page, as Spotify does.
         if (destination == current) {
@@ -97,7 +93,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     // Created at launch, not on the first play: the IFrame API is loaded and ready by the
     // time a song is picked, which saves a few seconds on the first track.
     val video = rememberYouTubePlayerView(controller)
-    val active = playback.current != null
+    val playing = playback.current
 
     Box(Modifier.fillMaxSize().ambientGlow()) {
         // Off screen, first so nothing in the UI ever sits under it; it only supplies audio.
@@ -191,9 +187,10 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
             MuteifyBottomBar(current = current, onSelect = onSelectTab, modifier = Modifier.align(Alignment.BottomCenter))
             // Mini player floats just above the bottom navigation, like mobile music apps. It is
             // drawn after the bar so the bar's fade never covers it.
-            if (active && !expanded) {
+            if (playing != null && !expanded) {
                 PlayerDock(
                     playback,
+                    playing.trackId,
                     controller,
                     onExpand = { expanded = true },
                     modifier = Modifier
@@ -203,8 +200,8 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                 )
             }
         }
-        if (active && expanded) {
-            NowPlayingPage(playback, controller, onCollapse = { expanded = false })
+        if (playing != null && expanded) {
+            NowPlayingPage(playback, playing.trackId, controller, onCollapse = { expanded = false })
         }
     }
 }
@@ -218,23 +215,47 @@ private fun NavHostController.navigateTopLevel(destination: TopLevelDestination)
     }
 }
 
+/** Key in an entry's saved state for the tab it was opened from; survives restoreState. */
+private const val TAB_KEY = "muteify.tab"
+
+/**
+ * The tab [entry] belongs to: itself when it is a tab's first page, else the tab of the
+ * entry it was opened from, remembered in its saved state the first time it is shown.
+ */
+private fun NavHostController.tabOf(entry: NavBackStackEntry): TopLevelDestination? {
+    entry.topLevel()?.let { return it }
+    entry.savedStateHandle.get<String>(TAB_KEY)?.let { return TopLevelDestination.valueOf(it) }
+    val previous = previousBackStackEntry ?: return null
+    val tab = previous.topLevel()
+        ?: previous.savedStateHandle.get<String>(TAB_KEY)?.let(TopLevelDestination::valueOf)
+        ?: return null
+    entry.savedStateHandle[TAB_KEY] = tab.name
+    return tab
+}
+
+private fun NavBackStackEntry.topLevel(): TopLevelDestination? =
+    TopLevelDestination.entries.firstOrNull { destination.hasRoute(it.route::class) }
+
 @Composable
 private fun favoriteState(trackId: Long): Pair<Boolean, () -> Unit> {
-    val library = appContainer().library
+    val container = appContainer()
+    val library = container.library
     val favorite by remember(trackId) { library.observeIsFavorite(trackId) }.collectAsStateWithLifecycle(false)
-    val scope = rememberCoroutineScope()
-    // A suggestion is saved once it starts; until then there is nothing to favorite.
-    return favorite to { if (trackId > 0) scope.launch { library.setFavorite(trackId, !favorite) } }
+    // A suggestion is saved once it starts; until then there is nothing to favorite. The
+    // write runs in the application's scope, so collapsing the player does not cancel it.
+    return favorite to {
+        if (trackId > 0) container.applicationScope.launch { library.setFavorite(trackId, !favorite) }
+    }
 }
 
 @Composable
-private fun PlayerDock(state: PlaybackState, controller: PlayerController, onExpand: () -> Unit, modifier: Modifier) {
-    val (favorite, toggle) = favoriteState(state.current!!.trackId)
+private fun PlayerDock(state: PlaybackState, trackId: Long, controller: PlayerController, onExpand: () -> Unit, modifier: Modifier) {
+    val (favorite, toggle) = favoriteState(trackId)
     PlayerBar(state, controller, favorite, toggle, onExpand, modifier)
 }
 
 @Composable
-private fun NowPlayingPage(state: PlaybackState, controller: PlayerController, onCollapse: () -> Unit) {
-    val (favorite, toggle) = favoriteState(state.current!!.trackId)
+private fun NowPlayingPage(state: PlaybackState, trackId: Long, controller: PlayerController, onCollapse: () -> Unit) {
+    val (favorite, toggle) = favoriteState(trackId)
     NowPlayingScreen(state, controller, favorite, toggle, onCollapse)
 }

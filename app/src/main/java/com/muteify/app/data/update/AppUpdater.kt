@@ -4,14 +4,15 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.net.toUri
 import com.muteify.app.BuildConfig
 import com.muteify.app.R
 import com.muteify.app.core.AppInfo
+import com.muteify.app.core.common.LenientJson
 import com.muteify.app.core.common.UiText
 import com.muteify.app.core.network.getText
 import com.muteify.app.data.local.UserPreferencesRepository
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -63,7 +63,7 @@ class AppUpdater(
     private val isPlaying: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
     private val dir = File(context.cacheDir, "updates")
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
@@ -219,11 +219,11 @@ class AppUpdater(
 
     /** Whether Android lets Muteify install APKs; if not, [openInstallPermission] first. */
     fun canInstall(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+        context.packageManager.canRequestPackageInstalls()
 
     /** Opens the system page where the user allows Muteify to install updates. */
     fun openInstallPermission() {
-        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }

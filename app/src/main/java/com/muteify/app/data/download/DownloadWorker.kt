@@ -16,6 +16,8 @@ import androidx.work.WorkerParameters
 import com.muteify.app.MainActivity
 import com.muteify.app.MuteifyApplication
 import com.muteify.app.R
+import com.muteify.app.core.common.AppNotifications
+import com.muteify.app.core.common.runCatchingCancellable
 
 /**
  * WorkManager's side of downloads: runs the [DownloadRunner] as a foreground job with a
@@ -34,7 +36,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Log.w(TAG, "downloading without a foreground notification", e)
         }
         container.downloadRunner.run { progress ->
-            runCatching { setForeground(foregroundInfo(progress)) }
+            runCatchingCancellable { setForeground(foregroundInfo(progress)) }
         }
         return Result.success()
     }
@@ -47,7 +49,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private fun foregroundInfo(progress: DownloadRunProgress): ForegroundInfo {
         val total = progress.finished + progress.remaining
         val context = applicationContext
-        val notification = Notification.Builder(context, CHANNEL_ID)
+        val notification = Notification.Builder(context, AppNotifications.DOWNLOADS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_muteify)
             .setContentTitle(context.getString(R.string.download_notification_title))
             .setContentText(
@@ -74,16 +76,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             )
             .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            ForegroundInfo(AppNotifications.DOWNLOADS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
+            ForegroundInfo(AppNotifications.DOWNLOADS_ID, notification)
         }
     }
 
     private fun createChannel() {
         applicationContext.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
-                CHANNEL_ID,
+                AppNotifications.DOWNLOADS_CHANNEL,
                 applicationContext.getString(R.string.download_channel),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply { setShowBadge(false) },
@@ -92,8 +94,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     companion object {
         const val WORK_NAME = "downloads"
-        private const val CHANNEL_ID = "downloads"
-        private const val NOTIFICATION_ID = 2
         private const val TAG = "MuteifyDownloads"
     }
 }

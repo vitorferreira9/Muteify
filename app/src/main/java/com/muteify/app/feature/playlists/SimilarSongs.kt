@@ -18,8 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -28,20 +26,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.muteify.app.R
 import com.muteify.app.core.common.asString
-import com.muteify.app.core.common.formatDuration
-import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.ErrorText
 import com.muteify.app.core.design.LoadingRow
 import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
-import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.playback.PlaybackState
-import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.data.radio.PlaylistSuggestions
-import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.feature.common.MuteifyTextField
-import com.muteify.app.feature.common.TrackMenu
+import com.muteify.app.feature.common.RemoteSongRow
 import com.muteify.app.feature.search.ClearButton
 
 /**
@@ -80,15 +73,23 @@ internal fun LazyListScope.similarSongs(
                 }
             }
             itemsIndexed(state.songs, key = { _, song -> "similar-${if (searching) "q" else "m"}-${song.videoId}" }) { i, song ->
-                SuggestionRow(
+                val isAdded = PlaylistSuggestions.songKey(song) in added
+                RemoteSongRow(
                     song = song,
-                    added = PlaylistSuggestions.songKey(song) in added,
                     playing = playback.isFrom(viewModel.source) &&
                         playback.current?.title == song.title && playback.current?.artworkUrl == song.thumbnailUrl,
                     onClick = { viewModel.play(state.songs, i) },
-                    onAdd = { viewModel.add(song) },
                     queueItem = { viewModel.queueItem(song) },
-                )
+                ) {
+                    // "+" adds the song to the playlist, then shows a check.
+                    IconButton(onClick = { viewModel.add(song) }, enabled = !isAdded) {
+                        if (isAdded) {
+                            Icon(Icons.Outlined.CheckCircle, stringResource(R.string.similar_songs_added), tint = MuteifyColors.Lime)
+                        } else {
+                            Icon(Icons.Outlined.AddCircleOutline, stringResource(R.string.similar_songs_add), tint = MuteifyColors.TextSecondary)
+                        }
+                    }
+                }
             }
         }
     }
@@ -130,37 +131,5 @@ private fun SimilarHeader(viewModel: SimilarSongsViewModel, refreshing: Boolean,
                 null
             },
         )
-    }
-}
-
-/** A suggested song: tap plays it, "+" adds it to the playlist (then shows a check). */
-@Composable
-private fun SuggestionRow(
-    song: RemoteSong,
-    added: Boolean,
-    playing: Boolean,
-    onClick: () -> Unit,
-    onAdd: () -> Unit,
-    queueItem: () -> QueueItem,
-) {
-    val menu = remember { mutableStateOf(false) }
-    TrackRow(
-        title = song.title,
-        subtitle = metaLine(song.artistLine, song.durationMs?.let(::formatDuration)),
-        artworkSeed = song.artists.firstOrNull() ?: song.title,
-        artworkUrl = song.thumbnailUrl,
-        onClick = onClick,
-        onLongClick = { menu.value = true },
-        highlighted = playing,
-        modifier = Modifier.padding(horizontal = Spacing.md),
-    ) {
-        IconButton(onClick = onAdd, enabled = !added) {
-            if (added) {
-                Icon(Icons.Outlined.CheckCircle, stringResource(R.string.similar_songs_added), tint = MuteifyColors.Lime)
-            } else {
-                Icon(Icons.Outlined.AddCircleOutline, stringResource(R.string.similar_songs_add), tint = MuteifyColors.TextSecondary)
-            }
-        }
-        TrackMenu(song.title, song.artistLine, song.thumbnailUrl, queueItem = { queueItem() }, state = menu)
     }
 }

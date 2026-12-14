@@ -2,6 +2,7 @@ package com.muteify.app.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -12,7 +13,11 @@ import com.muteify.app.domain.model.PlaybackProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.userPreferences: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
+private val Context.userPreferences: DataStore<Preferences> by preferencesDataStore(
+    name = "user_preferences",
+    // The Explore country used to live in SharedPreferences ("explore"); moved here once.
+    produceMigrations = { context -> listOf(SharedPreferencesMigration(context, "explore", setOf("country"))) },
+)
 
 data class UserPreferences(
     val onboardingDone: Boolean,
@@ -66,6 +71,13 @@ class UserPreferencesRepository(context: Context) {
     private fun Preferences.recentSearches(): List<String> =
         this[RECENT_SEARCHES].orEmpty().split('\n').filter { it.isNotBlank() }
 
+    /** The country whose charts Explore shows, as chosen; null until the user picks one. */
+    val exploreCountry: Flow<String?> = store.data.map { it[EXPLORE_COUNTRY] }
+
+    suspend fun setExploreCountry(country: String) {
+        store.edit { it[EXPLORE_COUNTRY] = country }
+    }
+
     /** When the app last asked GitHub for a new version, in epoch milliseconds. */
     val lastUpdateCheck: Flow<Long> = store.data.map { it[LAST_UPDATE_CHECK] ?: 0L }
 
@@ -105,6 +117,8 @@ class UserPreferencesRepository(context: Context) {
         val AUTOPLAY = booleanPreferencesKey("autoplay")
         val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        /** Named as in the SharedPreferences it was migrated from. */
+        val EXPLORE_COUNTRY = stringPreferencesKey("country")
         const val MAX_RECENT_SEARCHES = 8
     }
 }

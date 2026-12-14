@@ -3,7 +3,7 @@ package com.muteify.app.data.sync
 import android.util.Log
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
-import com.muteify.app.data.importer.ImportException
+import com.muteify.app.core.common.UserFacingException
 import com.muteify.app.data.importer.ImportLinkParser
 import com.muteify.app.data.importer.ImportedPlaylist
 import com.muteify.app.data.importer.LinkImporter
@@ -83,7 +83,7 @@ class PlaylistSyncService(
                 // Never leave the spinner on: a later tap must be able to start a new sync.
                 statuses.update { it - playlistId }
                 throw e
-            } catch (e: ImportException) {
+            } catch (e: UserFacingException) {
                 SyncStatus.Failed(e.text)
             } catch (e: UnsupportedLinkException) {
                 SyncStatus.Failed(e.text)

@@ -1,10 +1,15 @@
 package com.muteify.app.feature.library
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muteify.app.R
+import com.muteify.app.core.common.UiText
 import com.muteify.app.core.common.runCatchingCancellable
+import com.muteify.app.core.common.userMessage
 import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackSource
+import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.core.playback.toQueueItem
@@ -33,7 +38,9 @@ data class LibraryUiState(
     val folders: List<PlaylistFolder> = emptyList(),
 )
 
-class LibraryViewModel(private val library: LibraryRepository) : ViewModel() {
+class LibraryViewModel(private val library: LibraryRepository, player: PlayerController) : ViewModel() {
+    val playback: StateFlow<PlaybackState> = player.state
+
     val state: StateFlow<LibraryUiState> = combine(
         library.observePlaylists(),
         library.observeAlbums(),
@@ -114,6 +121,10 @@ class CollectionViewModel(
     private val _mixLoading = MutableStateFlow(false)
     val mixLoading: StateFlow<Boolean> = _mixLoading.asStateFlow()
 
+    /** Why the last mix could not be played; null while there is nothing to report. */
+    private val _mixError = MutableStateFlow<UiText?>(null)
+    val mixError: StateFlow<UiText?> = _mixError.asStateFlow()
+
     init {
         if (kind == CollectionKind.ARTIST) {
             viewModelScope.launch {
@@ -144,23 +155,31 @@ class CollectionViewModel(
     fun playMix() {
         if (_mixLoading.value) return
         _mixLoading.value = true
+        _mixError.value = null
+        val failed = UiText.of(R.string.error_mix, artistName)
         viewModelScope.launch {
             try {
                 val own = tracks.value?.firstOrNull()?.toQueueItem()
                 val queue = when {
                     own != null -> radio.mix(own)
                     else -> (_popular.value as? PopularSongs.Loaded)?.songs?.firstOrNull()
-                        ?.let { top -> listOf(top) + radio.related(top.videoId!!).map { it.copy(suggested = false) }.filter { it.videoId != top.videoId } }
+                        ?.let { top ->
+                            val video = top.videoId ?: return@let listOf(top)
+                            listOf(top) + radio.related(video).map { it.copy(suggested = false) }.filter { it.videoId != video }
+                        }
                         .orEmpty()
                 }
-                if (queue.isNotEmpty()) player.play(queue, 0, mixSource)
+                if (queue.isNotEmpty()) player.play(queue, 0, mixSource) else _mixError.value = failed
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // The mix button simply does nothing; the page stays usable.
+                Log.w(TAG, "mix of $artistName failed", e)
+                _mixError.value = e.userMessage(failed)
             } finally {
                 _mixLoading.value = false
             }
         }
     }
 }
+
+private const val TAG = "MuteifyCollection"

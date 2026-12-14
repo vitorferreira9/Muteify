@@ -1,6 +1,6 @@
 package com.muteify.app.data.importer.spotify
 
-import com.muteify.app.data.importer.ImportException
+import com.muteify.app.core.common.UserFacingException
 import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -68,6 +68,6 @@ class SpotifyEmbedParserTest {
 
     @Test
     fun unknownPageFailsWithMessage() {
-        assertThrows(ImportException::class.java) { SpotifyEmbedParser.parse("<html>nothing</html>") }
+        assertThrows(UserFacingException::class.java) { SpotifyEmbedParser.parse("<html>nothing</html>") }
     }
 }
