@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.23.1](https://github.com/vitorferreira9/Muteify/compare/v0.23.0...v0.23.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* screen readers name the Home profile button ([3e17bd4](https://github.com/vitorferreira9/Muteify/commit/3e17bd4b1cc61ed409fc0e1886e4028140f0c1bb))
+
+
+### Performance Improvements
+
+* add a Baseline Profile generator for faster startup ([c7c1b63](https://github.com/vitorferreira9/Muteify/commit/c7c1b63a3811010d3433be20b23e222d1df3029e))
+
 ## [0.23.0](https://github.com/vitorferreira9/Muteify/compare/v0.22.0...v0.23.0) (2026-12-12)
 
 
