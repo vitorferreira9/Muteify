@@ -13,14 +13,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 
 /**
  * Queue and state for the official YouTube embedded player. The player itself lives in a
@@ -37,6 +35,8 @@ class PlayerController(
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Finds each song's video, with retries, prefetch and the videos that refused to play. */
+    private val lookup = VideoLookup(matching, scope)
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
@@ -45,7 +45,6 @@ class PlayerController(
     /** The current song plays from its downloaded file in [local], not in the YouTube player. */
     private var localActive = false
     private var resolveJob: Job? = null
-    private var prefetchJob: Job? = null
     private var startWatchJob: Job? = null
     /** Shows a mid-song stall as loading only once it lasts; see [onStateChange]. */
     private var stallJob: Job? = null
@@ -60,12 +59,11 @@ class PlayerController(
     private var loadStartedAt = 0L
 
     /**
-     * Called once per queue entry that was really listened to: after [PLAYED_AFTER_MS], or
-     * at its end when shorter. Feeds the play history.
+     * Called once per queue entry that was really listened to (see [PlayCounter]). Feeds the
+     * play history.
      */
     var onPlayed: (trackId: Long, positionMs: Long, completed: Boolean, source: String?) -> Unit = { _, _, _, _ -> }
-    /** Queue entry already counted by [onPlayed]. */
-    private var countedUid: Long? = null
+    private val plays = PlayCounter { trackId, positionMs, completed, source -> onPlayed(trackId, positionMs, completed, source) }
 
     /** Called when a queue starts, while the app is on screen; starts the playback service. */
     var onActive: () -> Unit = {}
@@ -78,8 +76,6 @@ class PlayerController(
      * events still come from the previous video and must not become this track's position.
      */
     private var currentStarted = false
-    /** Videos that refused to play embedded, per track, so another match is tried. */
-    private val refused = mutableMapOf<Long, MutableSet<String>>()
 
     init {
         local?.listener = LocalEvents()
@@ -374,7 +370,7 @@ class PlayerController(
     fun stop() {
         sleepTimer.cancel()
         resolveJob?.cancel()
-        prefetchJob?.cancel()
+        lookup.cancel()
         startWatchJob?.cancel()
         extendJob?.cancel()
         smartJob?.cancel()
@@ -412,7 +408,7 @@ class PlayerController(
                 return@launch
             }
             val id = try {
-                if (item.episode) item.videoId else resolveVideo(item)
+                if (item.episode) item.videoId else lookup.resolve(item)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -469,20 +465,6 @@ class PlayerController(
         if (!localActive) return
         localActive = false
         local?.stop()
-    }
-
-    /** [VideoResolver.videoFor], tried once more after a short pause, within [RESOLVE_TIMEOUT_MS]. */
-    private suspend fun resolveVideo(item: QueueItem): String? = try {
-        withTimeout(RESOLVE_TIMEOUT_MS) {
-            runCatchingCancellable { matching.videoFor(item.trackId, refused[item.trackId].orEmpty()) }
-                .getOrElse {
-                    delay(RESOLVE_RETRY_DELAY_MS)
-                    matching.videoFor(item.trackId, refused[item.trackId].orEmpty())
-                }
-        }
-    } catch (e: TimeoutCancellationException) {
-        // Not a cancellation of the caller: report it as the failure it is.
-        throw IllegalStateException("resolving ${item.title} timed out", e)
     }
 
     /**
@@ -565,11 +547,7 @@ class PlayerController(
             }
             if (_state.value.session != s.session) return@launch
             extendedFrom = seedVideoId
-            val known = _state.value.queue.flatMapTo(HashSet()) { listOfNotNull(it.videoId, Queues.key(it)) }
-            val fresh = related
-                .filter { it.videoId != seedVideoId && it.videoId !in known && Queues.key(it) !in known }
-                .distinctBy(Queues::key)
-                .take(AUTOPLAY_BATCH)
+            val fresh = Queues.autoplayPicks(related, _state.value.queue, seedVideoId, AUTOPLAY_BATCH)
             if (fresh.isEmpty()) return@launch
             originalQueue = originalQueue + fresh
             _state.update { it.copy(queue = it.queue + fresh) }
@@ -582,28 +560,7 @@ class PlayerController(
      * starts the next song without waiting for a YouTube Music search.
      */
     private fun prefetchUpcoming() {
-        val s = _state.value
-        val upcoming = (1..PREFETCH_AHEAD).mapNotNull { offset ->
-            val i = s.index + offset
-            when {
-                i <= s.queue.lastIndex -> s.queue[i]
-                s.repeat == RepeatMode.ALL && s.queue.isNotEmpty() -> s.queue[i % s.queue.size]
-                else -> null
-            }
-        }.filter { it.isSaved }.distinctBy { it.trackId }
-        prefetchJob?.cancel()
-        prefetchJob = scope.launch {
-            upcoming.forEach {
-                try {
-                    matching.videoFor(it.trackId, refused[it.trackId].orEmpty())
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Only a head start; the track is looked up again when its turn comes.
-                    return@launch
-                }
-            }
-        }
+        lookup.prefetch(Queues.upcoming(_state.value, PREFETCH_AHEAD))
     }
 
     private fun skipUnplayable(message: UiText) {
@@ -694,7 +651,7 @@ class PlayerController(
                 }
             }
             PlayerConstants.PlayerState.ENDED -> {
-                if (currentStarted) countPlay(_state.value.durationMs, completed = true)
+                if (currentStarted) plays.onCompleted(_state.value)
                 onEnded()
             }
             else -> Unit
@@ -707,7 +664,7 @@ class PlayerController(
                 it.copy(status = PlayerStatus.PAUSED, positionMs = 0, sleepAtEndOfTrack = false)
             }
             _state.value.repeat == RepeatMode.ONE -> {
-                countedUid = null // each time round counts as a play
+                plays.reset() // each time round counts as a play
                 if (localActive) {
                     local?.seekTo(0)
                     local?.play()
@@ -733,15 +690,7 @@ class PlayerController(
     private fun onPosition(positionMs: Long) {
         if (!currentStarted) return
         _state.update { it.copy(positionMs = positionMs) }
-        if (positionMs >= PLAYED_AFTER_MS) countPlay(positionMs, completed = false)
-    }
-
-    private fun countPlay(positionMs: Long, completed: Boolean) {
-        val item = _state.value.current ?: return
-        if (!item.isSaved || countedUid == item.uid) return
-        countedUid = item.uid
-        // Songs autoplay added after the list are not plays of that list.
-        onPlayed(item.trackId, positionMs, completed, _state.value.source.takeUnless { item.suggested })
+        plays.onPosition(_state.value, positionMs)
     }
 
     fun onDuration(seconds: Float) {
@@ -762,9 +711,7 @@ class PlayerController(
                     skipUnplayable(UiText.of(R.string.player_error_embed, item.title))
                     return
                 }
-                val tried = refused.getOrPut(item.trackId) { mutableSetOf() }
-                tried += id
-                if (tried.size > MAX_ALTERNATIVES) {
+                if (lookup.refuse(item.trackId, id) > MAX_ALTERNATIVES) {
                     skipUnplayable(UiText.of(R.string.player_error_embed, item.title))
                 } else {
                     load(autoplay = true)
@@ -805,7 +752,7 @@ class PlayerController(
             _state.update { it.copy(status = PlayerStatus.RESOLVING) }
             resolveJob?.cancel()
             resolveJob = scope.launch {
-                val id = runCatchingCancellable { resolveVideo(item) }.getOrNull()
+                val id = runCatchingCancellable { lookup.resolve(item) }.getOrNull()
                 if (_state.value.current?.uid != item.uid) return@launch
                 if (id == null) {
                     skipUnplayable(UiText.of(R.string.player_error_generic, item.title))
@@ -829,15 +776,10 @@ class PlayerController(
         const val MAX_ALTERNATIVES = 3
         const val MAX_CRASH_RETRIES = 1
         const val PREFETCH_AHEAD = 2
-        /** Longest wait for a song's video, both tries included. */
-        const val RESOLVE_TIMEOUT_MS = 45_000L
-        const val RESOLVE_RETRY_DELAY_MS = 1_500L
         /** Time a loaded video has to start before the player is nudged. */
         const val START_TIMEOUT_MS = 15_000L
         /** A stall shorter than this, once a song plays, is not shown as loading. */
         const val STALL_SHOWN_AFTER_MS = 1_200L
-        /** Listening this long counts as a play, as on Spotify. */
-        const val PLAYED_AFTER_MS = 30_000L
         /** Songs left after the current one when autoplay adds more. */
         const val AUTOPLAY_REMAINING = 1
         const val AUTOPLAY_BATCH = 25

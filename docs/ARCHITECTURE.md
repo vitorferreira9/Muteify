@@ -175,6 +175,11 @@ on screen until the database sends it back.
 - `PlayerController` (in the `AppContainer`) holds the queue (one `QueueItem` per track)
   and the state. A track's video is resolved only when its turn comes
   (`MatchingService.videoFor`), skipping videos that refused to be embedded.
+- The controller is the state machine; the parts that do not need the player live beside
+  it and are unit-tested with fakes (`src/test/.../core/playback`): `VideoLookup` (one
+  retry and a 45 s limit per lookup, prefetch of the next songs, refused videos per
+  track), `PlayCounter` (when a song counts as played) and `Queues` (pure queue edits:
+  insert, shuffle, Smart Shuffle mix, autoplay picks, upcoming songs).
 - There is one player per activity: `PlayerFrame` (`rememberYouTubePlayerView`, created
   at launch so the WebView is warm), hosted by `HiddenPlayerHost` at a fixed place in the
   tree (the first child of `MuteifyApp`). It is 200 × 200 dp and offset outside the
@@ -302,6 +307,15 @@ replaces it.
 Release builds always use the updater. Debug builds use it only with
 `-PupdateApi=<url>`, and allow cleartext HTTP so they can be tested against a local
 server.
+
+## Startup performance
+
+The `:baselineprofile` module (macrobenchmark, `androidx.baselineprofile`) walks startup,
+Home, Search and Library and records what runs. `./gradlew :app:generateBaselineProfile`
+writes the profile to `app/src/release/generated/baselineProfiles/`, which release builds
+ship; `profileinstaller` compiles it on install, also for APKs installed outside Play. It
+needs an emulator on Android 13+ and replaces any `com.muteify.app` installed there, so do
+not run it on a phone with a library you want to keep.
 
 ## Visual identity
 

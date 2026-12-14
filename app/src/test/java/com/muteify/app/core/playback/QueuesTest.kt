@@ -80,4 +80,27 @@ class QueuesTest {
         assertEquals("c", removed.current?.title)
         assertNull(Queues.remove(PlaybackState(queue = queue, index = 2), 2))
     }
+
+    @Test
+    fun `autoplay skips the seed, songs already queued and repeats`() {
+        val queue = listOf(song("a", videoId = "va"))
+        val related = listOf(
+            song("seed", videoId = "seed"),
+            song("A", videoId = "other"),
+            song("b", videoId = "va"),
+            song("c", videoId = "vc"),
+            song("C", videoId = "vc2"),
+            song("d", videoId = "vd"),
+        )
+        assertEquals(listOf("c", "d"), titles(Queues.autoplayPicks(related, queue, "seed", max = 5)))
+        assertEquals(listOf("c"), titles(Queues.autoplayPicks(related, queue, "seed", max = 1)))
+    }
+
+    @Test
+    fun `upcoming goes round only with repeat all`() {
+        val queue = listOf(song("a"), song("b"), song("c"))
+        assertEquals(listOf("c"), titles(Queues.upcoming(PlaybackState(queue = queue, index = 1), 2)))
+        val repeating = PlaybackState(queue = queue, index = 2, repeat = RepeatMode.ALL)
+        assertEquals(listOf("a", "b"), titles(Queues.upcoming(repeating, 2)))
+    }
 }

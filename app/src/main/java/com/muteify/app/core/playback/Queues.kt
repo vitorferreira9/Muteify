@@ -80,6 +80,31 @@ internal object Queues {
         return state.withQueue(head + mixed)
     }
 
+    /**
+     * Autoplay's songs from the radio of [seedVideoId] ([related]): without the seed, songs
+     * already in [queue] or repeats, at most [max].
+     */
+    fun autoplayPicks(related: List<QueueItem>, queue: List<QueueItem>, seedVideoId: String, max: Int): List<QueueItem> {
+        val known = queue.flatMapTo(HashSet()) { listOfNotNull(it.videoId, key(it)) }
+        return related
+            .filter { it.videoId != seedVideoId && it.videoId !in known && key(it) !in known }
+            .distinctBy(::key)
+            .take(max)
+    }
+
+    /**
+     * The [ahead] entries after the current one, going round to the start with repeat-all;
+     * the songs whose videos are worth looking up early.
+     */
+    fun upcoming(state: PlaybackState, ahead: Int): List<QueueItem> = (1..ahead).mapNotNull { offset ->
+        val i = state.index + offset
+        when {
+            i <= state.queue.lastIndex -> state.queue[i]
+            state.repeat == RepeatMode.ALL && state.queue.isNotEmpty() -> state.queue[i % state.queue.size]
+            else -> null
+        }
+    }
+
     /** Moves an entry; the current track keeps playing wherever it ends up. Null when nothing moves. */
     fun move(state: PlaybackState, from: Int, to: Int): PlaybackState? {
         if (from !in state.queue.indices || to !in state.queue.indices || from == to) return null
