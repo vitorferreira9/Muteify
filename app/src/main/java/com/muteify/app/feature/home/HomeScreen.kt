@@ -249,7 +249,7 @@ private fun Header(name: String, onOpenProfile: () -> Unit) {
         Modifier.statusBarsPadding().padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(name, onClick = onOpenProfile)
+        ProfileAvatar(name, onClick = onOpenProfile, clickLabel = stringResource(R.string.nav_settings))
         Spacer(Modifier.width(Spacing.md))
         Text(
             greeting(name),

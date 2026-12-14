@@ -33,6 +33,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -207,15 +212,36 @@ fun TrackRow(
     }
 }
 
-/** Round avatar with the user's initials on the brand gradient; a person icon when there is no name. */
+/**
+ * Round avatar with the user's initials on the brand gradient; a person icon when there is no
+ * name. With [onClick] it is a button, announced by screen readers as [clickLabel] instead of
+ * its initials.
+ */
 @Composable
-fun ProfileAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, onClick: (() -> Unit)? = null) {
+fun ProfileAvatar(
+    name: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    onClick: (() -> Unit)? = null,
+    clickLabel: String? = null,
+) {
+    val button = if (onClick != null) {
+        Modifier
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = clickLabel ?: name
+                role = Role.Button
+                onClick { onClick(); true }
+            }
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(MuteifyColors.BrandGradient)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(button),
         contentAlignment = Alignment.Center,
     ) {
         if (name.isBlank()) {
