@@ -203,7 +203,9 @@ class LibraryRepository(
     /**
      * Saves an imported playlist in one transaction. Tracks already in the library (same
      * provider id, or same normalized title and artist) are reused instead of duplicated;
-     * playlist order and repeated entries are kept as given.
+     * playlist order and repeated entries are kept as given. With [own] (a playlist shared
+     * from another Muteify) it becomes a playlist of the user's own: no source to sync, and a
+     * mosaic cover.
      */
     suspend fun saveImportedPlaylist(
         name: String,
@@ -212,15 +214,16 @@ class LibraryRepository(
         items: List<ImportedTrack>,
         description: String? = null,
         artworkUrl: String? = null,
+        own: Boolean = false,
     ): Long = database.withTransaction {
         val now = clock()
         val playlistId = playlists.insertPlaylist(
             PlaylistEntity(
                 name = name.trim(),
                 description = description,
-                artworkUri = artworkUrl,
-                sourceProvider = provider.id,
-                sourceUrl = sourceUrl,
+                artworkUri = if (own) null else artworkUrl,
+                sourceProvider = if (own) LOCAL_SOURCE else provider.id,
+                sourceUrl = if (own) "" else sourceUrl,
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -229,7 +232,23 @@ class LibraryRepository(
             PlaylistTrackEntity(playlistId = playlistId, position = index, trackId = findOrInsertTrack(item, now))
         }
         playlists.insertEntries(entries)
+        if (own) refreshOwnCover(playlistId)
         playlistId
+    }
+
+    /**
+     * What sharing playlist [id] needs: its name, its songs in order and, for an imported
+     * playlist the user did not add songs to, the link it came from. Null when it is gone.
+     */
+    suspend fun playlistForSharing(id: Long): PlaylistForSharing? {
+        val playlist = playlists.findById(id) ?: return null
+        val entries = playlists.entries(id)
+        val source = playlist.sourceUrl.takeIf { playlist.sourceProvider != LOCAL_SOURCE && it.isNotBlank() }
+        return PlaylistForSharing(
+            name = playlist.name,
+            sourceUrl = source?.takeIf { entries.none { it.userAdded } },
+            trackIds = entries.map { it.trackId },
+        )
     }
 
     /** Source URL of a saved playlist, or null when it no longer exists. */
@@ -328,6 +347,9 @@ class LibraryRepository(
 
 /** `source_provider` of playlists made in Muteify. */
 const val LOCAL_SOURCE = "local"
+
+/** See [LibraryRepository.playlistForSharing]. */
+data class PlaylistForSharing(val name: String, val sourceUrl: String?, val trackIds: List<Long>)
 
 /**
  * The source's songs ([source], in its order) around the songs the user added to [current]:

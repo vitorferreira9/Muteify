@@ -20,6 +20,9 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.MoreVert
+import com.muteify.app.feature.playlists.PlaylistOptions
+import com.muteify.app.navigation.AppShortcuts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,7 +74,7 @@ fun LibraryScreen(
     onOpenCollection: (kind: String, id: Long, title: String) -> Unit,
     onImport: () -> Unit,
 ) {
-    val viewModel = appViewModel { LibraryViewModel(it.library, it.player) }
+    val viewModel = appViewModel { c -> LibraryViewModel(c.library, c.player) { id -> AppShortcuts.removePlaylist(c.context, id) } }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
@@ -96,6 +99,19 @@ fun LibraryScreen(
     var renamingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
     var deletingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
     var moving by remember { mutableStateOf<PlaylistSummary?>(null) }
+    // Playlist whose options sheet is open: touch and hold its row, or tap its "⋮".
+    var optionsFor by remember { mutableStateOf<PlaylistSummary?>(null) }
+    optionsFor?.let { playlist ->
+        PlaylistOptions(
+            playlist,
+            onDismiss = { optionsFor = null },
+            onRename = { viewModel.renamePlaylist(playlist, it) },
+            onPin = { viewModel.setPinned(playlist, it) },
+            onDelete = { viewModel.deletePlaylist(playlist) },
+            onMove = { moving = playlist },
+            onRemoveFromFolder = { viewModel.moveToFolder(playlist, null) },
+        )
+    }
     val folderMenu: @Composable (PlaylistFolder) -> Unit = { folder ->
         FolderMenu(
             folder,
@@ -223,16 +239,14 @@ fun LibraryScreen(
                                 artworkSeed = playlistArtworkSeed(p.id),
                                 artworkUrl = p.artworkUrl,
                                 onClick = { onOpenPlaylist(p.id) },
+                                onLongClick = { optionsFor = p },
                                 highlighted = playback.isFrom(PlaybackSource.playlist(p.id)),
                                 pinned = p.pinned,
                                 modifier = rowModifier,
                             ) {
-                                PlaylistRowMenu(
-                                    p,
-                                    onPin = { viewModel.setPinned(p, it) },
-                                    onMove = { moving = p },
-                                    onRemoveFromFolder = { viewModel.moveToFolder(p, null) },
-                                )
+                                IconButton(onClick = { optionsFor = p }) {
+                                    Icon(Icons.Filled.MoreVert, stringResource(R.string.playlist_options, p.name), tint = MuteifyColors.TextSecondary)
+                                }
                             }
                         }
                     }

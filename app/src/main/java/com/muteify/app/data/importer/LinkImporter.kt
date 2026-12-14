@@ -1,5 +1,6 @@
 package com.muteify.app.data.importer
 
+import com.muteify.app.data.importer.shared.SharedPlaylistImporter
 import com.muteify.app.data.importer.spotify.SpotifyImporter
 import com.muteify.app.data.importer.youtube.YouTubeImporter
 
@@ -7,6 +8,7 @@ import com.muteify.app.data.importer.youtube.YouTubeImporter
 class LinkImporter(
     private val spotify: SpotifyImporter,
     private val youtube: YouTubeImporter,
+    private val shared: SharedPlaylistImporter,
 ) {
     /**
      * [knownCovers] lists Spotify track ids that already have a cover in the library; a
@@ -15,5 +17,6 @@ class LinkImporter(
     suspend fun import(link: ImportLink, knownCovers: Set<String> = emptySet()): ImportedPlaylist = when (link) {
         is ImportLink.Spotify -> spotify.import(link, knownCovers)
         is ImportLink.YouTube -> youtube.import(link)
+        is ImportLink.Shared -> shared.import(link)
     }
 }

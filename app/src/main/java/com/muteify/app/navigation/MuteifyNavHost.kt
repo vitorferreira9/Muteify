@@ -48,6 +48,7 @@ import com.muteify.app.feature.playlists.PlaylistDetailScreen
 import com.muteify.app.feature.podcast.PodcastScreen
 import com.muteify.app.feature.search.SearchScreen
 import com.muteify.app.feature.settings.SettingsScreen
+import com.muteify.app.feature.share.CopiedLinkPrompt
 import kotlinx.coroutines.launch
 
 /**
@@ -84,12 +85,30 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
         if (sharedLink != null && current != TopLevelDestination.IMPORT) navController.navigateTopLevel(TopLevelDestination.IMPORT)
     }
 
+    // A launcher shortcut opens its screen.
+    val openRequest by OpenRequests.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(openRequest) {
+        val request = openRequest ?: return@LaunchedEffect
+        when (request) {
+            // Replaces an open Library, which would otherwise keep the tab it shows.
+            OpenRequests.Request.Liked -> navController.navigate(LibraryRoute(LibraryTab.FAVORITES)) {
+                popUpTo<LibraryRoute> { inclusive = true }
+            }
+            OpenRequests.Request.Search -> navController.navigateTopLevel(TopLevelDestination.SEARCH)
+            OpenRequests.Request.Import -> navController.navigateTopLevel(TopLevelDestination.IMPORT)
+            is OpenRequests.Request.Playlist -> navController.navigate(PlaylistRoute(request.id)) { launchSingleTop = true }
+        }
+        OpenRequests.consume(request)
+    }
+
     val controller = appContainer().player
     val playback by controller.state.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(false) }
     // A new queue opens Now Playing, and so does tapping the song already playing;
     // shuffling or skipping inside the queue does not.
     LaunchedEffect(playback.session, playback.expandRequest) { if (playback.session > 0) expanded = true }
+    // A link, code or shortcut from outside opens its screen, so Now Playing steps aside.
+    LaunchedEffect(sharedLink, openRequest) { if (sharedLink != null || openRequest != null) expanded = false }
     // Created at launch, not on the first play: the IFrame API is loaded and ready by the
     // time a song is picked, which saves a few seconds on the first track.
     val video = rememberYouTubePlayerView(controller)
@@ -199,6 +218,18 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                         .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 4.dp),
                 )
             }
+            // "Playlist copied, import it?" for a link or code copied in another app.
+            CopiedLinkPrompt(
+                enabled = current != TopLevelDestination.IMPORT && !expanded,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(
+                        start = 8.dp,
+                        end = 8.dp,
+                        bottom = BottomBarHeight + 4.dp + if (playing != null) MiniPlayerSpace else 0.dp,
+                    ),
+            )
         }
         if (playing != null && expanded) {
             NowPlayingPage(playback, playing.trackId, controller, onCollapse = { expanded = false })

@@ -22,6 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LibraryMusic
@@ -137,6 +141,16 @@ private fun LinkForm(state: ImportUiState, viewModel: ImportViewModel) {
             if (text.isNullOrBlank()) viewModel.clipboardEmpty() else viewModel.paste(text)
         }
     }
+    var scanning by remember { mutableStateOf(false) }
+    if (scanning) {
+        QrScanner(
+            onResult = { text ->
+                scanning = false
+                viewModel.paste(SharedLinks.linkIn(text) ?: text)
+            },
+            onDismiss = { scanning = false },
+        )
+    }
     val typed = viewModel.link.text.toString()
     val detected = remember(typed) { runCatching { ImportLinkParser.parse(typed) }.getOrNull() }
 
@@ -171,7 +185,21 @@ private fun LinkForm(state: ImportUiState, viewModel: ImportViewModel) {
             detected != null -> DetectedTag(detected)
         }
 
-        PasteCard(onClick = pasteFromClipboard, enabled = !state.loading, modifier = Modifier.padding(top = Spacing.sm))
+        ActionCard(
+            Icons.Outlined.ContentPaste,
+            stringResource(R.string.import_paste_title),
+            stringResource(R.string.import_paste_hint),
+            onClick = pasteFromClipboard,
+            enabled = !state.loading,
+            modifier = Modifier.padding(top = Spacing.sm),
+        )
+        ActionCard(
+            Icons.Outlined.QrCodeScanner,
+            stringResource(R.string.import_scan_title),
+            stringResource(R.string.import_scan_detail),
+            onClick = { scanning = true },
+            enabled = !state.loading,
+        )
 
         GroupLabel(stringResource(R.string.import_how_title))
         RowGroup {
@@ -230,7 +258,14 @@ private fun FetchButton(enabled: Boolean, onClick: () -> Unit) {
 
 /** Same card as Search's lyrics tip: a tap pastes the copied link and reads it at once. */
 @Composable
-private fun PasteCard(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+private fun ActionCard(
+    icon: ImageVector,
+    title: String,
+    hint: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier
             .fillMaxWidth()
@@ -242,19 +277,22 @@ private fun PasteCard(onClick: () -> Unit, enabled: Boolean, modifier: Modifier 
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(MuteifyColors.Lime), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.ContentPaste, null, tint = MuteifyColors.OnLime, modifier = Modifier.size(22.dp))
+            Icon(icon, null, tint = MuteifyColors.OnLime, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.import_paste_title), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.import_paste_hint), style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MuteifyColors.TextSecondary)
         }
     }
 }
+
+private const val MUTEIFY = "Muteify"
 
 /** "Spotify · Playlist": what the typed link points at, before it is read. */
 @Composable
 private fun DetectedTag(link: ImportLink) {
     val (provider, kind) = when (link) {
+        is ImportLink.Shared -> null to R.string.import_kind_playlist
         is ImportLink.Spotify -> MusicProvider.SPOTIFY to when (link.kind) {
             ImportLink.Spotify.Kind.PLAYLIST -> R.string.import_kind_playlist
             ImportLink.Spotify.Kind.ALBUM -> R.string.import_kind_album
@@ -272,9 +310,9 @@ private fun DetectedTag(link: ImportLink) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Image(painterResource(provider.logo), null, Modifier.size(16.dp))
+        Image(painterResource(provider?.logo ?: R.drawable.muteify_logo), null, Modifier.size(16.dp))
         Text(
-            metaLine(provider.label, stringResource(kind)),
+            metaLine(provider?.label ?: MUTEIFY, stringResource(kind)),
             style = MaterialTheme.typography.labelMedium,
             color = MuteifyColors.LimeSoft,
         )
@@ -338,8 +376,9 @@ private fun PreviewHeader(preview: ImportedPlaylist, state: ImportUiState, viewM
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Image(painterResource(preview.provider.logo), null, Modifier.size(16.dp))
-                Text(preview.provider.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                // A playlist shared from another Muteify shows as Muteify's, not YouTube Music's.
+                Image(painterResource(if (preview.shared) R.drawable.muteify_logo else preview.provider.logo), null, Modifier.size(16.dp))
+                Text(if (preview.shared) MUTEIFY else preview.provider.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             Text(
                 preview.title,

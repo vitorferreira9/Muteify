@@ -1,10 +1,7 @@
 package com.muteify.app.feature.playlists
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -12,19 +9,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,11 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muteify.app.R
+import com.muteify.app.navigation.AppShortcuts
 import com.muteify.app.appViewModel
 import com.muteify.app.core.common.mosaicUrls
 import com.muteify.app.core.design.FullScreenMessage
@@ -46,7 +39,6 @@ import com.muteify.app.core.design.SheetOption
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.domain.model.Track
-import com.muteify.app.feature.common.MuteifyTextField
 import com.muteify.app.feature.common.TrackListItem
 import com.muteify.app.feature.common.rememberReorderState
 import com.muteify.app.navigation.BottomBarClearance
@@ -74,8 +66,9 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
     val similarRefreshing by similar.refreshing.collectAsStateWithLifecycle()
     val similarResults by similar.results.collectAsStateWithLifecycle()
     val similarAdded by similar.added.collectAsStateWithLifecycle()
-    var renaming by rememberSaveable { mutableStateOf(false) }
-    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    // The playlist's options sheet, or its share flow straight from the share button.
+    var options by remember { mutableStateOf<PlaylistOptionsStart?>(null) }
+    val context = LocalContext.current
 
     val ready = when (val s = state) {
         PlaylistDetailState.Loading -> return FullScreenMessage(stringResource(R.string.loading))
@@ -139,12 +132,12 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
                                 Icon(Icons.Outlined.Refresh, stringResource(R.string.playlist_resync, playlist.sourceLabel), tint = MuteifyColors.TextSecondary)
                             }
                         }
-                        PlaylistMenu(
-                            pinned = playlist.pinned,
-                            onPin = { viewModel.setPinned(!playlist.pinned) },
-                            onRename = { renaming = true },
-                            onDelete = { confirmingDelete = true },
-                        )
+                        IconButton(onClick = { options = PlaylistOptionsStart.SHARE }) {
+                            Icon(Icons.Outlined.Share, stringResource(R.string.share_playlist), tint = MuteifyColors.TextSecondary)
+                        }
+                        IconButton(onClick = { options = PlaylistOptionsStart.MENU }) {
+                            Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options), tint = MuteifyColors.TextSecondary)
+                        }
                     }
                 },
             )
@@ -205,69 +198,18 @@ fun PlaylistDetailScreen(playlistId: Long, onBack: () -> Unit) {
             viewModel.removeDownload()
         }
     }
-    if (renaming) {
-        RenameDialog(playlist.name, onDismiss = { renaming = false }) {
-            viewModel.rename(it)
-            renaming = false
-        }
-    }
-    if (confirmingDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmingDelete = false },
-            title = { Text(stringResource(R.string.delete_playlist_title)) },
-            text = { Text(stringResource(R.string.delete_playlist_message, playlist.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmingDelete = false
-                    viewModel.delete()
-                }) { Text(stringResource(R.string.action_delete), color = MuteifyColors.Error) }
+    options?.let { start ->
+        PlaylistOptions(
+            playlist,
+            onDismiss = { options = null },
+            onRename = viewModel::rename,
+            onPin = viewModel::setPinned,
+            onDelete = {
+                AppShortcuts.removePlaylist(context, playlist.id)
+                viewModel.delete()
             },
-            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
-            containerColor = MuteifyColors.SurfaceHigh,
+            start = start,
         )
-    }
-}
-
-@Composable
-private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    val name = rememberTextFieldState(current)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.rename_playlist)) },
-        text = { MuteifyTextField(name, stringResource(R.string.playlist_name), Modifier.fillMaxWidth(), maxLength = 80) },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(name.text.toString()) }, enabled = name.text.isNotBlank()) { Text(stringResource(R.string.action_save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-        containerColor = MuteifyColors.SurfaceHigh,
-    )
-}
-
-/** Overflow menu for the less frequent playlist actions. */
-@Composable
-private fun PlaylistMenu(pinned: Boolean, onPin: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options), tint = MuteifyColors.TextSecondary)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MuteifyColors.SurfaceHigh) {
-            DropdownMenuItem(
-                text = { Text(stringResource(if (pinned) R.string.unpin_from_library else R.string.pin_to_library)) },
-                leadingIcon = { Icon(Icons.Outlined.PushPin, null, tint = if (pinned) MuteifyColors.Lime else MuteifyColors.TextPrimary) },
-                onClick = { open = false; onPin() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_rename)) },
-                leadingIcon = { Icon(Icons.Outlined.Edit, null) },
-                onClick = { open = false; onRename() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.delete_playlist), color = MuteifyColors.Error) },
-                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MuteifyColors.Error) },
-                onClick = { open = false; onDelete() },
-            )
-        }
     }
 }
 

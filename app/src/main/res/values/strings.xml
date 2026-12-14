@@ -21,6 +21,7 @@
     <string name="action_next">Next</string>
     <string name="action_previous">Previous</string>
     <string name="action_stop">Stop</string>
+    <string name="action_close">Close</string>
     <string name="loading">Loading…</string>
     <string name="loading_named">Loading %1$s…</string>
     <string name="shuffle_on">Turn on shuffle</string>
@@ -450,4 +451,41 @@
     <string name="version_cover">Cover</string>
     <string name="duration_hours_minutes">%1$d h %2$02d min</string>
     <string name="duration_minutes">%1$d min</string>
+
+    <!-- Sharing a playlist by link or QR code, and opening one -->
+    <string name="share_playlist">Share</string>
+    <string name="import_scan_title">Scan QR code</string>
+    <string name="import_scan_detail">Of a playlist shared from another Muteify</string>
+    <string name="import_scan_hint">Point at the QR code on the other phone</string>
+    <string name="share_title">Share %1$s</string>
+    <string name="share_qr">Playlist QR code</string>
+    <string name="share_how">Scan it with the other phone\'s camera, or copy the code and paste it in Import in Muteify.</string>
+    <string name="share_how_no_qr">Too many songs for a QR code. Copy the code and paste it in Import in Muteify.</string>
+    <string name="share_copy">Copy code</string>
+    <string name="share_copied">Copied</string>
+    <string name="share_send">Send</string>
+    <string name="share_message">%1$s on Muteify. Copy this code and open Muteify to import it: %2$s</string>
+    <string name="copied_playlist">Playlist copied</string>
+    <string name="copied_album">Album copied</string>
+    <string name="copied_song">Song copied</string>
+    <string name="copied_question">Would you like to import it?</string>
+    <string name="share_preparing">Preparing the code…</string>
+    <string name="share_no_songs">None of this playlist\'s songs was found on YouTube Music yet.</string>
+    <string name="share_error">Could not prepare the link. Check your connection and try again.</string>
+    <plurals name="share_left_out">
+        <item quantity="one">%d song not found on YouTube Music was left out.</item>
+        <item quantity="other">%d songs not found on YouTube Music were left out.</item>
+    </plurals>
+    <plurals name="share_truncated">
+        <item quantity="one">The code carries only %d song.</item>
+        <item quantity="other">The code carries the first %d songs.</item>
+    </plurals>
+    <string name="error_share_link_invalid">This Muteify code is incomplete or damaged. Ask for it again.</string>
+    <string name="error_share_link_no_songs">None of the songs in this code could be found.</string>
+
+    <!-- Launcher shortcuts (touch and hold the app icon) -->
+    <string name="shortcut_liked_short">Liked</string>
+    <string name="shortcut_search_long">Search music</string>
+    <string name="shortcut_import_long">Import a playlist</string>
+    <string name="shortcut_disabled">Open Muteify first</string>
 </resources>

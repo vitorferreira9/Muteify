@@ -52,6 +52,20 @@ stay in a local database on the device.
 - Share a link from the Spotify or YouTube app and pick "Import to Muteify": the Import
   tab opens and reads it at once. A copied link can also be pasted with one tap.
 
+**Share playlists with other Muteify users, no server**
+- Touch and hold a playlist, or tap the share button inside it: Muteify shows a QR code
+  and a code to copy or send. The songs travel inside the code itself.
+- Your friend taps Scan QR code in Import, or copies the code and opens Muteify, and sees
+  the playlist with an Import button.
+- An imported playlist you did not change shares a short code of its Spotify or YouTube
+  source, so the friend's copy keeps syncing.
+- Copied a Spotify, YouTube or Muteify link elsewhere? Open Muteify and it asks at the
+  bottom: "Playlist copied. Would you like to import it?".
+
+**Shortcuts**
+- Touch and hold the app icon for Liked songs, Search, Import and the playlist you
+  played last. Music keeps playing.
+
 **Library**
 - Playlists keep their source order and duplicates; albums and liked songs are collected
   as you import and play.
@@ -65,6 +79,8 @@ stay in a local database on the device.
   around them.
 - Create your own playlists, add songs from search, remove them, and reorder by
   long-pressing and dragging.
+- Touch and hold a playlist for its options: share, rename, pin, move to a folder,
+  delete.
 - Covers for your own playlists are a 2×2 mosaic of the first four distinct track
   covers, updated as the order changes.
 - A playlist's header takes its cover's color, and the cover shrinks as you scroll. Under

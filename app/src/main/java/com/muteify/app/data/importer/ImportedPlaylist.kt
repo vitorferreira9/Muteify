@@ -17,5 +17,10 @@ data class ImportedPlaylist(
     val truncated: Boolean = false,
     /** Track count the provider reports for a truncated list, when known. */
     val totalAvailable: Int? = null,
+    /**
+     * Shared from another Muteify: saved as a playlist of the user's own (no source to sync,
+     * songs can be added and moved), and shown as coming from Muteify.
+     */
+    val shared: Boolean = false,
 )
 

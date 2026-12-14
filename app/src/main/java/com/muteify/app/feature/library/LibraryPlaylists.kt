@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
@@ -19,7 +18,6 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -144,31 +142,6 @@ fun CreateMenu(onPlaylist: () -> Unit, onFolder: () -> Unit) {
             leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
             onClick = { close(); onFolder() },
         )
-    }
-}
-
-/** Overflow menu of a playlist row: pin, move to a folder, take it out of its folder. */
-@Composable
-fun PlaylistRowMenu(
-    playlist: PlaylistSummary,
-    onPin: (Boolean) -> Unit,
-    onMove: () -> Unit,
-    onRemoveFromFolder: () -> Unit,
-) {
-    MoreButton(stringResource(R.string.playlist_options, playlist.name)) { close ->
-        PinItem(playlist.pinned) { close(); onPin(!playlist.pinned) }
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.move_to_folder)) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) },
-            onClick = { close(); onMove() },
-        )
-        if (playlist.folderId != null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.remove_from_folder)) },
-                leadingIcon = { Icon(Icons.Outlined.FolderOff, null) },
-                onClick = { close(); onRemoveFromFolder() },
-            )
-        }
     }
 }
 

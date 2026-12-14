@@ -28,6 +28,7 @@ import com.muteify.app.data.explore.ExploreRepository
 import com.muteify.app.data.explore.GenreCovers
 import com.muteify.app.data.importer.LinkImporter
 import com.muteify.app.data.importer.PlaylistLinkOpener
+import com.muteify.app.data.importer.shared.SharedPlaylistImporter
 import com.muteify.app.data.importer.spotify.SpotifyImporter
 import com.muteify.app.data.importer.youtube.YouTubeImporter
 import com.muteify.app.data.local.UserPreferencesRepository
@@ -36,6 +37,7 @@ import com.muteify.app.data.matching.MatchingService
 import com.muteify.app.data.radio.MusicRadio
 import com.muteify.app.data.radio.PlaylistSuggestions
 import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.data.share.PlaylistSharer
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.update.AppUpdater
 import com.muteify.app.data.versions.SongVersions
@@ -43,6 +45,7 @@ import com.muteify.app.data.youtube.YouTubeAudioStreams
 import com.muteify.app.data.youtube.YouTubeMusicClient
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.feature.common.SongActions
+import com.muteify.app.navigation.AppShortcuts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,7 +73,7 @@ class AppContainer(application: Application) {
     val catalog: MusicCatalog by lazy { YouTubeMusicClient(http) }
     val spotify: SpotifyImporter by lazy { SpotifyImporter(http) }
     val linkImporter: LinkImporter by lazy {
-        LinkImporter(spotify = spotify, youtube = YouTubeImporter(catalog))
+        LinkImporter(spotify = spotify, youtube = YouTubeImporter(catalog), shared = SharedPlaylistImporter(catalog))
     }
     private val playlistLinks: PlaylistLinkOpener by lazy { PlaylistLinkOpener(linkImporter, library) }
     val charts: ChartsRepository by lazy { ChartsRepository(spotify, playlistLinks, context) }
@@ -101,6 +104,7 @@ class AppContainer(application: Application) {
             restoreShuffleModes(store.loadShuffleModes())
             store.observe(applicationScope, state)
             store.observeShuffleModes(applicationScope, shuffleModes)
+            AppShortcuts.follow(application, state, applicationScope)
             onActive = { PlaybackService.start(application) }
             autoplay = radio
             onPlayed = { trackId, positionMs, completed, source ->
@@ -108,6 +112,8 @@ class AppContainer(application: Application) {
             }
         }
     }
+    /** Builds the links that share a playlist with another Muteify. */
+    val sharer: PlaylistSharer by lazy { PlaylistSharer(library, matching) }
     val songActions: SongActions by lazy { SongActions(context, library, player, radio, applicationScope) }
     val updater: AppUpdater by lazy {
         AppUpdater(application, http, preferences, applicationScope, isPlaying = { player.state.value.isPlaying })

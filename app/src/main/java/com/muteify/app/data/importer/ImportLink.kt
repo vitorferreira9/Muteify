@@ -3,6 +3,7 @@ package com.muteify.app.data.importer
 import androidx.annotation.StringRes
 import com.muteify.app.R
 import com.muteify.app.core.common.UiText
+import com.muteify.app.data.share.PlaylistCode
 import java.net.URI
 
 /** A link the importer understands, reduced to the provider and the ids it needs. */
@@ -22,6 +23,9 @@ sealed interface ImportLink {
 
         data class Video(val videoId: String, override val music: Boolean, override val url: String) : YouTube
     }
+
+    /** A playlist shared from another Muteify: its name and songs travel in its code ([url]). */
+    data class Shared(val name: String, val videoIds: List<String>, override val url: String) : ImportLink
 }
 
 /** Why a link was refused, in words for the user. */
@@ -39,6 +43,7 @@ object ImportLinkParser {
     fun parse(input: String): ImportLink {
         val text = input.trim()
         if (text.startsWith("spotify:")) return parseSpotifyUri(text)
+        PlaylistCode.find(text)?.let { return parseShared(it) }
         val uri = runCatching { URI(if ("://" in text) text else "https://$text") }.getOrNull()
             ?: throw UnsupportedLinkException(R.string.error_link_invalid)
         val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")
@@ -52,6 +57,14 @@ object ImportLinkParser {
             else -> throw UnsupportedLinkException(R.string.error_link_unsupported)
         }
     }
+
+    /** A code from Muteify's Share: its songs, or the playlist it was imported from. */
+    private fun parseShared(code: String): ImportLink =
+        when (val content = PlaylistCode.parse(code)) {
+            is PlaylistCode.Content.Songs -> ImportLink.Shared(content.name, content.videoIds, code)
+            is PlaylistCode.Content.Imported -> parse(content.url)
+            null -> throw UnsupportedLinkException(R.string.error_share_link_invalid)
+        }
 
     private fun parseSpotifyUri(text: String): ImportLink {
         val parts = text.split(':')

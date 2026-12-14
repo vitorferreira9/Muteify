@@ -100,6 +100,48 @@ the user confirms; then `LibraryRepository` saves it.
   (title 45%, artist 30%, duration 25%; any of them can veto) and `MatchingService` runs
   in the background, four searches at a time, caching each result in `provider_sources`.
 
+## Sharing a playlist
+
+A playlist leaves the phone as a QR code, or the same code as text to copy; there is no
+server or website, so the code carries the playlist. `PlaylistCode` (`data/share/`) writes
+and reads it:
+
+    MTFSP37i9dQZF1DXcBWIGoYBM5M     an imported playlist: its source (about 27 characters)
+    MTF1TWl4AHUPKOMP…               the songs themselves (about 11 characters a song)
+
+- `MTFS` + a letter for the source (Spotify playlist, album or track, YouTube or YouTube
+  Music playlist) + its id, for an imported playlist the user did not add songs to. The
+  other phone imports from the source, so its copy keeps syncing.
+- `MTF1` + base64url of the name, a zero byte, and each song's YouTube video id packed in
+  8 bytes (11 base64url characters are 64 bits and two spare zero bits). At most 500 songs;
+  a QR code only while the code is under 1,500 characters (about 135 songs).
+
+`PlaylistSharer` picks the form and finds each song's video with `MatchingService` (four at
+a time; songs already played or matched are cached). `feature/share/PlaylistShare.kt` shows
+the QR code (ZXing) holding `muteify://p/<code>`, the code, and Copy and Send buttons.
+
+The other phone reads it in three ways, all ending in the Import tab, which shows a preview
+with an Import button:
+
+- **Scan in Import** (`feature/importer/QrScanner.kt`): CameraX and ZXing decoding, on the
+  phone. The camera permission is asked only when the scanner opens.
+- **The phone's camera app**, when it follows `muteify://` links: `ShareLinkActivity`.
+- **Paste**: the code is found anywhere in pasted text. `CopiedLinks` also checks the
+  clipboard when the app gets focus and offers, once per copied text, "Playlist copied.
+  Would you like to import it?" at the bottom of the screen; this works for Spotify and
+  YouTube links too. The code Muteify copies itself is not offered back.
+
+`ImportLink.Shared` makes `SharedPlaylistImporter` look each video up with
+`MusicCatalog.song`, six at a time; the playlist is saved as the user's own (`LOCAL_SOURCE`).
+
+## Launcher shortcuts
+
+Touching and holding the icon offers Liked, Search and Import (`res/xml/shortcuts.xml`)
+and the playlist played last (`navigation/AppShortcuts.kt`, updated from `PlaybackState`
+and removed with the playlist). Each is a `muteify://open/...` link sent to
+`ShareLinkActivity`, which keeps it in `OpenRequests` and brings the running app forward,
+so music keeps playing; `MuteifyApp` opens the screen.
+
 ## Data
 
 Room database `muteify.db`, schemas exported to `app/schemas/`.

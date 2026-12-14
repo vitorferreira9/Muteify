@@ -38,7 +38,12 @@ data class LibraryUiState(
     val folders: List<PlaylistFolder> = emptyList(),
 )
 
-class LibraryViewModel(private val library: LibraryRepository, player: PlayerController) : ViewModel() {
+class LibraryViewModel(
+    private val library: LibraryRepository,
+    player: PlayerController,
+    /** Drops what pointed at a deleted playlist outside the library, such as its shortcut. */
+    private val onPlaylistDeleted: (Long) -> Unit = {},
+) : ViewModel() {
     val playback: StateFlow<PlaybackState> = player.state
 
     val state: StateFlow<LibraryUiState> = combine(
@@ -52,6 +57,15 @@ class LibraryViewModel(private val library: LibraryRepository, player: PlayerCon
 
     fun setPinned(playlist: PlaylistSummary, pinned: Boolean) {
         viewModelScope.launch { library.setPlaylistPinned(playlist.id, pinned) }
+    }
+
+    fun renamePlaylist(playlist: PlaylistSummary, name: String) {
+        if (name.isNotBlank()) viewModelScope.launch { library.renamePlaylist(playlist.id, name) }
+    }
+
+    fun deletePlaylist(playlist: PlaylistSummary) {
+        viewModelScope.launch { library.deletePlaylist(playlist.id) }
+        onPlaylistDeleted(playlist.id)
     }
 
     fun setFolderPinned(folder: PlaylistFolder, pinned: Boolean) {

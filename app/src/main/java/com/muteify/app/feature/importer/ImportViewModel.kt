@@ -94,6 +94,7 @@ class ImportViewModel(
                     items = preview.tracks,
                     description = preview.owner?.let { resolve(UiText.of(R.string.import_description, preview.provider.label, it)) },
                     artworkUrl = preview.artworkUrl,
+                    own = preview.shared,
                 )
             }.onSuccess { id ->
                 link.clearText()
