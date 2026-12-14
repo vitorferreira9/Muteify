@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/vitorferreira9/Muteify/compare/v0.23.1...v0.24.0) (2026-12-14)
+
+
+### Features
+
+* share playlists by QR code, playlist options sheet and app shortcuts ([894c122](https://github.com/vitorferreira9/Muteify/commit/894c1221bb584a1b338e2b5f1910a120adb9ed86))
+
 ## [0.23.1](https://github.com/vitorferreira9/Muteify/compare/v0.23.0...v0.23.1) (2026-12-14)
 
 
