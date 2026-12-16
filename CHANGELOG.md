@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.25.0](https://github.com/vitorferreira9/Muteify/compare/v0.24.0...v0.25.0) (2026-12-16)
+
+
+### Features
+
+* explore alternative versions of a search, uploaded by users ([2766551](https://github.com/vitorferreira9/Muteify/commit/27665512e1610dd8912bd9d935046be1dd18f8cb))
+* give any playlist a cover of your own ([2766551](https://github.com/vitorferreira9/Muteify/commit/27665512e1610dd8912bd9d935046be1dd18f8cb))
+* open a song's album and artists from its menu and Now Playing ([2766551](https://github.com/vitorferreira9/Muteify/commit/27665512e1610dd8912bd9d935046be1dd18f8cb))
+
 ## [0.24.0](https://github.com/vitorferreira9/Muteify/compare/v0.23.1...v0.24.0) (2026-12-14)
 
 
