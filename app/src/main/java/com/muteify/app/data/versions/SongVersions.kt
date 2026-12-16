@@ -30,6 +30,9 @@ class SongVersions(private val catalog: MusicCatalog) {
         pick(title, artist, songs.await() + videos.await())
     }
 
+    /** What users uploaded for [query]: covers, live takes and songs never released officially. */
+    suspend fun uploads(query: String): List<RemoteSong> = pickUploads(query, catalog.search(query, SearchKind.VIDEOS))
+
     companion object {
         private const val MIN_TITLE = 0.6f
         private const val MAX_VERSIONS = 30
@@ -47,6 +50,18 @@ class SongVersions(private val catalog: MusicCatalog) {
                 .sortedWith(compareBy({ byOthers(it.song, artists) }, { it.kind.ordinal }))
                 .take(MAX_VERSIONS)
                 .toList()
+        }
+
+        /** The uploads whose title or channel holds most words of [query] first, else in catalog order. */
+        internal fun pickUploads(query: String, candidates: List<RemoteSong>): List<RemoteSong> {
+            val words = textKey(query).split(' ').toSet()
+            return candidates
+                .filter { it.isUpload }
+                .distinctBy { it.videoId }
+                .sortedByDescending { song ->
+                    val text = textKey("${song.title} ${song.artistLine}")
+                    words.count { has(text, listOf(it)) }
+                }
         }
 
         internal fun kindOf(song: RemoteSong, artists: Set<String>): VersionKind {

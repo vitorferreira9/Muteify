@@ -46,30 +46,36 @@ import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.SecondaryButton
 import com.muteify.app.core.design.Spacing
+import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.domain.catalog.RemoteArtistPage
 import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.feature.common.Carousel
 import com.muteify.app.feature.common.CoverCard
 import com.muteify.app.feature.common.RemoteSongRow
+import com.muteify.app.navigation.ArtistRoute
 import com.muteify.app.navigation.BottomBarClearance
 
 /** How many top songs show before "Ver mais". */
 private const val TOP_SONGS = 5
 
 /**
- * An artist as YouTube Music shows them, opened from search: banner, play and mix, popular
+ * An artist as YouTube Music shows them, opened from search or a song: banner, play and mix, popular
  * songs, albums, singles and similar artists.
  */
 @Composable
 fun ArtistScreen(
-    browseId: String,
-    name: String,
+    route: ArtistRoute,
     onBack: () -> Unit,
     onOpenAlbum: (browseId: String, title: String) -> Unit,
     onOpenArtist: (browseId: String, name: String) -> Unit,
 ) {
-    val viewModel = appViewModel(key = "artist-$browseId") { ArtistViewModel(it.catalog, it.radio, it.player, browseId) }
+    val name = route.name
+    val viewModel = appViewModel(key = "$route") {
+        ArtistViewModel(it.catalog, it.radio, it.player, PlaybackSource.remote(route.browseId ?: name)) {
+            route.browseId ?: it.songPages.artistId(name, route.song)
+        }
+    }
     val state by viewModel.page.collectAsStateWithLifecycle()
     val allSongs by viewModel.allSongs.collectAsStateWithLifecycle()
     val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()

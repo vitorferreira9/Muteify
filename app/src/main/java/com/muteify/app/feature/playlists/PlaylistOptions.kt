@@ -7,18 +7,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.HideImage
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muteify.app.R
+import com.muteify.app.appContainer
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.GeneratedArtwork
@@ -47,8 +52,8 @@ import com.muteify.app.feature.share.PlaylistShareSheet
 enum class PlaylistOptionsStart { MENU, SHARE }
 
 /**
- * Everything that can be done to a playlist, in a sheet like a song's: share, rename, pin,
- * move to a folder, delete. Opened by touching and holding a playlist in the Library, or by
+ * Everything that can be done to a playlist, in a sheet like a song's: share, rename,
+ * change the cover, pin, move to a folder, delete. Opened by touching and holding a playlist in the Library, or by
  * its "⋮". Renaming, deleting and sharing continue in their own dialogs; [onDismiss] when
  * all is closed. [onMove] and [onRemoveFromFolder] are left out where folders do not apply.
  */
@@ -64,9 +69,13 @@ fun PlaylistOptions(
     start: PlaylistOptionsStart = PlaylistOptionsStart.MENU,
 ) {
     var step by remember(playlist.id) { mutableStateOf(if (start == PlaylistOptionsStart.SHARE) Step.SHARE else Step.MENU) }
+    val chooseCover = rememberCoverPicker(playlist.id, onPicked = onDismiss)
+    val covers = appContainer().playlistCovers
     when (step) {
         Step.MENU -> PlaylistSheet(
             playlist,
+            onChooseCover = chooseCover,
+            onRemoveCover = { onDismiss(); covers.remove(playlist.id) },
             onDismiss = onDismiss,
             onShare = { step = Step.SHARE },
             onRename = { step = Step.RENAME },
@@ -95,13 +104,15 @@ private fun PlaylistSheet(
     onDismiss: () -> Unit,
     onShare: () -> Unit,
     onRename: () -> Unit,
+    onChooseCover: () -> Unit,
+    onRemoveCover: () -> Unit,
     onPin: () -> Unit,
     onMove: (() -> Unit)?,
     onRemoveFromFolder: (() -> Unit)?,
     onDelete: () -> Unit,
 ) {
     MuteifySheet(onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = Spacing.md)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Spacing.md)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
@@ -133,6 +144,10 @@ private fun PlaylistSheet(
             }
             SheetOption(stringResource(R.string.share_playlist), onClick = onShare, icon = Icons.Outlined.Share)
             SheetOption(stringResource(R.string.action_rename), onClick = onRename, icon = Icons.Outlined.Edit)
+            SheetOption(stringResource(R.string.cover_choose), onClick = onChooseCover, icon = Icons.Outlined.Image)
+            if (playlist.hasOwnCover) {
+                SheetOption(stringResource(R.string.cover_remove), onClick = onRemoveCover, icon = Icons.Outlined.HideImage)
+            }
             SheetOption(
                 stringResource(if (playlist.pinned) R.string.unpin_from_library else R.string.pin_to_library),
                 onClick = onPin,

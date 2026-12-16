@@ -79,10 +79,11 @@ stay in a local database on the device.
   around them.
 - Create your own playlists, add songs from search, remove them, and reorder by
   long-pressing and dragging.
-- Touch and hold a playlist for its options: share, rename, pin, move to a folder,
-  delete.
+- Touch and hold a playlist for its options: share, rename, change the cover, pin, move
+  to a folder, delete.
 - Covers for your own playlists are a 2×2 mosaic of the first four distinct track
-  covers, updated as the order changes.
+  covers, updated as the order changes. Any playlist can have a cover of your own: tap its
+  cover and choose a photo.
 - A playlist's header takes its cover's color, and the cover shrinks as you scroll. Under
   the title: who made it and the total length. Search inside a playlist by title, artist
   or album, accents ignored.
@@ -110,12 +111,15 @@ stay in a local database on the device.
 - Explore: YouTube Music's charts and top artists by country, genres and popular
   podcasts.
 - Artist pages: banner, play and mix buttons, popular songs, albums, singles and EPs, and
-  similar artists.
+  similar artists. A song's menu, and its title and artists in Now Playing, open its album
+  and their pages.
 - Podcasts from YouTube Music: show pages with their episodes, which play like songs.
   Episodes are not saved to the library.
 - Search covers your library and YouTube Music, with recent searches and a top result.
   Type part of a lyric and Muteify finds the song and shows the matching line. Play a
   result right away, or add it to a playlist.
+- Explore alternative versions, on the search page, lists what users uploaded: covers, live
+  takes and songs that were never released officially.
 
 **Playback**
 - Automatic matching scores YouTube Music candidates by title, artist and duration, and

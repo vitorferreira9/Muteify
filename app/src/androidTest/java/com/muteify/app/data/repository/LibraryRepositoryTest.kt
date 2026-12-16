@@ -116,6 +116,19 @@ class LibraryRepositoryTest {
         assertEquals(1, repository.observeRecentTracks(10).first().size)
     }
 
+    @Test
+    fun ownCoverOutlivesASyncAndGivesTheCurrentCoverBack() = runTest {
+        val song = ImportedTrack("A", "X", provider = "spotify", externalId = "a")
+        val id = repository.saveImportedPlaylist("P", MusicProvider.SPOTIFY, URL, listOf(song))
+        repository.setOwnCover(id, "file:///mine.jpg")
+        repository.resyncPlaylist(id, listOf(song), artworkUrl = "https://new")
+        assertEquals("file:///mine.jpg", repository.observePlaylist(id).first()?.artworkUrl)
+        assertEquals(listOf("file:///mine.jpg"), repository.ownCovers())
+
+        repository.setOwnCover(id, null)
+        assertEquals("https://new", repository.observePlaylist(id).first()?.artworkUrl)
+    }
+
     private companion object {
         const val URL = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
     }

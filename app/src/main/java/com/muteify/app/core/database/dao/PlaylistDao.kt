@@ -56,6 +56,12 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET artwork_uri = :artworkUri WHERE id = :playlistId")
     suspend fun replaceArtwork(playlistId: Long, artworkUri: String?)
 
+    @Query("UPDATE playlists SET own_cover = :cover WHERE id = :playlistId")
+    suspend fun setOwnCover(playlistId: Long, cover: String?)
+
+    @Query("SELECT own_cover FROM playlists WHERE own_cover IS NOT NULL")
+    suspend fun ownCovers(): List<String>
+
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     suspend fun findById(playlistId: Long): PlaylistEntity?
 

@@ -50,6 +50,15 @@ fun RemoteSongRow(
         modifier = modifier.padding(horizontal = Spacing.md),
     ) {
         actions()
-        TrackMenu(song.title, song.artistLine, song.thumbnailUrl, queueItem = queueItem, state = menu, showVersions = showVersions)
+        TrackMenu(
+            song.title,
+            song.artistLine,
+            song.thumbnailUrl,
+            queueItem = queueItem,
+            state = menu,
+            showVersions = showVersions,
+            credits = remember(song) { song.credits() },
+            showAlbum = showArtwork,
+        )
     }
 }

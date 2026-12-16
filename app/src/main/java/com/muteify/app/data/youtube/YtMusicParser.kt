@@ -32,7 +32,8 @@ object YtMusicParser {
 
         val runs = columns.drop(1).flatten()
         val artists = runs.filter { pageType(it) in ARTIST_PAGES }.mapNotNull { it.string("text") }
-        val album = runs.firstOrNull { pageType(it) == "MUSIC_PAGE_TYPE_ALBUM" }?.string("text")
+        val album = runs.firstOrNull { pageType(it) == ALBUM_PAGE }
+        val kind = row.deepString("musicVideoType")
         val fixed = row.array("fixedColumns")
             .flatMap { it.array("musicResponsiveListItemFixedColumnRenderer", "text", "runs") }
         val duration = (fixed + runs).mapNotNull { it.string("text")?.trim() }.firstOrNull { durationText.matches(it) }
@@ -41,10 +42,13 @@ object YtMusicParser {
             videoId = videoId,
             title = title,
             artists = artists.ifEmpty { unlinkedArtists(columns.getOrNull(1).orEmpty()) },
-            album = album,
+            album = album?.string("text"),
             durationMs = duration?.let(::parseClock),
             thumbnailUrl = bestThumbnail(row.path("thumbnail")),
-            isSong = row.deepString("musicVideoType") == "MUSIC_VIDEO_TYPE_ATV",
+            isSong = kind == OFFICIAL_AUDIO,
+            isUpload = kind == USER_UPLOAD,
+            albumId = album?.let(::browseId),
+            artistIds = artistIds(runs),
         )
     }
 
@@ -58,17 +62,22 @@ object YtMusicParser {
         val title = node.array("title", "runs").joinToString("") { it.string("text").orEmpty() }.trim()
         if (title.isEmpty()) return null
         val byline = node.array("longBylineText", "runs")
+        val album = byline.firstOrNull { pageType(it) == ALBUM_PAGE }
+        val kind = node.path("navigationEndpoint")?.deepString("musicVideoType")
         val artists = byline.filter { pageType(it) in ARTIST_PAGES }.mapNotNull { it.string("text") }
             .ifEmpty { unlinkedArtists(byline) }
         return RemoteSong(
             videoId = videoId,
             title = title,
             artists = artists,
-            album = byline.firstOrNull { pageType(it) == "MUSIC_PAGE_TYPE_ALBUM" }?.string("text"),
+            album = album?.string("text"),
             durationMs = node.array("lengthText", "runs").firstOrNull()?.string("text")?.trim()
                 ?.takeIf { durationText.matches(it) }?.let(::parseClock),
             thumbnailUrl = bestThumbnail(node.path("thumbnail")),
-            isSong = node.path("navigationEndpoint")?.deepString("musicVideoType") == "MUSIC_VIDEO_TYPE_ATV",
+            isSong = kind == OFFICIAL_AUDIO,
+            isUpload = kind == USER_UPLOAD,
+            albumId = album?.let(::browseId),
+            artistIds = artistIds(byline),
         )
     }
 
@@ -104,11 +113,23 @@ object YtMusicParser {
     private fun pageType(run: JsonElement): String? =
         run.string("navigationEndpoint", "browseEndpoint", "browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType")
 
+    private fun browseId(run: JsonElement): String? = run.string("navigationEndpoint", "browseEndpoint", "browseId")
+
+    /** Name and page of each artist linked in [runs]; a user's channel has no artist page. */
+    private fun artistIds(runs: List<JsonElement>): Map<String, String> =
+        runs.filter { pageType(it) == ARTIST_PAGE }
+            .mapNotNull { run -> run.string("text")?.let { name -> browseId(run)?.let { name to it } } }
+            .toMap()
+
     /** Artist text without links, e.g. "Vários artistas • 2024": the part before the first bullet. */
     private fun unlinkedArtists(runs: List<JsonElement>): List<String> =
         runs.mapNotNull { it.string("text")?.trim() }
             .takeWhile { it != "•" }
             .filter { it.isNotEmpty() && it.lowercase() !in separators && !durationText.matches(it) }
 
-    private val ARTIST_PAGES = setOf("MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL")
+    private const val ALBUM_PAGE = "MUSIC_PAGE_TYPE_ALBUM"
+    private const val ARTIST_PAGE = "MUSIC_PAGE_TYPE_ARTIST"
+    private val ARTIST_PAGES = setOf(ARTIST_PAGE, "MUSIC_PAGE_TYPE_USER_CHANNEL")
+    private const val OFFICIAL_AUDIO = "MUSIC_VIDEO_TYPE_ATV"
+    private const val USER_UPLOAD = "MUSIC_VIDEO_TYPE_UGC"
 }

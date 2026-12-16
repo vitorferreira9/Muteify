@@ -21,6 +21,7 @@ import com.muteify.app.core.playback.PlaybackService
 import com.muteify.app.core.playback.PlaybackStore
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.data.charts.ChartsRepository
+import com.muteify.app.data.cover.PlaylistCovers
 import com.muteify.app.data.download.DownloadRepository
 import com.muteify.app.data.download.DownloadRunner
 import com.muteify.app.data.download.RangeDownloader
@@ -40,6 +41,7 @@ import com.muteify.app.data.repository.LibraryRepository
 import com.muteify.app.data.share.PlaylistSharer
 import com.muteify.app.data.sync.PlaylistSyncService
 import com.muteify.app.data.update.AppUpdater
+import com.muteify.app.data.versions.SongPages
 import com.muteify.app.data.versions.SongVersions
 import com.muteify.app.data.youtube.YouTubeAudioStreams
 import com.muteify.app.data.youtube.YouTubeMusicClient
@@ -88,6 +90,8 @@ class AppContainer(application: Application) {
     val explore: ExploreRepository by lazy { ExploreRepository(application, catalog, playlistLinks, preferences) }
     val radio: MusicRadio by lazy { MusicRadio(catalog, library, preferences, matching) }
     val versions: SongVersions by lazy { SongVersions(catalog) }
+    val songPages: SongPages by lazy { SongPages(catalog, library::albumOf) }
+    val playlistCovers: PlaylistCovers by lazy { PlaylistCovers(context, library, applicationScope) }
     val suggestions: PlaylistSuggestions by lazy { PlaylistSuggestions(catalog, matching) }
     /** Offline playlists: what is kept, and the files on the device. */
     val downloads: DownloadRepository by lazy {
@@ -127,6 +131,7 @@ class MuteifyApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // Keeps kept playlists' downloads in step with their songs, and resumes unfinished ones.
         container.downloads.start()
+        container.playlistCovers.sweep()
     }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLocale.wrap(base))

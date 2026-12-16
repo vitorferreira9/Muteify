@@ -44,6 +44,7 @@ app/src/main/java/com/muteify/app/
 │   ├── matching/             TrackMatcher, MatchingService
 │   ├── sync/                 PlaylistSyncService
 │   ├── youtube/              the only YouTube Music code: web client and parsers
+│   ├── cover/                covers the user chose for playlists
 │   ├── radio/                MusicRadio: mixes, autoplay, popular songs
 │   ├── explore/              charts, genres and their covers
 │   ├── lyrics/               LRCLIB client, LRC parser
@@ -170,6 +171,20 @@ one transaction. After each change, `refreshOwnCover` rebuilds the cover:
 `playlistCoverFrom` (`core/common/Cover.kt`) turns the first four distinct track covers
 into a `mosaic:` value, or uses the first cover when there are fewer, and
 `GeneratedArtwork` draws a mosaic as a 2×2 grid.
+
+### Covers chosen by the user
+
+Any playlist, imported ones too, can show an image of the user's. `PlaylistCovers`
+(`data/cover/`) copies the middle square of the photo to `filesDir/playlist-covers` and
+`playlists.own_cover` holds its address. It is shown in place of `artwork_uri`, which syncs
+and `refreshOwnCover` keep updating under it, so removing the image brings the current
+cover back. Images no playlist shows are deleted when the app starts.
+
+### From a song to its pages
+
+`LocalSongLinks` (`feature/common/SongLinks.kt`), provided by the navigation host, opens a
+song's album or artists from any screen, sheet or the player. Catalog songs carry the page
+ids; for library songs `SongPages` (`data/versions/`) finds them by title, artist and album.
 
 Reordering (`feature/common/DragReorder.kt`) starts on a long press. While dragging, rows
 are reordered in memory only; on release the move is saved once, and the new order stays

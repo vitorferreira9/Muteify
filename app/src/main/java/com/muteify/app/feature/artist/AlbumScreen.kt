@@ -26,19 +26,25 @@ import com.muteify.app.core.design.FullScreenMessage
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PrimaryButton
 import com.muteify.app.core.design.Spacing
+import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.feature.common.RemoteSongRow
 import com.muteify.app.feature.playlists.CollectionHeader
+import com.muteify.app.navigation.AlbumRoute
 import com.muteify.app.navigation.BottomBarClearance
 
-/** An album, single or EP from YouTube Music, opened from an artist's page. */
+/** An album, single or EP from YouTube Music, opened from an artist's page or a song. */
 @Composable
 fun AlbumScreen(
-    browseId: String,
-    title: String,
+    route: AlbumRoute,
     onBack: () -> Unit,
     onOpenArtist: (browseId: String, name: String) -> Unit,
 ) {
-    val viewModel = appViewModel(key = "album-$browseId") { AlbumViewModel(it.catalog, it.radio, it.player, browseId) }
+    val title = route.title
+    val viewModel = appViewModel(key = "$route") {
+        AlbumViewModel(it.catalog, it.radio, it.player, PlaybackSource.remote(route.browseId ?: "${route.artist}/$title")) {
+            route.browseId ?: it.songPages.albumId(route.song, route.artist, route.album, route.trackId)
+        }
+    }
     val state by viewModel.page.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
 

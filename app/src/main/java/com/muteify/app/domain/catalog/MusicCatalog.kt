@@ -20,6 +20,9 @@ interface MusicCatalog {
     /** Artists whose name matches [query], best first. */
     suspend fun searchArtists(query: String): List<RemoteArtist>
 
+    /** Albums, singles and EPs matching [query], best first. */
+    suspend fun searchAlbums(query: String): List<RemoteAlbum>
+
     /** An artist's page: top songs, albums, singles and similar artists. */
     suspend fun artist(browseId: String): RemoteArtistPage
 

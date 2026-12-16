@@ -39,6 +39,20 @@ object YtArtistParser {
             )
         }
 
+    /** Rows of a search filtered to albums; the subtitle reads "Álbum • Artist • Year". */
+    fun searchAlbums(response: JsonElement): List<RemoteAlbum> =
+        response.deepFindAll("musicResponsiveListItemRenderer").mapNotNull { row ->
+            val browse = row.path("navigationEndpoint", "browseEndpoint") ?: return@mapNotNull null
+            if (pageType(browse) != ALBUM) return@mapNotNull null
+            val columns = row.array("flexColumns").map { it.array("musicResponsiveListItemFlexColumnRenderer", "text", "runs") }
+            RemoteAlbum(
+                browseId = browse.string("browseId") ?: return@mapNotNull null,
+                title = text(columns.firstOrNull().orEmpty()).ifEmpty { return@mapNotNull null },
+                subtitle = text(columns.getOrNull(1).orEmpty()),
+                thumbnailUrl = YtMusicParser.bestThumbnail(row.path("thumbnail")),
+            )
+        }
+
     fun artistPage(response: JsonElement): RemoteArtistPage? {
         val header = response.path("header")?.let { h ->
             h.path("musicImmersiveHeaderRenderer") ?: h.path("musicVisualHeaderRenderer")

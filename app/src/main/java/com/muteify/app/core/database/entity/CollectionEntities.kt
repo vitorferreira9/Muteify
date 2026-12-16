@@ -21,6 +21,8 @@ data class PlaylistEntity(
     @ColumnInfo(name = "pinned_at") val pinnedAt: Long? = null,
     /** [PlaylistFolderEntity] it sits in; null at the top level of the library. */
     @ColumnInfo(name = "folder_id") val folderId: Long? = null,
+    /** The user's own image, shown in place of [artworkUri], which stays up to date under it. */
+    @ColumnInfo(name = "own_cover") val ownCover: String? = null,
 )
 
 /** A folder of playlists in the library. Deleting it moves its playlists back to the top level. */

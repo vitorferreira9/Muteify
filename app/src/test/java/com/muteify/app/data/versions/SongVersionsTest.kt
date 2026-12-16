@@ -37,6 +37,21 @@ class SongVersionsTest {
     }
 
     @Test
+    fun uploadsClosestToTheQueryComeFirst() {
+        fun upload(id: String, title: String) = item(id, title, "Canal", song = false).copy(isUpload = true)
+        val found = SongVersions.pickUploads(
+            "Rogério Som preciso desabafar",
+            listOf(
+                upload("other", "ROGÉRIO SOM - Saudades"),
+                item("official", "Preciso Desabafar", "Rogerio Som"),
+                upload("same", "Rogerio Som - Preciso Desabafar"),
+                upload("same", "Rogerio Som - Preciso Desabafar"),
+            ),
+        )
+        assertEquals(listOf("same", "other"), found.map { it.videoId })
+    }
+
+    @Test
     fun featuredArtistIsNotACover() {
         val song = RemoteSong("x", "Samurai", listOf("Djavan", "Stevie Wonder"), null, null, null, true)
         assertEquals(VersionKind.STUDIO, SongVersions.kindOf(song, setOf("djavan")))

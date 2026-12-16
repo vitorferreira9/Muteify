@@ -49,7 +49,10 @@ class ArtistViewModel(
     private val client: MusicCatalog,
     private val radio: MusicRadio,
     private val player: PlayerController,
-    private val browseId: String,
+    /** Where its queues come from, see [PlaybackSource]. */
+    val source: String,
+    /** The page's id, looked up when the link that opened it had none. */
+    private val browseId: suspend () -> String,
 ) : ViewModel() {
     private val _page = MutableStateFlow<RemotePage<RemoteArtistPage>>(RemotePage.Loading)
     val page: StateFlow<RemotePage<RemoteArtistPage>> = _page.asStateFlow()
@@ -65,7 +68,6 @@ class ArtistViewModel(
     val mixLoading: StateFlow<Boolean> = _mixLoading.asStateFlow()
 
     val playback = player.state
-    val source = PlaybackSource.remote(browseId)
     private val mixSource = "$source:mix"
 
     init {
@@ -73,7 +75,7 @@ class ArtistViewModel(
     }
 
     fun load() {
-        viewModelScope.launch { loadPage(_page) { client.artist(browseId) } }
+        viewModelScope.launch { loadPage(_page) { client.artist(browseId()) } }
     }
 
     /** The songs shown: the full list once loaded, otherwise the page's top five. */
@@ -136,20 +138,22 @@ class AlbumViewModel(
     private val client: MusicCatalog,
     private val radio: MusicRadio,
     private val player: PlayerController,
-    private val browseId: String,
+    /** Where its queues come from, see [PlaybackSource]. */
+    val source: String,
+    /** The page's id, looked up when the link that opened it had none. */
+    private val browseId: suspend () -> String,
 ) : ViewModel() {
     private val _page = MutableStateFlow<RemotePage<RemoteAlbumPage>>(RemotePage.Loading)
     val page: StateFlow<RemotePage<RemoteAlbumPage>> = _page.asStateFlow()
 
     val playback = player.state
-    val source = PlaybackSource.remote(browseId)
 
     init {
         load()
     }
 
     fun load() {
-        viewModelScope.launch { loadPage(_page) { client.album(browseId) } }
+        viewModelScope.launch { loadPage(_page) { client.album(browseId()) } }
     }
 
     fun play(index: Int) {

@@ -32,6 +32,8 @@ data class PlaylistSummary(
     val pinned: Boolean = false,
     /** [PlaylistFolder] it sits in; null at the top level of the library. */
     val folderId: Long? = null,
+    /** [artworkUrl] is an image the user chose. */
+    val hasOwnCover: Boolean = false,
 )
 
 data class PlaylistFolder(val id: Long, val name: String, val playlistCount: Int, val pinned: Boolean)

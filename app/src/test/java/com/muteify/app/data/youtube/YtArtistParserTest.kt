@@ -39,6 +39,19 @@ class YtArtistParserTest {
     }
 
     @Test
+    fun `album search rows give the page id and who made it`() {
+        val response = Json.parseToJsonElement(
+            """{"contents":[{"musicResponsiveListItemRenderer":{
+                 "flexColumns":[
+                   {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Luz"}]}}},
+                   {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Álbum"},{"text":" • "},{"text":"Djavan"}]}}}],
+                 "navigationEndpoint":${browse("MPREb_1", "MUSIC_PAGE_TYPE_ALBUM")}}}]}""",
+        )
+        val album = YtArtistParser.searchAlbums(response).single()
+        assertEquals(listOf("MPREb_1", "Luz", "Álbum • Djavan"), listOf(album.browseId, album.title, album.subtitle))
+    }
+
+    @Test
     fun `artist page splits songs, release shelves and similar artists`() {
         val songRow = """{"musicResponsiveListItemRenderer":{
             "flexColumns":[

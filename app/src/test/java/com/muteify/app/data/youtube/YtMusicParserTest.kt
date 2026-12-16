@@ -43,7 +43,7 @@ class YtMusicParserTest {
             {"url":"https://yt3.googleusercontent.com/abc=w120-h120-l90-rj","width":120}]}}},
           "flexColumns":[
             ${column("""{"text":"Melhor Lugar","navigationEndpoint":{"watchEndpoint":{"videoId":"uG6Bk1akViM","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_ATV"}}}}}""")},
-            ${column(run("Jorge Vercillo", "MUSIC_PAGE_TYPE_ARTIST"), run(" • "), run("Signo De Ar", "MUSIC_PAGE_TYPE_ALBUM"), run(" • "), run("4:03"))},
+            ${column(run("Jorge Vercillo", "MUSIC_PAGE_TYPE_ARTIST", "UC1"), run(" • "), run("Signo De Ar", "MUSIC_PAGE_TYPE_ALBUM", "MPREb_1"), run(" • "), run("4:03"))},
             ${column(run("Tocou 5,1 mi vezes"))}]
         }}
     """
@@ -68,9 +68,17 @@ class YtMusicParserTest {
         assertEquals("uG6Bk1akViM", item.videoId)
         assertEquals(listOf("Jorge Vercillo"), item.artists)
         assertEquals("Signo De Ar", item.album)
+        assertEquals("MPREb_1", item.albumId)
+        assertEquals(mapOf("Jorge Vercillo" to "UC1"), item.artistIds)
         assertEquals(243_000L, item.durationMs)
         assertEquals("https://yt3.googleusercontent.com/abc=w544-h544-l90-rj", item.thumbnailUrl)
         assertTrue(item.isSong)
+    }
+
+    @Test
+    fun uploadsAreToldFromOfficialVideos() {
+        assertFalse(parse(playlistRow).single().isUpload)
+        assertTrue(parse(playlistRow.replace("TYPE_OMV", "TYPE_UGC")).single().isUpload)
     }
 
     @Test

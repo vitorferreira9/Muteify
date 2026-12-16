@@ -38,6 +38,7 @@ import com.muteify.app.core.common.songCount
 import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.ListSectionHeader
 import com.muteify.app.core.design.LoadingRow
+import com.muteify.app.core.design.MuteifyChip
 import com.muteify.app.core.design.ScreenTitle
 import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
@@ -48,6 +49,7 @@ import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.feature.common.MuteifyTextField
 import com.muteify.app.feature.common.TrackMenu
 import com.muteify.app.feature.common.artworkSeed
+import com.muteify.app.feature.common.credits
 import com.muteify.app.feature.common.subtitle
 import com.muteify.app.navigation.BottomBarClearance
 import kotlinx.coroutines.flow.filter
@@ -58,9 +60,10 @@ fun SearchScreen(
     onOpenArtist: (browseId: String, name: String) -> Unit,
     onOpenPodcast: (browseId: String, title: String) -> Unit,
 ) {
-    val viewModel = appViewModel { SearchViewModel(it.library, it.catalog, it.lyrics, it.preferences, it.player) }
+    val viewModel = appViewModel { SearchViewModel(it.library, it.catalog, it.lyrics, it.preferences, it.player, it.versions, it.radio) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val remote by viewModel.remote.collectAsStateWithLifecycle()
+    val alternatives by viewModel.alternatives.collectAsStateWithLifecycle()
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -88,7 +91,14 @@ fun SearchScreen(
         onOpenPodcast(podcast.browseId, podcast.title)
     }
     val moreActions: @Composable (RemoteSong, MutableState<Boolean>) -> Unit = { item, menu ->
-        TrackMenu(item.title, item.artistLine, item.thumbnailUrl, queueItem = { viewModel.queueItemFor(item) }, state = menu)
+        TrackMenu(
+            item.title,
+            item.artistLine,
+            item.thumbnailUrl,
+            queueItem = { viewModel.queueItemFor(item) },
+            state = menu,
+            credits = remember(item) { item.credits() },
+        )
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -143,6 +153,24 @@ fun SearchScreen(
                         onOpenPodcast(podcast.browseId, podcast.title)
                     },
                 )
+                return@LazyColumn
+            }
+
+            if (viewModel.query.text.trim().length >= 2) {
+                item(key = "alternatives") {
+                    MuteifyChip(
+                        stringResource(R.string.search_alternative),
+                        selected = alternatives != Alternatives.Off,
+                        onClick = {
+                            focus.clearFocus()
+                            viewModel.toggleAlternatives()
+                        },
+                        modifier = Modifier.padding(horizontal = Spacing.screen),
+                    )
+                }
+            }
+            if (alternatives != Alternatives.Off) {
+                alternativeResults(alternatives, playback, viewModel::playAlternative, viewModel::alternativeItem)
                 return@LazyColumn
             }
 

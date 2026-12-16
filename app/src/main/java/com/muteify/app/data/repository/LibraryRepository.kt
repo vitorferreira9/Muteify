@@ -185,6 +185,15 @@ class LibraryRepository(
         if (cover != playlist.artworkUri) playlists.replaceArtwork(playlistId, cover)
     }
 
+    /** The user's own image for a playlist; null goes back to the cover it has by itself. */
+    suspend fun setOwnCover(playlistId: Long, cover: String?) = playlists.setOwnCover(playlistId, cover)
+
+    /** Every image of the user's that a playlist shows. */
+    suspend fun ownCovers(): List<String> = playlists.ownCovers()
+
+    /** The album a song was saved with, if any. */
+    suspend fun albumOf(trackId: Long): String? = tracks.findById(trackId)?.albumTitle
+
     /** Library id for a track from a provider, adding it to the library when new. */
     /**
      * The library id of [item], saving it when new. With [exact], only the same video counts:
@@ -408,13 +417,14 @@ private fun PlaylistSummaryRow.toModel() = PlaylistSummary(
     description = playlist.description,
     sourceLabel = if (playlist.sourceProvider == LOCAL_SOURCE) AppInfo.NAME
     else MusicProvider.fromId(playlist.sourceProvider)?.label ?: playlist.sourceProvider,
-    artworkUrl = playlist.artworkUri,
+    artworkUrl = playlist.ownCover ?: playlist.artworkUri,
     trackCount = trackCount,
     totalDurationMs = totalDurationMs ?: 0L,
     updatedAt = playlist.updatedAt,
     isLocal = playlist.sourceProvider == LOCAL_SOURCE,
     pinned = playlist.pinnedAt != null,
     folderId = playlist.folderId,
+    hasOwnCover = playlist.ownCover != null,
 )
 
 /** [mostPlayedIds] in order, then the rest of [all] (already latest first), [count] at most. */

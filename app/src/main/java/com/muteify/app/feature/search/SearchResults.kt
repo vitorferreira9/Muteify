@@ -20,10 +20,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,10 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muteify.app.R
+import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.design.Corners
+import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.ListSectionHeader
+import com.muteify.app.core.design.LoadingRow
 import com.muteify.app.core.design.LoadingSpinner
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.PlayingIndicator
@@ -57,11 +62,16 @@ import com.muteify.app.core.design.Spacing
 import com.muteify.app.core.design.TrackRow
 import com.muteify.app.core.playback.PlaybackSource
 import com.muteify.app.core.playback.PlaybackState
+import com.muteify.app.core.playback.QueueItem
 import com.muteify.app.domain.catalog.RemoteArtist
 import com.muteify.app.domain.catalog.RemoteSong
 import com.muteify.app.domain.model.Track
+import com.muteify.app.feature.common.ArtistLinks
+import com.muteify.app.feature.common.LocalSongLinks
+import com.muteify.app.feature.common.RemoteSongRow
 import com.muteify.app.feature.common.TrackListItem
 import com.muteify.app.feature.common.artworkSeed
+import com.muteify.app.feature.common.credits
 import com.muteify.app.feature.common.subtitle
 
 /* Rows and cards of the Search screen: recent searches, hints and results. */
@@ -135,7 +145,10 @@ internal fun LyricsHint(modifier: Modifier = Modifier) {
     }
 }
 
-/** Big card for the first result: cover, title, artist and a round play button. */
+/**
+ * Big card for the first result: cover, title, artist and a round play button. It plays the
+ * song; its title opens the album, and its artists their pages.
+ */
 @Composable
 internal fun TopResultCard(item: RemoteSong, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -157,6 +170,8 @@ internal fun TopResultCard(item: RemoteSong, playing: Boolean, onClick: () -> Un
         )
         Spacer(Modifier.width(Spacing.lg))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val credits = remember(item) { item.credits() }
+            val links = LocalSongLinks.current
             Text(
                 item.title,
                 style = MaterialTheme.typography.titleLarge,
@@ -164,14 +179,13 @@ internal fun TopResultCard(item: RemoteSong, playing: Boolean, onClick: () -> Un
                 color = if (playing) MuteifyColors.Lime else MuteifyColors.TextPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (links == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(onClickLabel = stringResource(R.string.go_to_album)) { links.openAlbum(credits) }
+                },
             )
-            Text(
-                metaLine(stringResource(R.string.label_song), item.artistLine),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MuteifyColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            ArtistLinks(credits, MaterialTheme.typography.bodyLarge, MuteifyColors.TextSecondary)
         }
         Spacer(Modifier.width(Spacing.md))
         if (playing) {
@@ -283,6 +297,42 @@ internal fun CheckingLyrics() {
         LoadingSpinner(size = 18.dp)
         Spacer(Modifier.width(Spacing.md))
         Text(stringResource(R.string.search_checking_lyrics), style = MaterialTheme.typography.bodyMedium, color = MuteifyColors.TextSecondary)
+    }
+}
+
+/** What users uploaded for the query, in place of the other results. */
+internal fun LazyListScope.alternativeResults(
+    state: Alternatives,
+    playback: PlaybackState,
+    onPlay: (RemoteSong) -> Unit,
+    queueItem: (RemoteSong) -> QueueItem,
+) {
+    when (state) {
+        Alternatives.Off -> Unit
+        Alternatives.Loading -> item { LoadingRow() }
+        is Alternatives.Failed -> item {
+            EmptyState(Icons.Outlined.CloudOff, stringResource(R.string.search_alternative_title), state.message.asString())
+        }
+        is Alternatives.Loaded -> if (state.items.isEmpty()) {
+            item {
+                EmptyState(
+                    Icons.Outlined.SearchOff,
+                    stringResource(R.string.search_nothing_found),
+                    stringResource(R.string.search_alternative_empty),
+                )
+            }
+        } else {
+            item { ListSectionHeader(stringResource(R.string.search_alternative_title)) }
+            items(state.items, key = { "alt-${it.videoId}" }) { song ->
+                RemoteSongRow(
+                    song,
+                    playing = playback.current?.videoId == song.videoId,
+                    onClick = { onPlay(song) },
+                    queueItem = { queueItem(song) },
+                    showVersions = false,
+                )
+            }
+        }
     }
 }
 

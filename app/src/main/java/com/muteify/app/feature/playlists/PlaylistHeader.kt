@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -92,12 +94,9 @@ fun PlaylistHeader(
         }
 
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            GeneratedArtwork(
-                seed = playlistArtworkSeed(playlist.id),
-                label = playlist.name,
-                imageUrl = playlist.artworkUrl,
-                cornerRadius = 20.dp,
-                modifier = Modifier
+            val chooseCover = rememberCoverPicker(playlist.id)
+            Box(
+                Modifier
                     .graphicsLayer {
                         val c = collapse()
                         val scale = 1f - 0.22f * c
@@ -107,8 +106,30 @@ fun PlaylistHeader(
                         translationY = size.height * 0.18f * c
                     }
                     .shadow(28.dp, CoverShape, ambientColor = tint, spotColor = tint)
-                    .size(CoverSize),
-            )
+                    .size(CoverSize)
+                    .clip(CoverShape)
+                    .clickable(onClickLabel = stringResource(R.string.cover_choose), onClick = chooseCover),
+            ) {
+                GeneratedArtwork(
+                    seed = playlistArtworkSeed(playlist.id),
+                    label = playlist.name,
+                    imageUrl = playlist.artworkUrl,
+                    cornerRadius = 20.dp,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // Tells that the cover can be changed.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(Spacing.sm)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Edit, null, tint = MuteifyColors.OnMedia, modifier = Modifier.size(16.dp))
+                }
+            }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

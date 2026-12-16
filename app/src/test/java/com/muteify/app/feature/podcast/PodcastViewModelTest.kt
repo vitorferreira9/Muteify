@@ -4,6 +4,7 @@ import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.VideoResolver
 import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteAlbum
 import com.muteify.app.domain.catalog.RemoteAlbumPage
 import com.muteify.app.domain.catalog.RemoteArtist
 import com.muteify.app.domain.catalog.RemoteArtistPage
@@ -49,6 +50,7 @@ class PodcastViewModelTest {
         override suspend fun radio(videoId: String): List<RemoteSong> = TODO()
         override suspend fun search(query: String, kind: SearchKind): List<RemoteSong> = TODO()
         override suspend fun searchArtists(query: String): List<RemoteArtist> = TODO()
+        override suspend fun searchAlbums(query: String): List<RemoteAlbum> = TODO()
         override suspend fun artist(browseId: String): RemoteArtistPage = TODO()
         override suspend fun album(browseId: String): RemoteAlbumPage = TODO()
         override suspend fun playlistSongs(browseId: String): List<RemoteSong> = TODO()

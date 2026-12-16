@@ -23,10 +23,17 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data class PlaylistRoute(val playlistId: Long)
 @Serializable data class CollectionRoute(val kind: String, val id: Long, val title: String)
-/** An artist's YouTube Music page, opened from search. */
-@Serializable data class ArtistRoute(val browseId: String, val name: String)
-/** An album, single or EP on YouTube Music. */
-@Serializable data class AlbumRoute(val browseId: String, val title: String)
+/** An artist's YouTube Music page. Without a [browseId] it is found by [name], helped by one of their songs. */
+@Serializable data class ArtistRoute(val browseId: String? = null, val name: String = "", val song: String? = null)
+/** An album, single or EP on YouTube Music. Without a [browseId] it is the album of [song], [album] when known. */
+@Serializable data class AlbumRoute(
+    val browseId: String? = null,
+    val title: String = "",
+    val song: String = "",
+    val artist: String = "",
+    val album: String? = null,
+    val trackId: Long = 0,
+)
 /** A podcast show on YouTube Music and its episodes. */
 @Serializable data class PodcastRoute(val browseId: String, val title: String)
 

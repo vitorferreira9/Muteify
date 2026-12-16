@@ -76,6 +76,7 @@ fun TrackListItem(
             state = menu,
             queueItem = { track.toQueueItem() },
             enabled = !unavailable,
+            credits = track.credits(),
             moreActions = moreActions,
         )
     }

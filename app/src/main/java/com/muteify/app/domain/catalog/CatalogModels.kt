@@ -17,6 +17,12 @@ data class RemoteSong(
     val thumbnailUrl: String?,
     /** Official audio track, the cleanest source for a song. */
     val isSong: Boolean,
+    /** Sent by a user rather than by the artist or label: covers, live takes, rarities. */
+    val isUpload: Boolean = false,
+    /** The album's page, when the catalog links it. */
+    val albumId: String? = null,
+    /** Pages of the artists the catalog links, by name. */
+    val artistIds: Map<String, String> = emptyMap(),
 ) {
     /** "Artist A, Artist B". */
     val artistLine: String get() = artists.joinToString(", ")
@@ -38,7 +44,7 @@ data class RemotePlaylist(
 /** An artist as search and "fans also like" list it; [browseId] opens their page. */
 data class RemoteArtist(val browseId: String, val name: String, val thumbnailUrl: String?, val subtitle: String?)
 
-/** An album, single or EP card of an artist page; [browseId] opens it. */
+/** An album, single or EP of an artist page or a search; [browseId] opens it. */
 data class RemoteAlbum(val browseId: String, val title: String, val subtitle: String, val thumbnailUrl: String?)
 
 /** A titled row of releases: "Álbuns", "Singles e EPs". */

@@ -7,6 +7,7 @@ import com.muteify.app.core.common.UserFacingException
 import com.muteify.app.core.network.postJson
 import com.muteify.app.data.importer.deepFindAll
 import com.muteify.app.domain.catalog.MusicCatalog
+import com.muteify.app.domain.catalog.RemoteAlbum
 import com.muteify.app.domain.catalog.RemoteAlbumPage
 import com.muteify.app.domain.catalog.RemoteArtist
 import com.muteify.app.domain.catalog.RemoteArtistPage
@@ -63,6 +64,14 @@ class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
             post("search") {
                 put("query", query)
                 put("params", searchParams(SearchKind.ARTISTS))
+            },
+        )
+
+    override suspend fun searchAlbums(query: String): List<RemoteAlbum> =
+        YtArtistParser.searchAlbums(
+            post("search") {
+                put("query", query)
+                put("params", ALBUMS_PARAMS)
             },
         )
 
@@ -170,6 +179,9 @@ class YouTubeMusicClient(private val http: OkHttpClient) : MusicCatalog {
     }
 
     companion object {
+        /** The "Albums" search chip; its rows are albums, not songs, so it is no [SearchKind]. */
+        private const val ALBUMS_PARAMS = "EgWKAQIYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+
         private const val BASE = "https://music.youtube.com/youtubei/v1"
         private const val CLIENT_NAME = "WEB_REMIX"
         private const val CLIENT_VERSION = "1.20251201.01.00"

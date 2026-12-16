@@ -23,7 +23,9 @@ import com.muteify.app.data.lyrics.LyricsRepository
 import com.muteify.app.data.lyrics.findLyric
 import com.muteify.app.data.lyrics.looksLikeLyrics
 import com.muteify.app.data.lyrics.lyricSnippet
+import com.muteify.app.data.radio.MusicRadio
 import com.muteify.app.data.repository.LibraryRepository
+import com.muteify.app.data.versions.SongVersions
 import com.muteify.app.domain.catalog.MusicCatalog
 import com.muteify.app.domain.catalog.RemoteArtist
 import com.muteify.app.domain.catalog.RemotePodcast
@@ -88,6 +90,14 @@ sealed interface RemoteResults {
     data class Failed(val message: UiText) : RemoteResults
 }
 
+/** What users uploaded for the query, while "Explore alternative versions" is on. */
+sealed interface Alternatives {
+    data object Off : Alternatives
+    data object Loading : Alternatives
+    data class Loaded(val items: List<RemoteSong>) : Alternatives
+    data class Failed(val message: UiText) : Alternatives
+}
+
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val library: LibraryRepository,
@@ -95,6 +105,8 @@ class SearchViewModel(
     private val lyrics: LyricsRepository,
     private val preferences: UserPreferencesRepository,
     private val player: PlayerController,
+    private val versions: SongVersions,
+    private val radio: MusicRadio,
 ) : ViewModel() {
     val query = TextFieldState()
     private val queryFlow = snapshotFlow { query.text.toString().trim() }
@@ -212,6 +224,39 @@ class SearchViewModel(
 
     /** "Amor de Índio" and "Amor De Índio (Ao Vivo)" are the same song. */
     private fun songKey(item: RemoteSong) = titleKey(item.title)
+
+    /** Key of the query whose alternative versions are open; typing another goes back to its results. */
+    private val exploring = MutableStateFlow<String?>(null)
+
+    val alternatives: StateFlow<Alternatives> =
+        combine(queryFlow, exploring) { q, key -> q.takeIf { key != null && textKey(q) == key } }
+            .distinctUntilChanged { a, b -> a?.let(::textKey) == b?.let(::textKey) }
+            .transformLatest { q ->
+                if (q == null) {
+                    emit(Alternatives.Off)
+                    return@transformLatest
+                }
+                emit(Alternatives.Loading)
+                emit(
+                    runCatchingCancellable { versions.uploads(q) }.fold(
+                        onSuccess = { Alternatives.Loaded(it) },
+                        onFailure = { Alternatives.Failed(it.userMessage(SEARCH_ERROR)) },
+                    ),
+                )
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Alternatives.Off)
+
+    fun toggleAlternatives() {
+        exploring.value = if (alternatives.value == Alternatives.Off) textKey(query.text.toString()) else null
+    }
+
+    /** An upload as the version it is, never merged with a library song of the same name. */
+    fun alternativeItem(item: RemoteSong): QueueItem = radio.queueItem(item, exactVersion = true)
+
+    fun playAlternative(item: RemoteSong) {
+        remember()
+        player.play(listOf(alternativeItem(item)), 0, PlaybackSource.SEARCH)
+    }
 
     val recentSearches: StateFlow<List<String>> =
         preferences.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,9 @@ import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.core.playback.QueueItem
+import com.muteify.app.feature.common.ArtistLinks
+import com.muteify.app.feature.common.LocalSongLinks
+import com.muteify.app.feature.common.credits
 
 private val MaxDetailsWidth = 560.dp
 private val MaxCoverSide = 480.dp
@@ -250,6 +254,8 @@ private fun NowPlayingDetails(
     onOpenQueue: () -> Unit,
     modifier: Modifier,
 ) {
+    val links = LocalSongLinks.current
+    val credits = remember(item) { item.credits() }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -260,14 +266,23 @@ private fun NowPlayingDetails(
                     color = MuteifyColors.OnMedia,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = if (links == null || item.episode) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(onClickLabel = stringResource(R.string.go_to_album)) { links.openAlbum(credits) }
+                    },
                 )
-                Text(
-                    item.artist,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MuteifyColors.OnMediaSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (item.episode) {
+                    Text(
+                        item.artist,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MuteifyColors.OnMediaSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    ArtistLinks(credits, MaterialTheme.typography.titleMedium, MuteifyColors.OnMediaSecondary)
+                }
             }
             // Episodes are not library songs, so they cannot be favorited.
             if (!item.episode) FavoriteButton(isFavorite, onToggleFavorite, tint = MuteifyColors.OnMedia, iconSize = 28.dp)

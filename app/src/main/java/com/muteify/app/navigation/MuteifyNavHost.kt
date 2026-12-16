@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,8 @@ import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.feature.artist.AlbumScreen
 import com.muteify.app.feature.artist.ArtistScreen
+import com.muteify.app.feature.common.LocalSongLinks
+import com.muteify.app.feature.common.SongLinks
 import com.muteify.app.feature.home.HomeScreen
 import com.muteify.app.feature.importer.ImportScreen
 import com.muteify.app.feature.importer.SharedLinks
@@ -104,6 +107,21 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     val controller = appContainer().player
     val playback by controller.state.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // A song's album and artists open over the tab on screen, and Now Playing steps aside.
+    val songLinks = remember(navController) {
+        SongLinks(
+            openAlbum = { song ->
+                expanded = false
+                navController.navigate(
+                    AlbumRoute(song.albumId, song.album ?: song.title, song.title, song.artist, song.album, song.trackId),
+                )
+            },
+            openArtist = { song, name ->
+                expanded = false
+                navController.navigate(ArtistRoute(song.artistIds[name], name, song.title))
+            },
+        )
+    }
     // A new queue opens Now Playing, and so does tapping the song already playing;
     // shuffling or skipping inside the queue does not.
     LaunchedEffect(playback.session, playback.expandRequest) { if (playback.session > 0) expanded = true }
@@ -114,125 +132,125 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     val video = rememberYouTubePlayerView(controller)
     val playing = playback.current
 
-    Box(Modifier.fillMaxSize().ambientGlow()) {
-        // Off screen, first so nothing in the UI ever sits under it; it only supplies audio.
-        HiddenPlayerHost(video)
-        Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalSongLinks provides songLinks) {
+        Box(Modifier.fillMaxSize().ambientGlow()) {
+            // Off screen, first so nothing in the UI ever sits under it; it only supplies audio.
+            HiddenPlayerHost(video)
             Box(Modifier.fillMaxSize()) {
-                // Phone-width column on tablets and desktop-mode windows keeps lines readable.
-                NavHost(
-                    navController = navController,
-                    startDestination = HomeRoute,
-                    modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize(),
-                ) {
-                    composable<HomeRoute> {
-                        HomeScreen(
-                            onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
-                            onOpenLibrary = { tab -> navController.navigate(LibraryRoute(tab)) },
-                            onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
-                            onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
-                            onOpenSettings = { navController.navigateTopLevel(TopLevelDestination.SETTINGS) },
-                        )
-                    }
-                    composable<SearchRoute> {
-                        SearchScreen(
-                            onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
-                            onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
-                            onOpenPodcast = { id, title -> navController.navigate(PodcastRoute(id, title)) },
-                        )
-                    }
-                    composable<LibraryRoute> { entry ->
-                        LibraryScreen(
-                            initialTab = entry.toRoute<LibraryRoute>().tab,
-                            onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
-                            onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
-                            onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
-                        )
-                    }
-                    composable<ImportRoute> {
-                        ImportScreen(
-                            onSaved = { playlistId ->
-                                navController.navigate(PlaylistRoute(playlistId)) {
-                                    popUpTo<ImportRoute> { inclusive = true }
-                                }
-                            },
-                        )
-                    }
-                    composable<SettingsRoute> { SettingsScreen() }
-                    composable<PlaylistRoute> { entry ->
-                        PlaylistDetailScreen(
-                            playlistId = entry.toRoute<PlaylistRoute>().playlistId,
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable<ArtistRoute> { entry ->
-                        val route = entry.toRoute<ArtistRoute>()
-                        ArtistScreen(
-                            browseId = route.browseId,
-                            name = route.name,
-                            onBack = { navController.popBackStack() },
-                            onOpenAlbum = { id, title -> navController.navigate(AlbumRoute(id, title)) },
-                            onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
-                        )
-                    }
-                    composable<AlbumRoute> { entry ->
-                        val route = entry.toRoute<AlbumRoute>()
-                        AlbumScreen(
-                            browseId = route.browseId,
-                            title = route.title,
-                            onBack = { navController.popBackStack() },
-                            onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
-                        )
-                    }
-                    composable<PodcastRoute> { entry ->
-                        val route = entry.toRoute<PodcastRoute>()
-                        PodcastScreen(
-                            browseId = route.browseId,
-                            title = route.title,
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable<CollectionRoute> { entry ->
-                        val route = entry.toRoute<CollectionRoute>()
-                        CollectionScreen(
-                            kind = route.kind,
-                            id = route.id,
-                            title = route.title,
-                            onBack = { navController.popBackStack() },
-                        )
+                Box(Modifier.fillMaxSize()) {
+                    // Phone-width column on tablets and desktop-mode windows keeps lines readable.
+                    NavHost(
+                        navController = navController,
+                        startDestination = HomeRoute,
+                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize(),
+                    ) {
+                        composable<HomeRoute> {
+                            HomeScreen(
+                                onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                                onOpenLibrary = { tab -> navController.navigate(LibraryRoute(tab)) },
+                                onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
+                                onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
+                                onOpenSettings = { navController.navigateTopLevel(TopLevelDestination.SETTINGS) },
+                            )
+                        }
+                        composable<SearchRoute> {
+                            SearchScreen(
+                                onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                                onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
+                                onOpenPodcast = { id, title -> navController.navigate(PodcastRoute(id, title)) },
+                            )
+                        }
+                        composable<LibraryRoute> { entry ->
+                            LibraryScreen(
+                                initialTab = entry.toRoute<LibraryRoute>().tab,
+                                onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                                onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
+                                onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
+                            )
+                        }
+                        composable<ImportRoute> {
+                            ImportScreen(
+                                onSaved = { playlistId ->
+                                    navController.navigate(PlaylistRoute(playlistId)) {
+                                        popUpTo<ImportRoute> { inclusive = true }
+                                    }
+                                },
+                            )
+                        }
+                        composable<SettingsRoute> { SettingsScreen() }
+                        composable<PlaylistRoute> { entry ->
+                            PlaylistDetailScreen(
+                                playlistId = entry.toRoute<PlaylistRoute>().playlistId,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable<ArtistRoute> { entry ->
+                            val route = entry.toRoute<ArtistRoute>()
+                            ArtistScreen(
+                                route = route,
+                                onBack = { navController.popBackStack() },
+                                onOpenAlbum = { id, title -> navController.navigate(AlbumRoute(id, title)) },
+                                onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
+                            )
+                        }
+                        composable<AlbumRoute> { entry ->
+                            val route = entry.toRoute<AlbumRoute>()
+                            AlbumScreen(
+                                route = route,
+                                onBack = { navController.popBackStack() },
+                                onOpenArtist = { id, name -> navController.navigate(ArtistRoute(id, name)) },
+                            )
+                        }
+                        composable<PodcastRoute> { entry ->
+                            val route = entry.toRoute<PodcastRoute>()
+                            PodcastScreen(
+                                browseId = route.browseId,
+                                title = route.title,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable<CollectionRoute> { entry ->
+                            val route = entry.toRoute<CollectionRoute>()
+                            CollectionScreen(
+                                kind = route.kind,
+                                id = route.id,
+                                title = route.title,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
                     }
                 }
-            }
-            MuteifyBottomBar(current = current, onSelect = onSelectTab, modifier = Modifier.align(Alignment.BottomCenter))
-            // Mini player floats just above the bottom navigation, like mobile music apps. It is
-            // drawn after the bar so the bar's fade never covers it.
-            if (playing != null && !expanded) {
-                PlayerDock(
-                    playback,
-                    playing.trackId,
-                    controller,
-                    onExpand = { expanded = true },
+                MuteifyBottomBar(current = current, onSelect = onSelectTab, modifier = Modifier.align(Alignment.BottomCenter))
+                // Mini player floats just above the bottom navigation, like mobile music apps. It is
+                // drawn after the bar so the bar's fade never covers it.
+                if (playing != null && !expanded) {
+                    PlayerDock(
+                        playback,
+                        playing.trackId,
+                        controller,
+                        onExpand = { expanded = true },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 4.dp),
+                    )
+                }
+                // "Playlist copied, import it?" for a link or code copied in another app.
+                CopiedLinkPrompt(
+                    enabled = current != TopLevelDestination.IMPORT && !expanded,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(start = 8.dp, end = 8.dp, bottom = BottomBarHeight + 4.dp),
+                        .padding(
+                            start = 8.dp,
+                            end = 8.dp,
+                            bottom = BottomBarHeight + 4.dp + if (playing != null) MiniPlayerSpace else 0.dp,
+                        ),
                 )
             }
-            // "Playlist copied, import it?" for a link or code copied in another app.
-            CopiedLinkPrompt(
-                enabled = current != TopLevelDestination.IMPORT && !expanded,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(
-                        start = 8.dp,
-                        end = 8.dp,
-                        bottom = BottomBarHeight + 4.dp + if (playing != null) MiniPlayerSpace else 0.dp,
-                    ),
-            )
-        }
-        if (playing != null && expanded) {
-            NowPlayingPage(playback, playing.trackId, controller, onCollapse = { expanded = false })
+            if (playing != null && expanded) {
+                NowPlayingPage(playback, playing.trackId, controller, onCollapse = { expanded = false })
+            }
         }
     }
 }

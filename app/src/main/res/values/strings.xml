@@ -488,4 +488,16 @@
     <string name="shortcut_search_long">Search music</string>
     <string name="shortcut_import_long">Import a playlist</string>
     <string name="shortcut_disabled">Open Muteify first</string>
+
+    <!-- Alternative versions, pages of a song and covers of the user's own -->
+    <string name="search_alternative">Explore alternative versions</string>
+    <string name="search_alternative_title">Unofficial versions</string>
+    <string name="search_alternative_empty">No unofficial versions found.</string>
+    <string name="cover_choose">Choose cover</string>
+    <string name="cover_remove">Remove cover</string>
+    <string name="cover_error">Couldn\'t use this image.</string>
+    <string name="go_to_album">Go to album</string>
+    <string name="go_to_artist">Go to %1$s</string>
+    <string name="album_missing">No album found for this song.</string>
+    <string name="artist_missing">Artist not found.</string>
 </resources>
