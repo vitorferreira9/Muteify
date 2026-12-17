@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/vitorferreira9/Muteify/compare/v0.25.0...v0.26.0) (2026-12-17)
+
+
+### Features
+
+* show the lyrics over the blurred cover, as the player ([590756e](https://github.com/vitorferreira9/Muteify/commit/590756efcb428dfdd3841aab1b67bd49e19e1982))
+
 ## [0.25.0](https://github.com/vitorferreira9/Muteify/compare/v0.24.0...v0.25.0) (2026-12-16)
 
 
