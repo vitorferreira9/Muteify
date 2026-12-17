@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,7 +40,7 @@ import com.muteify.app.data.lyrics.Lyrics
 private val MaxLyricsWidth = 640.dp
 
 /**
- * Lyrics over the whole screen, on the cover's [color]: the song on top, the lyrics in the
+ * Lyrics over the whole screen, on the blurred cover as the player: the song on top, the lyrics in the
  * middle (synced lines follow the song and may be scrolled), seek bar and playback below.
  */
 @Composable
@@ -49,15 +49,31 @@ fun LyricsFullScreen(
     lyrics: LyricsUiState,
     state: PlaybackState,
     controller: PlayerController,
-    color: Color,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MuteifyColors.Background)
+            .clickable(enabled = false) {},
+    ) {
+        CoverBackdrop(item.artworkUrl)
+        Content(item, lyrics, state, controller, onClose)
+    }
+}
+
+@Composable
+private fun Content(
+    item: QueueItem,
+    lyrics: LyricsUiState,
+    state: PlaybackState,
+    controller: PlayerController,
+    onClose: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(color)
-            .clickable(enabled = false) {}
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = Spacing.screen, vertical = Spacing.sm),

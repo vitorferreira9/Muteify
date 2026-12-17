@@ -330,8 +330,9 @@ on screen until the database sends it back.
   its height calls `stop`. Shared controls (`Controls`, `SeekBar`) are in
   `PlayerControls.kt`. The full screen is `NowPlayingScreen.kt`: the sharp cover in the
   middle, the controls anchored at the bottom, and behind them the cover itself, blurred
-  under a dark gradient (the blur needs Android 12+). The mini player and the lyrics card
-  are filled with the cover's color: `animatedCoverColor` in `core/design/CoverColor.kt`
+  under a dark gradient (before Android 12, which has no blur, a tiny copy is stretched
+  instead). The full-screen lyrics have the same background. The mini player
+  is filled with the cover's color: `animatedCoverColor` in `core/design/CoverColor.kt`
   reads it with Palette (vibrant, else dominant, else muted swatch of a 128 px copy), caps
   its saturation and keeps its lightness between 16 and 34 % so white text stays readable,
   caches it per cover URL and eases between tracks.

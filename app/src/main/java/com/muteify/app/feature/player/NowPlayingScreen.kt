@@ -1,5 +1,6 @@
 package com.muteify.app.feature.player
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -41,19 +42,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.muteify.app.R
 import com.muteify.app.appViewModel
 import com.muteify.app.core.design.FavoriteButton
 import com.muteify.app.core.design.GeneratedArtwork
 import com.muteify.app.core.design.MuteifyColors
 import com.muteify.app.core.design.Spacing
-import com.muteify.app.core.design.animatedCoverColor
 import com.muteify.app.core.playback.PlaybackContext
 import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
@@ -66,6 +68,9 @@ private val MaxDetailsWidth = 560.dp
 private val MaxCoverSide = 480.dp
 private val HeaderHeight = 48.dp
 private val LyricsPeek = 56.dp
+
+/** Side in pixels of the cover stretched over the screen where Android cannot blur. */
+private const val TinyCover = 12
 
 /**
  * Full-screen player: the track's cover, blurred, fills the background; the cover sits
@@ -105,11 +110,10 @@ fun NowPlayingScreen(
                 .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
         ) {
             val wide = maxWidth > maxHeight
-            val lyricsColor = animatedCoverColor(item.artworkUrl)
             val lyricsCard = @Composable { modifier: Modifier ->
                 // Podcast episodes have no lyrics: no card at all.
                 if (!item.episode) {
-                    LyricsCard(lyrics, state.positionMs, controller::seekTo, lyricsColor, { showLyrics = true }, modifier)
+                    LyricsCard(lyrics, state.positionMs, controller::seekTo, { showLyrics = true }, modifier)
                 }
             }
             if (wide) {
@@ -159,7 +163,7 @@ fun NowPlayingScreen(
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
-            LyricsFullScreen(item, lyrics, state, controller, animatedCoverColor(item.artworkUrl)) { showLyrics = false }
+            LyricsFullScreen(item, lyrics, state, controller) { showLyrics = false }
         }
     }
 }
@@ -180,12 +184,21 @@ private fun Cover(item: QueueItem) {
     }
 }
 
-/** Blurred cover under a dark scrim; blur needs Android 12+, older versions get the scrim only. */
+/**
+ * Blurred cover under a dark scrim, behind the player and its lyrics. Before Android 12, which
+ * has no blur, a tiny copy of the cover is stretched instead: smoothed, it looks much the same.
+ */
 @Composable
-private fun CoverBackdrop(artworkUrl: String?) {
+internal fun CoverBackdrop(artworkUrl: String?) {
     if (artworkUrl != null) {
+        val context = LocalContext.current
+        val model = remember(artworkUrl) {
+            val request = ImageRequest.Builder(context).data(artworkUrl)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) request.size(TinyCover)
+            request.build()
+        }
         AsyncImage(
-            model = artworkUrl,
+            model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().blur(48.dp),

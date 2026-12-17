@@ -41,6 +41,9 @@ object MuteifyColors {
     val OnMediaFaint = Color.White.copy(alpha = 0.32f)
     val OnMediaDisabled = Color.White.copy(alpha = 0.25f)
 
+    /** A card over the blurred cover, which shows through it. */
+    val OnMediaPanel = Color.White.copy(alpha = 0.1f)
+
     /** Darkens a cover while something loads over it. */
     val Scrim = Color.Black.copy(alpha = 0.55f)
 

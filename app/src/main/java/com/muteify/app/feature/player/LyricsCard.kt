@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -58,7 +57,7 @@ fun rememberLyrics(viewModel: NowPlayingViewModel, item: QueueItem): LyricsUiSta
 private val SyncedHeight = 380.dp
 
 /**
- * Card below the player controls, on the cover's [color] like the mini player. Synced lyrics
+ * Card below the player controls, see-through over the blurred cover. Synced lyrics
  * follow the song, with the line being sung in full white; tapping a line jumps there. Plain
  * lyrics are shown whole. Once lyrics are found, [onExpand] opens them full screen.
  */
@@ -67,7 +66,6 @@ fun LyricsCard(
     lyrics: LyricsUiState,
     positionMs: Long,
     onSeek: (Long) -> Unit,
-    color: Color,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -75,7 +73,7 @@ fun LyricsCard(
         modifier
             .fillMaxWidth()
             .clip(Corners.Panel)
-            .background(color)
+            .background(MuteifyColors.OnMediaPanel)
             .padding(vertical = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {

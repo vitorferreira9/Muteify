@@ -146,7 +146,7 @@ stay in a local database on the device.
   YouTube Music's radio would play them, so the music never stops. Play one song from
   search and a whole radio follows. Suggested songs are marked in the queue and join the
   library only when they play. Turn it off in Settings.
-- Synced lyrics below the player, on the cover's color: scroll down in Now Playing and the
+- Synced lyrics below the player, over the blurred cover: scroll down in Now Playing and the
   line being sung is highlighted; tap a line to jump there. Expand them to full screen,
   with the seek bar and controls below. Lyrics come from [LRCLIB](https://lrclib.net).
 - If a video cannot be embedded, the next best match is tried automatically.
