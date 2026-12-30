@@ -44,6 +44,14 @@ stay in a local database on the device.
 
 ## Features
 
+**Assistant (optional, with a model you connect)**
+- Tap the spark on Home and ask in plain words: play a song, pause, queue, build a playlist
+  of a style, or organize one of yours. Each step appears in the chat with its songs, and a
+  removal can be undone.
+- Works with Gemini, OpenAI, Anthropic and OpenRouter (your own API key, kept encrypted on
+  the phone), or with Ollama, LM Studio or llama.cpp running on a computer in your network.
+- Nothing is sent until you connect a provider and write a message.
+
 **Import by link, no login or API key**
 - Spotify playlists, albums and tracks, with per-track covers.
 - YouTube and YouTube Music playlists, albums and videos.

@@ -36,6 +36,7 @@ import com.muteify.app.core.playback.PlaybackState
 import com.muteify.app.core.playback.PlayerController
 import com.muteify.app.feature.artist.AlbumScreen
 import com.muteify.app.feature.artist.ArtistScreen
+import com.muteify.app.feature.assistant.AssistantScreen
 import com.muteify.app.feature.common.LocalSongLinks
 import com.muteify.app.feature.common.SongLinks
 import com.muteify.app.feature.home.HomeScreen
@@ -124,7 +125,12 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
     }
     // A new queue opens Now Playing, and so does tapping the song already playing;
     // shuffling or skipping inside the queue does not.
-    LaunchedEffect(playback.session, playback.expandRequest) { if (playback.session > 0) expanded = true }
+    // In the assistant's chat music starts under the conversation, which stays on screen.
+    val inAssistant = backStack?.destination?.hasRoute(AssistantRoute::class) == true
+    LaunchedEffect(playback.session, playback.expandRequest) {
+        val chatting = navController.currentDestination?.hasRoute(AssistantRoute::class) == true
+        if (playback.session > 0 && !chatting) expanded = true
+    }
     // A link, code or shortcut from outside opens its screen, so Now Playing steps aside.
     LaunchedEffect(sharedLink, openRequest) { if (sharedLink != null || openRequest != null) expanded = false }
     // Created at launch, not on the first play: the IFrame API is loaded and ready by the
@@ -151,6 +157,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                                 onImport = { navController.navigateTopLevel(TopLevelDestination.IMPORT) },
                                 onOpenCollection = { kind, id, title -> navController.navigate(CollectionRoute(kind, id, title)) },
                                 onOpenSettings = { navController.navigateTopLevel(TopLevelDestination.SETTINGS) },
+                                onOpenAssistant = { navController.navigate(AssistantRoute) { launchSingleTop = true } },
                             )
                         }
                         composable<SearchRoute> {
@@ -178,6 +185,23 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                             )
                         }
                         composable<SettingsRoute> { SettingsScreen() }
+                        composable<AssistantRoute> {
+                            AssistantScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenPlaylist = { navController.navigate(PlaylistRoute(it)) },
+                                dock = {
+                                    playback.current?.let { song ->
+                                        PlayerDock(
+                                            playback,
+                                            song.trackId,
+                                            controller,
+                                            onExpand = { expanded = true },
+                                            modifier = Modifier.padding(horizontal = 8.dp),
+                                        )
+                                    }
+                                },
+                            )
+                        }
                         composable<PlaylistRoute> { entry ->
                             PlaylistDetailScreen(
                                 playlistId = entry.toRoute<PlaylistRoute>().playlistId,
@@ -220,10 +244,12 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                         }
                     }
                 }
-                MuteifyBottomBar(current = current, onSelect = onSelectTab, modifier = Modifier.align(Alignment.BottomCenter))
+                if (!inAssistant) {
+                    MuteifyBottomBar(current = current, onSelect = onSelectTab, modifier = Modifier.align(Alignment.BottomCenter))
+                }
                 // Mini player floats just above the bottom navigation, like mobile music apps. It is
                 // drawn after the bar so the bar's fade never covers it.
-                if (playing != null && !expanded) {
+                if (playing != null && !expanded && !inAssistant) {
                     PlayerDock(
                         playback,
                         playing.trackId,
@@ -237,7 +263,7 @@ fun MuteifyApp(navController: NavHostController = rememberNavController()) {
                 }
                 // "Playlist copied, import it?" for a link or code copied in another app.
                 CopiedLinkPrompt(
-                    enabled = current != TopLevelDestination.IMPORT && !expanded,
+                    enabled = current != TopLevelDestination.IMPORT && !expanded && !inAssistant,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()

@@ -162,6 +162,32 @@ class LibraryRepository(
         if (from in ids.indices && to in ids.indices && from != to) ids.add(to, ids.removeAt(from))
     }
 
+    /** Stores the playlist's entries in [order], which names every current place once. */
+    suspend fun arrangePlaylist(playlistId: Long, order: List<Int>) = rewriteEntries(playlistId) { entries ->
+        val before = entries.toList()
+        if (order.size != before.size) return@rewriteEntries
+        entries.clear()
+        order.mapTo(entries) { before[it] }
+    }
+
+    /** Removes the entries at [indices] (playlist order) and hands them over, to be put back. */
+    suspend fun removeEntries(playlistId: Long, indices: Set<Int>): RemovedEntries {
+        val removed = mutableListOf<IndexedValue<PlaylistTrackEntity>>()
+        rewriteEntries(playlistId) { entries ->
+            removed += entries.withIndex().filter { it.index in indices }
+            removed.asReversed().forEach { entries.removeAt(it.index) }
+        }
+        return RemovedEntries(playlistId, removed)
+    }
+
+    /** Puts back what [removeEntries] took, each in its old place. */
+    suspend fun restoreEntries(removed: RemovedEntries) = rewriteEntries(removed.playlistId) { entries ->
+        removed.entries.forEach { entries.add(it.index.coerceAtMost(entries.size), it.value) }
+    }
+
+    suspend fun setPlaylistDescription(id: Long, description: String) =
+        playlists.setDescription(id, description.trim().ifEmpty { null }, clock())
+
     /** Applies [change] to the ordered track ids and stores them again with positions 0..n-1. */
     private suspend fun rewriteEntries(playlistId: Long, change: (MutableList<PlaylistTrackEntity>) -> Unit) = database.withTransaction {
         val entries = playlists.entries(playlistId).toMutableList()
@@ -353,6 +379,9 @@ class LibraryRepository(
         return if (inserted > 0) inserted else tracks.albumIdByKey(key, artistId)
     }
 }
+
+/** Songs taken out of a playlist, with the places they were in. */
+class RemovedEntries(val playlistId: Long, val entries: List<IndexedValue<PlaylistTrackEntity>>)
 
 /** `source_provider` of playlists made in Muteify. */
 const val LOCAL_SOURCE = "local"

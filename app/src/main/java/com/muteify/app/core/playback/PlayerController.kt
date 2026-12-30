@@ -227,6 +227,14 @@ class PlayerController(
         }
     }
 
+    /** Turns shuffle on or off, leaving Smart Shuffle as it is when already on. */
+    fun setShuffle(on: Boolean) {
+        if (_state.value.shuffle == on) return
+        val mode = if (on) ShuffleMode.ON else ShuffleMode.OFF
+        _state.value.source?.let { remember(it, mode) }
+        applyShuffle(mode)
+    }
+
     private fun remember(source: String, mode: ShuffleMode) {
         _shuffleModes.update { if (mode == ShuffleMode.OFF) it - source else it + (source to mode) }
     }

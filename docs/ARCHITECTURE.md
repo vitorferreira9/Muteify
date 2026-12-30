@@ -39,6 +39,7 @@ app/src/main/java/com/muteify/app/
 │   └── playback/             queue and player state (PlayerController),
 │                             PlaybackService (media session, notification)
 ├── data/
+│   ├── ai/                   the assistant: providers, their two APIs, its tools, the chat
 │   ├── charts/               Spotify charts shown on Home
 │   ├── importer/             ImportLinkParser, LinkImporter, spotify/, youtube/
 │   ├── matching/             TrackMatcher, MatchingService
@@ -83,6 +84,22 @@ YouTube-specific code.
   and does not trigger autoplay.
 - Search shows a row of shows. When the query is a show's title ("flow podcast"), the
   row comes first and no song is shown as the top result.
+
+## The assistant
+
+A chat, opened from Home, answered by a model the user connects: Gemini, OpenAI, Anthropic,
+OpenRouter, or one served by Ollama, LM Studio or llama.cpp on a computer of the same network.
+
+- `Wire` speaks two APIs, streamed: OpenAI's chat completions, which all but Anthropic have,
+  and Anthropic's Messages. Replies go back into the conversation as they came.
+- `AssistantTools` is all the model can do: search, play, control the player, read the library,
+  create and edit playlists. It cannot delete a playlist, and a removal of songs can be undone.
+- `Assistant` asks, runs the calls and asks again, at most 12 times for each request.
+- Keys are encrypted with an Android Keystore key. A service's address is fixed, so its key
+  goes nowhere else.
+- A local model speaks plain HTTP, so the network security configuration allows cleartext;
+  `localUrl` refuses `http` for anything but a private address. Raising `targetSdk` to 37 will
+  also need the local network permission.
 
 ## Importing by link
 

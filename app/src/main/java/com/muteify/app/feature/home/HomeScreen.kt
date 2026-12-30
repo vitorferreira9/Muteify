@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +39,7 @@ import com.muteify.app.core.common.asString
 import com.muteify.app.core.common.metaLine
 import com.muteify.app.core.common.songCount
 import com.muteify.app.core.common.variousArtists
+import com.muteify.app.core.design.CircleIconButton
 import com.muteify.app.core.design.Corners
 import com.muteify.app.core.design.EmptyState
 import com.muteify.app.core.design.GeneratedArtwork
@@ -70,6 +72,7 @@ fun HomeScreen(
     onImport: () -> Unit,
     onOpenCollection: (kind: String, id: Long, title: String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAssistant: () -> Unit,
 ) {
     val viewModel = appViewModel { HomeViewModel(it.library, it.preferences, it.charts, it.player, it.radio) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -91,6 +94,7 @@ fun HomeScreen(
             Header(
                 name = state.displayName,
                 onOpenProfile = onOpenSettings,
+                onOpenAssistant = onOpenAssistant,
             )
         }
         item {
@@ -244,7 +248,7 @@ private val TileHeight = 56.dp
 
 /** Avatar (opens Ajustes) and a greeting for the time of day. */
 @Composable
-private fun Header(name: String, onOpenProfile: () -> Unit) {
+private fun Header(name: String, onOpenProfile: () -> Unit, onOpenAssistant: () -> Unit) {
     Row(
         Modifier.statusBarsPadding().padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -258,6 +262,12 @@ private fun Header(name: String, onOpenProfile: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
+        )
+        CircleIconButton(
+            Icons.Filled.AutoAwesome,
+            contentDescription = stringResource(R.string.ai_title),
+            onClick = onOpenAssistant,
+            tint = MuteifyColors.Lime,
         )
     }
 }

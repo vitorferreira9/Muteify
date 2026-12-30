@@ -13,6 +13,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import android.media.AudioManager
 import com.muteify.app.core.common.AppLocale
 import com.muteify.app.core.database.MuteifyDatabase
 import com.muteify.app.core.network.createHttpClient
@@ -20,6 +21,10 @@ import com.muteify.app.core.playback.LocalAudioPlayer
 import com.muteify.app.core.playback.PlaybackService
 import com.muteify.app.core.playback.PlaybackStore
 import com.muteify.app.core.playback.PlayerController
+import com.muteify.app.data.ai.AiSettings
+import com.muteify.app.data.ai.Assistant
+import com.muteify.app.data.ai.AssistantTools
+import com.muteify.app.data.ai.Wire
 import com.muteify.app.data.charts.ChartsRepository
 import com.muteify.app.data.cover.PlaylistCovers
 import com.muteify.app.data.download.DownloadRepository
@@ -119,6 +124,11 @@ class AppContainer(application: Application) {
     /** Builds the links that share a playlist with another Muteify. */
     val sharer: PlaylistSharer by lazy { PlaylistSharer(library, matching) }
     val songActions: SongActions by lazy { SongActions(context, library, player, radio, applicationScope) }
+    /** The chat that controls the app through a model the user connects. */
+    val assistant: Assistant by lazy {
+        val audio = context.getSystemService(AudioManager::class.java)
+        Assistant(AiSettings(context), Wire(http), AssistantTools(catalog, library, player, radio, audio))
+    }
     val updater: AppUpdater by lazy {
         AppUpdater(application, http, preferences, applicationScope, isPlaying = { player.state.value.isPlaying })
     }

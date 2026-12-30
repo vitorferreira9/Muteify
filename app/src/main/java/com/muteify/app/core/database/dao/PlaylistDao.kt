@@ -81,6 +81,9 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET artwork_uri = :artworkUri WHERE id = :playlistId")
     suspend fun setArtwork(playlistId: Long, artworkUri: String)
 
+    @Query("UPDATE playlists SET description = :description, updated_at = :now WHERE id = :playlistId")
+    suspend fun setDescription(playlistId: Long, description: String?, now: Long)
+
     @Query("UPDATE playlists SET name = :name, updated_at = :now WHERE id = :playlistId")
     suspend fun rename(playlistId: Long, name: String, now: Long)
 

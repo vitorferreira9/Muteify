@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain HTTP is allowed for one use: a model served by a computer on the user's own network
+     (Ollama, LM Studio, llama.cpp). Its address cannot be listed here, so the assistant itself
+     refuses http for anything but private addresses (data/ai/AiProvider.kt). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

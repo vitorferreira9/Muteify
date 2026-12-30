@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class LibraryRoute(val tab: String = LibraryTab.PLAYLISTS)
 @Serializable data object ImportRoute
 @Serializable data object SettingsRoute
+@Serializable data object AssistantRoute
 @Serializable data class PlaylistRoute(val playlistId: Long)
 @Serializable data class CollectionRoute(val kind: String, val id: Long, val title: String)
 /** An artist's YouTube Music page. Without a [browseId] it is found by [name], helped by one of their songs. */
