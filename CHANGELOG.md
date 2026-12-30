@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/vitorferreira9/Muteify/compare/v0.26.0...v0.27.0) (2026-12-30)
+
+
+### Features
+
+* add an assistant that plays music and builds playlists by chat ([410ddfd](https://github.com/vitorferreira9/Muteify/commit/410ddfd76ec2776cb3554cc95692078548f22201))
+
 ## [0.26.0](https://github.com/vitorferreira9/Muteify/compare/v0.25.0...v0.26.0) (2026-12-17)
 
 
